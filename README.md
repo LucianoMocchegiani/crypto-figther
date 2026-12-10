@@ -64,7 +64,15 @@ The library is pre-release and not audited: its behavior and script hashes may c
 
 ## Devnet: Yaci DevKit
 
-The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
+The persistent local devnet uses Yaci DevKit's official Docker Compose distribution. Install Docker and Yaci DevKit as described in [`devnet/README.md`](devnet/README.md), then start it with:
+
+```bash
+just -f devnet/Justfile dev
+# At the Yaci CLI prompt:
+create-node -o --start
+```
+
+The off-chain component reads the local endpoints from `.env`. Stop the containers and clear those settings with `just -f devnet/Justfile clean`. `just test-integration` remains an ephemeral npm-CLI smoke test.
 
 ```bash
 just test-integration

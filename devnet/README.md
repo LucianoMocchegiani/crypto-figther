@@ -13,15 +13,20 @@ It is a development/testing tool, never deployed, which is why it fills the
 
 | Command | What it does |
 |---|---|
-| `just test` | **Self-contained.** Spins up a throwaway devnet, runs the integration test against it, then tears it down — one command, no `just dev` first. If `yaci-devkit` isn't installed, it skips and passes (so CI without it stays green). |
-| `just dev` | Start a **persistent** devnet (for iterating on transactions with the off-chain `create`/`redeem`) and write its connection details into `../.env`. Long-running — Ctrl-C to stop. |
-| `just clean` | Stop the devnet and clear the connection details from `../.env`. |
+| `just test` | **Self-contained integration test.** Uses the npm Yaci CLI to start a throwaway devnet, runs the smoke test, then tears it down. If the CLI isn't installed, it skips (CI remains green). |
+| `just dev` | Start the official Docker Compose distribution and write connection details into `../.env`. The Yaci CLI stays interactive; create the chain with `create-node -o --start`. |
+| `just clean` | Stop the Docker DevKit containers and clear the connection details from `../.env`. |
 | `just build` | No-op (a devnet has nothing to build). |
 
-`just test` drives the devnet lifecycle in `scripts/devnet-test.sh` (start →
-wait until the chain is advancing and the faucet can fund an address → run
-`integration.test.mjs` → always tear down). `just dev` is only for interactive
-work where you want a devnet to stay up.
+The persistent Docker workflow is:
+
+1. Install and start the official Yaci DevKit Docker distribution (see below).
+2. Run `just -f devnet/Justfile dev`, then enter `create-node -o --start` at the Yaci CLI prompt.
+3. Press Ctrl-C to leave the CLI; the containers keep running for off-chain development.
+4. Run `just -f devnet/Justfile clean` when you want to stop the containers.
+
+`just test` remains the separate npm-based ephemeral integration path, driven by
+`scripts/devnet-test.sh` (start → wait for chain/faucet → smoke test → teardown).
 
 ## How off-chain connects to it
 
@@ -40,17 +45,26 @@ Yaci-specific — it just reacts to the presence of `INDEXER_URL`. This is the
 interface contract's connection seam, owned by whichever component provisions a
 local endpoint.
 
-## Installing Yaci DevKit
+## Installing the Docker DevKit
 
-`just dev` uses the npm-distributed CLI:
+Install Docker Desktop (or Docker Engine with the Compose plugin), then install
+the official Yaci DevKit distribution. On Windows, run the repo's `just`
+commands from WSL2 or Git Bash with Docker available:
+
+```bash
+curl --proto '=https' --tlsv1.2 -LsSf https://devkit.yaci.xyz/install.sh | bash
+```
+
+Restart the shell if needed so `devkit` is on `PATH`. The upstream distribution
+provides its own Docker Compose files and `devkit start` / `devkit stop` wrapper;
+this repo intentionally uses that supported setup instead of maintaining a
+second copy of Yaci's service configuration. See the [official Docker setup](https://devkit.yaci.xyz/getting-started/docker).
+
+The separate automated `just test` lifecycle uses the npm CLI:
 
 ```bash
 npm install -g @bloxbean/yaci-devkit
 ```
-
-Prefer the Docker distribution? Download it and replace the last line of the
-`dev` recipe with the devkit directory's `./bin/devkit.sh start`. See the
-[DevKit docs](https://devkit.yaci.xyz/introduction) for both paths.
 
 ## Funding test wallets
 
