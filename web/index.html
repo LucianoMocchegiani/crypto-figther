@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080d1b" />
+    <meta name="description" content="Crypto Fighter: elegí cómo entrar a la arena." />
+    <title>Crypto Fighter · Arena</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Crypto Fighter, inicio">
+          <span class="brand-mark" aria-hidden="true">CF</span>
+          <span><span class="eyebrow">COMBATE · 1 VS 1</span><strong class="brand-name">CRYPTO <i>FIGHTER</i></strong></span>
+        </a>
+        <div id="connection" class="connection" role="status" aria-live="polite" data-state="waiting">Elegí un modo para entrar</div>
+      </header>
+
+      <section id="start-screen" class="start-screen" aria-labelledby="start-title">
+        <div class="start-copy">
+          <span class="eyebrow">ENFRENTAMIENTOS 1 VS 1</span>
+          <h1 id="start-title">TU PRÓXIMA PELEA<br /><em>EMPIEZA ACÁ</em></h1>
+          <p>Entrá a una pelea casual 1 vs 1. Podés jugar como invitado o conectar una wallet; la partida no envía transacciones.</p>
+        </div>
+        <div class="lobby-panel">
+          <div class="lobby-heading"><span class="eyebrow">PELEA OFF-CHAIN</span><span class="prototype-tag">PROTOTIPO</span></div>
+          <div class="mode-list" aria-label="Opciones de identidad">
+            <div class="mode-card selected" aria-current="true">
+              <span class="mode-icon" aria-hidden="true">◎</span>
+              <span class="mode-copy"><strong>INVITADO</strong><small>Entrar sin wallet</small></span>
+              <span class="mode-status">DISPONIBLE</span>
+            </div>
+          </div>
+          <div class="wallet-controls">
+            <button id="wallet-button" class="text-button" type="button">Conectar wallet</button>
+          </div>
+          <p id="wallet-status" class="wallet-status" role="status" aria-live="polite">Wallet opcional: no se envía al servidor ni se firma nada.</p>
+          <div class="mode-card unavailable" aria-disabled="true">
+            <span class="mode-icon wallet-icon" aria-hidden="true">◇</span>
+            <span class="mode-copy"><strong>PELEA ON-CHAIN</strong><small>Registro y verificación en diseño · sin fondos</small></span>
+            <span class="mode-status">PRÓXIMAMENTE</span>
+          </div>
+          <div class="region-row"><span>REGIÓN</span><strong><i class="region-dot"></i> PRUEBA · ÚNICA DISPONIBLE</strong></div>
+          <button id="search-button" class="primary-button" type="button">BUSCAR PARTIDA <span aria-hidden="true">→</span></button>
+          <div id="queue-panel" class="queue-panel" hidden>
+            <span class="queue-spinner" aria-hidden="true"></span>
+            <div><strong id="queue-title">BUSCANDO RIVAL</strong><p id="queue-description">Te emparejamos con el siguiente jugador disponible.</p></div>
+            <button id="cancel-button" class="text-button" type="button">Cancelar</button>
+          </div>
+          <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">Una región de prueba. Sin fondos ni apuestas.</p>
+        </div>
+        <div class="lobby-footnote"><span class="live-dot"></span> El combate corre en el servidor · invitados y wallets comparten matchmaking</div>
+      </section>
+
+      <section id="arena-screen" class="arena" aria-label="Partida de Crypto Fighter" hidden>
+        <div class="hud">
+          <div class="fighter cyan">
+            <div class="fighter-heading"><span class="player-badge">01</span><span class="player-name">JUGADOR 1</span><span id="stocks-0" class="stocks" aria-label="3 stocks">◆ ◆ ◆</span></div>
+            <div class="damage-row"><strong id="stats-0">0%</strong><div class="damage-track" role="presentation"><i id="damage-0"></i></div></div>
+          </div>
+          <div class="round-wrap"><span class="round-label">TIEMPO RESTANTE</span><div id="round" class="round">03:00</div></div>
+          <div class="fighter orange">
+            <div class="fighter-heading"><span class="player-badge">02</span><span class="player-name">JUGADOR 2</span><span id="stocks-1" class="stocks" aria-label="3 stocks">◆ ◆ ◆</span></div>
+            <div class="damage-row"><div class="damage-track" role="presentation"><i id="damage-1"></i></div><strong id="stats-1">0%</strong></div>
+          </div>
+        </div>
+        <div id="viewport" aria-label="Arena de combate 3D"></div>
+        <section class="controls" aria-label="Controles del jugador">
+          <span class="control-group"><kbd>A</kbd><kbd>D</kbd><span>MOVER</span></span>
+          <span class="control-group"><kbd>SPACE</kbd><span>SALTAR</span></span>
+          <span class="control-group"><kbd>S</kbd><span>AGACHAR / CAER</span></span>
+          <span class="control-group"><kbd>SHIFT</kbd><span>DEFENSA</span></span>
+          <span class="control-group"><kbd>J</kbd><span>LIGERO</span></span>
+          <span class="control-group"><kbd>K</kbd><span>PESADO · MANTENER / SOLTAR</span></span>
+        </section>
+        <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="return-button" class="text-button" type="button" hidden>Volver al inicio</button></div>
+      </section>
+      <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-dialog-title">
+        <div class="wallet-dialog-heading"><div><span class="eyebrow">CIP-30</span><h2 id="wallet-dialog-title">Conectar una wallet</h2></div><button id="wallet-dialog-close" class="text-button" type="button" aria-label="Cerrar">×</button></div>
+        <p>Elegí una wallet detectada en este navegador. Para la devnet local usá Yano con Yaci DevKit; Lace en Preview no es la red local.</p>
+        <div id="wallet-list" class="wallet-list"></div>
+        <p id="wallet-dialog-message" class="wallet-status" role="status" aria-live="polite"></p>
+        <small>No se firma nada ni se envía tu dirección al servidor.</small>
+      </dialog>
+      <footer><span class="live-dot"></span> Prototipo · servidor autoritativo <span class="footer-divider">/</span> balance de combate en desarrollo</footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,167 @@
+package combat
+
+import "testing"
+
+func TestReplayIsDeterministic(t *testing.T) {
+	a, b := NewMatch(1), NewMatch(1)
+	for tick := 0; tick < 120; tick++ {
+		var input [2]Input
+		if tick == 0 {
+			input[0].Jump = true
+		}
+		if tick == 1 {
+			input[0].Jump = false
+		}
+		if tick == 2 {
+			input[0].Light = true
+		}
+		if tick == 4 {
+			input[1].Defense = true
+		}
+		a.Step(input)
+		b.Step(input)
+	}
+	if *a != *b {
+		t.Fatalf("replays differ: %#v != %#v", a, b)
+	}
+}
+
+func TestAirDefenseRestoresJumpWithoutLanding(t *testing.T) {
+	m := NewMatch(0)
+	m.Step([2]Input{{Jump: true}})
+	m.Step([2]Input{})
+	m.Step([2]Input{{Jump: true}})
+	if m.Players[0].Jumps != 0 || m.Players[0].Grounded {
+		t.Fatal("expected to be airborne with no jumps")
+	}
+	m.Step([2]Input{{Defense: true}})
+	if m.Players[0].Jumps != 1 || m.Players[0].Grounded {
+		t.Fatal("air defense must restore a jump without landing")
+	}
+}
+
+func TestDefenseCancelsHitstunAndProtectsOnCurrentTick(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].hitstunUntil = 10
+	m.Step([2]Input{{Defense: true}})
+	if m.Players[0].hitstunUntil != 0 {
+		t.Fatal("defense did not cancel hitstun")
+	}
+
+	m = NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 1_000
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i < startup; i++ {
+		m.Step([2]Input{})
+	}
+	m.Step([2]Input{{}, {Defense: true}})
+	if m.Players[1].Damage != 0 {
+		t.Fatal("defense did not avoid active hit")
+	}
+}
+
+func TestHitKnockbackStartsMovingNextTick(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 1_000
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i < startup; i++ {
+		m.Step([2]Input{})
+	}
+	beforeHit := m.Players[1].X
+	m.Step([2]Input{})
+	if m.Players[1].Damage != damagePerHit || m.Players[1].X != beforeHit {
+		t.Fatal("hit effects must be applied after movement for that tick")
+	}
+	m.Step([2]Input{})
+	if m.Players[1].X == beforeHit {
+		t.Fatal("knockback must affect movement on the following tick")
+	}
+}
+
+func TestHeavyAttackChargesAndReleasesWithScaledDamage(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 1_000
+	for i := 0; i < 24; i++ {
+		m.Step([2]Input{{Heavy: true}, {}})
+	}
+	if !m.Players[0].Charging || m.Players[0].Charge != 23 {
+		t.Fatalf("unexpected charge state: %+v", m.Players[0])
+	}
+	m.Step([2]Input{})
+	if m.Players[0].Charging || m.Players[0].Attack != "heavy" || m.Players[0].Charge != 24 {
+		t.Fatalf("heavy attack did not start on release: %+v", m.Players[0])
+	}
+	for i := 0; i < heavyStartup; i++ {
+		m.Step([2]Input{})
+	}
+	if m.Players[1].Damage != heavyBaseDamage+2 {
+		t.Fatalf("charged heavy dealt %d damage", m.Players[1].Damage)
+	}
+}
+
+func TestHeavyChargeCapsAndDefenseCancelsIt(t *testing.T) {
+	m := NewMatch(0)
+	for i := 0; i < maxCharge+10; i++ {
+		m.Step([2]Input{{Heavy: true}, {}})
+	}
+	if !m.Players[0].Charging || m.Players[0].Charge != maxCharge {
+		t.Fatalf("charge did not cap: %+v", m.Players[0])
+	}
+	m.Step([2]Input{{Heavy: true, Defense: true}, {}})
+	if m.Players[0].Charging || m.Players[0].Attack != "" {
+		t.Fatal("defense should cancel a charged heavy")
+	}
+}
+
+func TestTakingHitCancelsHeavyCharge(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 1_000
+	m.Step([2]Input{{Light: true}, {Heavy: true}})
+	for i := 1; i <= startup; i++ {
+		m.Step([2]Input{{}, {Heavy: true}})
+	}
+	if m.Players[1].Charging || m.Players[1].Charge != 0 || m.Players[1].Damage != damagePerHit {
+		t.Fatalf("hit should interrupt heavy charge: %+v", m.Players[1])
+	}
+}
+
+func TestGroundDownCrouchesButAirDownFastFalls(t *testing.T) {
+	m := NewMatch(0)
+	m.Step([2]Input{{Down: true}, {}})
+	if !m.Players[0].Crouching {
+		t.Fatal("holding down on the ground should crouch")
+	}
+	m.Step([2]Input{{Jump: true}, {}})
+	if m.Players[0].Crouching {
+		t.Fatal("airborne player should not remain crouched")
+	}
+}
+
+func TestSimultaneousHitsAndTimeout(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 1_000
+	for i := 0; i <= startup; i++ {
+		m.Step([2]Input{{Light: i == 0}, {Light: i == 0}})
+	}
+	if m.Players[0].Damage != damagePerHit || m.Players[1].Damage != damagePerHit {
+		t.Fatal("simultaneous attacks must both connect")
+	}
+
+	m = NewMatch(0)
+	m.Tick = MatchTicks - 1
+	m.Players[0].Damage, m.Players[1].Damage = 10, 20
+	m.Step([2]Input{})
+	if !m.Done || m.Result.Winner == nil || *m.Result.Winner != 0 {
+		t.Fatal("timeout should award the lower-damage player")
+	}
+}
+
+func TestThreeMinuteMatchEndsAfterExactTickCount(t *testing.T) {
+	m := NewMatch(0)
+	for i := 0; i < MatchTicks; i++ {
+		m.Step([2]Input{})
+	}
+	if m.Tick != MatchTicks || !m.Done || m.Result.Reason != "draw" {
+		t.Fatalf("unexpected final state: %#v", m)
+	}
+}
