@@ -18,6 +18,14 @@ docker compose --profile devnet up -d yaci
 
 El servicio crea e inicia la cadena al arrancar. No hace falta `--build` para Yaci.
 
+## Iniciar Yaci Viewer
+
+```bash
+docker compose --profile devnet up -d yaci-viewer
+```
+
+Abrí `http://localhost:5174`. El Viewer consulta Yaci Store por la red interna de Compose (`http://yaci:8080`); el navegador sigue usando los puertos publicados en `localhost`.
+
 ## Revisar estado y logs
 
 ```bash

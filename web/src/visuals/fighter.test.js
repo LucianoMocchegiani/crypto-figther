@@ -10,6 +10,24 @@ test("fighter renders, follows combat state, and disposes its scene objects", ()
   const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
   const [model, shadow] = fighter.root.children;
   assert.ok(model.children.length >= 19);
+  const horns = fighter.root.getObjectByName("fighter-horns");
+  const crest = fighter.root.getObjectByName("fighter-crest");
+  const clothes = fighter.root.getObjectByName("wardrobe-clothes");
+  const rootScale = fighter.root.scale.clone();
+  fighter.setLoadout({ body: "feminine", head: "horns", torso: "jacket", legs: "greaves", accessory: "pauldron" });
+  assert.equal(horns.visible, true);
+  assert.equal(crest.visible, false);
+  assert.equal(clothes.getObjectByName("wardrobe-jacket").visible, true);
+  assert.equal(clothes.getObjectByName("wardrobe-tunic").visible, false);
+  assert.equal(clothes.getObjectByName("wardrobe-greaves").visible, true);
+  assert.equal(fighter.root.getObjectByName("wardrobe-pauldron").visible, true);
+  assert.deepEqual(fighter.root.scale.toArray(), rootScale.toArray());
+  fighter.setLoadout({ body: "masculine", head: "crest", torso: null, legs: null, accessory: null });
+  assert.equal(horns.visible, false);
+  assert.equal(crest.visible, true);
+  assert.equal(clothes.getObjectByName("wardrobe-jacket").visible, false);
+  assert.equal(clothes.getObjectByName("wardrobe-pants").visible, false);
+  assert.equal(fighter.root.getObjectByName("wardrobe-cape").visible, false);
 
   fighter.update({ id: 0, x: -2_000, y: 1_000, facing: -1, grounded: false, defending: true }, 0.05, 1);
   assert.ok(fighter.root.position.x < 0);

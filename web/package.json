@@ -9,6 +9,12 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@meshsdk/core": "2.0.1",
+    "buffer": "6.0.3",
+    "events": "^3.3.0",
+    "pbkdf2": "3.1.7",
+    "process": "0.11.10",
+    "stream-browserify": "^3.0.0",
     "three": "^0.170.0"
   },
   "devDependencies": {

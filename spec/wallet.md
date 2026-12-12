@@ -1,19 +1,27 @@
-# Conexión de wallet Cardano (CIP-30)
+# Wallet access and match-result declarations
 
-> Estado: conexión local implementada en el frontend. No autentica al jugador ni habilita partidas o liquidaciones on-chain.
+> Estado: el acceso CIP-30 está implementado para las salas on-chain de prueba. No se mueven fondos y el servidor no valida el combate.
 
-## Flujo actual
+## Partidas casuales
 
-- La pelea casual es off-chain y admite invitados o una wallet conectada; ambos usan el mismo matchmaking y las mismas reglas.
-- El cliente descubre proveedores inyectados bajo `window.cardano`, solicita permiso solo cuando el jugador pulsa **Conectar wallet** y consulta `getNetworkId`.
-- Se muestran el nombre de la wallet y la red reportada: CIP-30 usa `0` para testnet y `1` para mainnet; `0` tampoco permite distinguir Preview/Preprod de la devnet local Yaci.
-- Para probar una wallet contra la devnet local se usa Yano, el conector CIP-30 de Yaci DevKit; conectar Lace en Preview solo conecta a la testnet pública. Yano se limita a pruebas locales y no debe usarse con fondos reales.
-- La conexión actual solo obtiene `getNetworkId`: no comprueba que la wallet esté conectada a Yaci. Antes de habilitar transacciones, el cliente tendrá que verificar la red/proveedor local además del `networkId`.
-- La wallet no se conecta automáticamente. No se pide firma ni se construye/envía una transacción. El usuario puede limpiar el estado local desde el botón **Desconectar**; esto no revoca el permiso que la extensión ya concedió.
-- La dirección y la API de la wallet no se envían al servidor. El matchmaking no distingue invitados de wallets conectadas.
+- Las partidas casuales siguen siendo off-chain; invitados y usuarios con wallet conectada comparten cola. Conectar una wallet es opcional y no cambia el modo.
+- El navegador descubre proveedores inyectados en `window.cardano`; MeshJS `BrowserWallet` solicita permiso CIP-30 solo cuando el jugador elige una wallet.
+- En casual no se transmite dirección ni prueba de control al servidor, y la sala rechaza declaraciones.
+- Desconectar en el juego solo borra la referencia local; no revoca el permiso de la extensión.
+
+## Salas on-chain de prueba
+
+- Para entrar en la cola on-chain, el cliente debe conectar una wallet con network ID CIP-30 `0` (testnet). El servidor emite un desafío aleatorio, válido para una única conexión y con un plazo de 30 segundos.
+- La wallet firma `crypto-fighter/queue/v1|onchain|<challenge>` mediante CIP-30 `signData`, sin fee ni transacción. Antes de crear/asignar una sala, el servidor verifica la firma, dirección embebida, credencial de pago y red testnet; solo conserva el hash de la clave de pago.
+- El modo on-chain tiene salas/colas separadas de casual. El servidor no empareja la misma clave de pago consigo misma y conserva la clave al promover una conexión desde la cola.
+- La conexión CIP-30 no distingue Preview/Preprod/Yaci por network ID; el servidor verifica testnet, no que la wallet esté específicamente en la Yaci local.
+
+## Declaraciones de resultado
+
+- Al finalizar una sala on-chain, la declaración firma `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` y puede publicarse como metadata CIP-20 (label `674`) usando MeshJS y Yaci.
+- La declaración debe usar la misma clave que autenticó la entrada a la sala. El server rechaza una clave distinta o la misma clave de pago en ambos puestos.
+- La transacción registra metadata y devuelve el cambio a la wallet; no bloquea fondos, no paga al ganador y no valida la pelea. Tribunal está visible pero deshabilitado.
 
 ## Límites de confianza
 
-La conexión CIP-30 otorga acceso del cliente a la API de la extensión, pero no constituye una prueba criptográfica de identidad. La etiqueta de wallet en la arena es solo local y no está verificada por el servidor. No usarla para ranking, premios, autorización o liquidación.
-
-El modo on-chain permanece no disponible. Una etapa futura deberá definir autenticación y red objetivo. El primer experimento acordado será sin apuestas: cada jugador enviará su propia declaración de resultado y pagará su propia transacción. Registrar dos declaraciones iguales expresa acuerdo sobre esos datos, pero no demuestra que el combate ocurrió así; solo una validación determinista del registro podría verificar el resultado.
+Una firma válida prueba control de una clave de pago para un desafío o declaración; no demuestra que sean dos personas distintas, que el combate ocurrió ni que el resultado sea correcto. Escrow, depósitos, garantías, aceptación bilateral, timeout, revisión contractual del combate y tribunal no están implementados. Usar solo fondos de testnet para el prototipo.

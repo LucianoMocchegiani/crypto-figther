@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasSharedWalletUtxo, publishResultDeclaration, resultClaimMessage, resultDeclarationMetadata, signResultClaim, RESULT_METADATA_LABEL } from "./onchain.js";
+
+const match = { done: true, matchId: "a".repeat(64), result: { winner: 1 } };
+const proof = { key: "ab".repeat(40), signature: "cd".repeat(180) };
+
+test("signs and formats a wallet-bound result claim within Cardano metadata limits", async () => {
+  assert.equal(resultClaimMessage(match, 0), `crypto-fighter/claim/v1|${match.matchId}|player-0|winner-1`);
+  let signed;
+  const wallet = { walletInstance: {
+    async getChangeAddress() { return "00"; },
+    async signData(address, payload) { signed = { address, payload }; return proof; },
+  } };
+  assert.equal(await signResultClaim(wallet, match, 0), proof);
+  assert.equal(signed.address, "00");
+  assert.equal(signed.payload, Buffer.from(resultClaimMessage(match, 0), "utf8").toString("hex"));
+
+  const metadata = resultDeclarationMetadata(match, 0, proof);
+  assert.equal(metadata[0], "crypto-fighter/v2");
+  assert.deepEqual(metadata.slice(1, 5), [match.matchId, "player-0", "winner-1", "key"]);
+  const signatureMarker = metadata.indexOf("signature");
+  assert.equal(metadata.slice(5, signatureMarker).join(""), proof.key);
+  assert.equal(metadata.slice(signatureMarker + 1).join(""), proof.signature);
+  assert.ok(metadata.every((field) => new TextEncoder().encode(field).length <= 64));
+  assert.equal(RESULT_METADATA_LABEL, 674);
+});
+
+test("rejects unfinished or malformed matches, seats, results, and signatures", () => {
+  assert.throws(() => resultClaimMessage({ ...match, done: false }, 0), /identificador final válido/);
+  assert.throws(() => resultDeclarationMetadata({ ...match, matchId: "bad" }, 0, proof), /identificador final válido/);
+  assert.throws(() => resultDeclarationMetadata(match, 2, proof), /puesto del jugador/);
+  assert.throws(() => resultDeclarationMetadata({ ...match, result: { winner: 2 } }, 0, proof), /resultado de la partida/);
+  assert.throws(() => resultDeclarationMetadata(match, 0, {}), /prueba CIP-30 válida/);
+});
+
+test("blocks mainnet wallet IDs before contacting Yaci or signing", async () => {
+  await assert.rejects(publishResultDeclaration({ getNetworkId: async () => 1 }, match, 0, proof), /solo permite wallets en una red testnet/);
+});
+
+test("requires a wallet UTxO to also exist on the configured Yaci chain", () => {
+  const walletUtxos = [{ input: { txHash: "abc", outputIndex: 0 } }];
+  assert.equal(hasSharedWalletUtxo(walletUtxos, [{ input: { txHash: "abc", outputIndex: 0 } }]), true);
+  assert.equal(hasSharedWalletUtxo(walletUtxos, [{ input: { txHash: "other", outputIndex: 0 } }]), false);
+});

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { normalizeLoadout } from "./appearance.js";
 
 const capsule = (radius, length, material) => new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 4, 8), material);
 
@@ -16,6 +17,7 @@ export function createFighter(scene, palette) {
   const light = new THREE.MeshStandardMaterial({ color: "#f7f4e9", roughness: 0.48 });
 
   const torso = capsule(0.25, 0.26, armor);
+  torso.name = "fighter-torso";
   torso.position.set(0, 0.76, 0);
   torso.scale.set(1.12, 1, 0.9);
   model.add(torso);
@@ -34,7 +36,47 @@ export function createFighter(scene, palette) {
   const cape = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.78, 5), dark);
   cape.position.set(0, 0.48, -0.17);
   cape.rotation.z = Math.PI;
+  cape.name = "wardrobe-cape";
   model.add(cape);
+
+  const clothes = new THREE.Group();
+  clothes.name = "wardrobe-clothes";
+  const fabric = new THREE.MeshStandardMaterial({ color: palette.base, roughness: 0.75, flatShading: true });
+  const fabricDark = new THREE.MeshStandardMaterial({ color: palette.base, roughness: 0.8, flatShading: true });
+  fabricDark.color.multiplyScalar(0.62);
+  const tunic = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.36, 0.09), fabric);
+  tunic.position.set(0, 0.75, 0.22);
+  tunic.name = "wardrobe-tunic";
+  clothes.add(tunic);
+  const jacket = new THREE.Group();
+  jacket.name = "wardrobe-jacket";
+  for (const side of [-1, 1]) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.37, 0.1), fabricDark);
+    panel.position.set(side * 0.1, 0.75, 0.24);
+    jacket.add(panel);
+  }
+  clothes.add(jacket);
+  const pants = new THREE.Group();
+  pants.name = "wardrobe-pants";
+  const greaves = new THREE.Group();
+  greaves.name = "wardrobe-greaves";
+  for (const side of [-1, 1]) {
+    const trouser = capsule(0.125, 0.28, fabricDark);
+    trouser.position.set(side * 0.13, 0.25, 0.02);
+    pants.add(trouser);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.13), armor);
+    plate.position.set(side * 0.13, 0.25, 0.13);
+    greaves.add(plate);
+  }
+  clothes.add(pants, greaves);
+  model.add(clothes);
+
+  const pauldron = new THREE.Group();
+  pauldron.name = "wardrobe-pauldron";
+  const shoulderPlate = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), trim);
+  shoulderPlate.position.set(-0.31, 0.94, 0.04);
+  pauldron.add(shoulderPlate);
+  model.add(pauldron);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 9), skin);
   head.position.set(0, 1.24, 0.03);
@@ -54,18 +96,37 @@ export function createFighter(scene, palette) {
     model.add(pupil);
   }
 
-  if (palette.variant === "ember") {
-    for (const side of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.37, 5), trim);
-      horn.position.set(side * 0.22, 1.49, 0.01);
-      horn.rotation.z = -side * 0.58;
-      model.add(horn);
-    }
-  } else {
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 5), trim);
-    crest.position.set(0, 1.53, -0.01);
-    model.add(crest);
+  const crest = new THREE.Group();
+  crest.name = "fighter-crest";
+  const crestPiece = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 5), trim);
+  crestPiece.position.set(0, 1.53, -0.01);
+  crest.add(crestPiece);
+  model.add(crest);
+  const horns = new THREE.Group();
+  horns.name = "fighter-horns";
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.37, 5), trim);
+    horn.position.set(side * 0.22, 1.49, 0.01);
+    horn.rotation.z = -side * 0.58;
+    horns.add(horn);
   }
+  model.add(horns);
+  const setLoadout = (value) => {
+    const loadout = normalizeLoadout(value);
+    crest.visible = loadout.head === "crest";
+    horns.visible = loadout.head === "horns";
+    const feminine = loadout.body === "feminine";
+    torso.scale.x = feminine ? 1.02 : 1.12;
+    chest.scale.x = feminine ? 0.82 : 0.9;
+    belt.scale.x = feminine ? 1.08 : 1;
+    arms?.forEach((arm, index) => { arm.position.x = (index === 0 ? -1 : 1) * (feminine ? 0.26 : 0.28); });
+    clothes.getObjectByName("wardrobe-tunic").visible = loadout.torso === "tunic";
+    clothes.getObjectByName("wardrobe-jacket").visible = loadout.torso === "jacket";
+    clothes.getObjectByName("wardrobe-pants").visible = loadout.legs === "pants";
+    clothes.getObjectByName("wardrobe-greaves").visible = loadout.legs === "greaves";
+    cape.visible = loadout.accessory === "cape";
+    pauldron.visible = loadout.accessory === "pauldron";
+  };
 
   const legs = [];
   for (const x of [-0.13, 0.13]) {
@@ -132,12 +193,14 @@ export function createFighter(scene, palette) {
   shieldEdge.position.copy(shield.position);
   shieldEdge.visible = false;
   model.add(shieldEdge);
+  setLoadout({ body: "masculine", head: palette.variant === "ember" ? "horns" : "crest" });
 
   let x = 0;
   let y = 0;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return {
     root,
+    setLoadout,
     update(player, delta, elapsed) {
       const targetX = player.x / 1000;
       const targetY = player.y / 1000;

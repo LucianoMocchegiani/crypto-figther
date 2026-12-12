@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,153 +11,32 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"crypto-fighter/game/combat"
+	cip30 "github.com/cardano-foundation/go-cip-30"
 	"github.com/gorilla/websocket"
 )
 
 type message struct {
-	Type    string        `json:"type"`
-	Player  *int          `json:"player,omitempty"`
-	Match   *combat.Match `json:"match,omitempty"`
-	Message string        `json:"message,omitempty"`
-	Token   string        `json:"token,omitempty"`
-}
-
-type session struct {
-	conn  *websocket.Conn
-	id    int
-	token string
-	mu    sync.Mutex
-}
-
-func (s *session) send(v any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_ = s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
-	return s.conn.WriteJSON(v)
-}
-
-const reconnectGrace = 30 * time.Second
-
-type room struct {
-	mu                sync.Mutex
-	match             *combat.Match
-	clients           [2]*session
-	tokens            [2]string
-	disconnectedUntil [2]time.Time
-	inputs            [2]combat.Input
-	started           bool
-	closed            bool
-}
-
-type roomAssignment struct {
-	room    *room
-	session *session
-}
-
-type queuedClient struct {
-	conn       *websocket.Conn
-	assigned   chan roomAssignment
-	assignment *roomAssignment
+	Type       string                `json:"type"`
+	Player     *int                  `json:"player,omitempty"`
+	Match      *combat.Match         `json:"match,omitempty"`
+	Message    string                `json:"message,omitempty"`
+	Token      string                `json:"token,omitempty"`
+	MatchID    string                `json:"matchId,omitempty"`
+	Mode       string                `json:"mode,omitempty"`
+	Phase      string                `json:"phase,omitempty"`
+	Deadline   int64                 `json:"deadline,omitempty"`
+	Appearance *[2]appearanceLoadout `json:"appearance,omitempty"`
+	Challenge  string                `json:"challenge,omitempty"`
+	Accepted   bool                  `json:"accepted,omitempty"`
 }
 
 type incomingMessage struct {
 	kind int
 	raw  []byte
 	err  error
-}
-
-type roomManager struct {
-	mu       sync.Mutex
-	rooms    map[*room]struct{}
-	queue    []*queuedClient
-	maxRooms int
-}
-
-func newRoom() *room { return &room{match: combat.NewMatch(0)} }
-
-func newRoomManager(maxRooms int) *roomManager {
-	return &roomManager{rooms: make(map[*room]struct{}), maxRooms: maxRooms}
-}
-
-func (m *roomManager) join(conn *websocket.Conn) (*room, *session, *queuedClient, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for r := range m.rooms {
-		if s, err := r.join(conn); err == nil {
-			return r, s, nil, nil
-		} else if r.isClosed() {
-			delete(m.rooms, r)
-			m.promoteLocked()
-		}
-	}
-	if len(m.rooms) >= m.maxRooms {
-		queued := &queuedClient{conn: conn, assigned: make(chan roomAssignment, 1)}
-		m.queue = append(m.queue, queued)
-		return nil, nil, queued, nil
-	}
-	r := newRoom()
-	s, err := r.join(conn)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	m.rooms[r] = struct{}{}
-	return r, s, nil, nil
-}
-
-func (m *roomManager) reconnect(conn *websocket.Conn, token string, now time.Time) (*room, *session) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for r := range m.rooms {
-		if s, ok := r.reconnect(conn, token, now); ok {
-			return r, s
-		}
-	}
-	return nil, nil
-}
-
-func (m *roomManager) promoteLocked() {
-	for len(m.rooms) < m.maxRooms && len(m.queue) > 0 {
-		queued := m.queue[0]
-		m.queue = m.queue[1:]
-		r := newRoom()
-		s, err := r.join(queued.conn)
-		if err != nil {
-			continue
-		}
-		assignment := roomAssignment{room: r, session: s}
-		queued.assignment = &assignment
-		m.rooms[r] = struct{}{}
-		queued.assigned <- assignment
-	}
-}
-
-func (m *roomManager) remove(r *room) {
-	m.mu.Lock()
-	delete(m.rooms, r)
-	m.promoteLocked()
-	m.mu.Unlock()
-}
-
-func (m *roomManager) cancel(queued *queuedClient) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if queued.assignment == nil {
-		for i, waiting := range m.queue {
-			if waiting == queued {
-				m.queue = append(m.queue[:i], m.queue[i+1:]...)
-				return
-			}
-		}
-		return
-	}
-	assignment := queued.assignment
-	delete(m.rooms, assignment.room)
-	assignment.room.leave(assignment.session)
-	m.promoteLocked()
 }
 
 func readMessages(conn *websocket.Conn, done <-chan struct{}) <-chan incomingMessage {
@@ -181,6 +58,109 @@ func readMessages(conn *websocket.Conn, done <-chan struct{}) <-chan incomingMes
 	return messages
 }
 
+type walletIdentityRequest struct {
+	Type      string `json:"type"`
+	MatchID   string `json:"matchId"`
+	Signature string `json:"signature"`
+	Key       string `json:"key"`
+}
+
+func resultClaimMessage(matchID string, playerID int, match *combat.Match) ([]byte, error) {
+	if match == nil || !match.Done || (playerID != 0 && playerID != 1) || match.Result == nil {
+		return nil, errors.New("la partida no admite una declaración de wallet")
+	}
+	result := "draw"
+	if match.Result.Winner != nil {
+		if *match.Result.Winner != 0 && *match.Result.Winner != 1 {
+			return nil, errors.New("resultado de partida inválido")
+		}
+		result = "winner-" + strconv.Itoa(*match.Result.Winner)
+	}
+	return []byte("crypto-fighter/claim/v1|" + matchID + "|player-" + strconv.Itoa(playerID) + "|" + result), nil
+}
+
+func bindWalletKey(keys *[2]string, playerID int, keyHash string) error {
+	if playerID != 0 && playerID != 1 {
+		return errors.New("puesto de jugador inválido")
+	}
+	if keys[1-playerID] == keyHash {
+		return errors.New("cada puesto debe usar una clave de pago distinta")
+	}
+	if keys[playerID] != "" && keys[playerID] != keyHash {
+		return errors.New("este puesto ya está vinculado a otra wallet")
+	}
+	keys[playerID] = keyHash
+	return nil
+}
+
+func (r *room) verifyWalletIdentity(s *session, request walletIdentityRequest) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.mode != "onchain" {
+		return errors.New("las declaraciones de wallet solo están disponibles en partidas on-chain")
+	}
+	if s.id < 0 || s.id > 1 || r.closed || r.clients[s.id] != s || request.Type != "wallet.identity" || request.MatchID != r.matchID {
+		return errors.New("la prueba no corresponde a esta partida")
+	}
+	payload, err := resultClaimMessage(r.matchID, s.id, r.match)
+	if err != nil {
+		return err
+	}
+	result, err := cip30.Verify(cip30.DataSignature{Signature: request.Signature, Key: request.Key}, cip30.WithMessage(payload), cip30.WithEmbeddedAddress(), cip30.StrictAddress())
+	if err != nil || !result.Valid() || result.Address.MatchedVia != cip30.CredentialPayment || result.Address.Network != cip30.Testnet {
+		return errors.New("la firma CIP-30 no es válida para este puesto y resultado")
+	}
+	return bindWalletKey(&r.walletKeyHashes, s.id, hex.EncodeToString(result.KeyHash))
+}
+
+func (r *room) handleClientMessage(s *session, raw []byte) error {
+	var envelope struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return err
+	}
+	if envelope.Type == "keepalive" {
+		return nil
+	}
+	if envelope.Type == "appearance.set" {
+		var request struct {
+			Type    string            `json:"type"`
+			Loadout appearanceLoadout `json:"loadout"`
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&request); err != nil {
+			return err
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			return errors.New("appearance message must contain exactly one JSON value")
+		}
+		if request.Type != envelope.Type {
+			return errors.New("expected appearance update")
+		}
+		return r.setAppearance(s, request.Loadout)
+	}
+	if envelope.Type != "wallet.identity" {
+		return r.input(s.id, raw)
+	}
+	var request walletIdentityRequest
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&request); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return errors.New("identity message must contain exactly one JSON value")
+	}
+	err := r.verifyWalletIdentity(s, request)
+	response := message{Type: "wallet.identity", Accepted: err == nil}
+	if err != nil {
+		response.Message = err.Error()
+	}
+	return s.send(response)
+}
+
 func (r *room) runConnection(s *session, messages <-chan incomingMessage) {
 	conn := s.conn
 	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
@@ -189,201 +169,36 @@ func (r *room) runConnection(s *session, messages <-chan incomingMessage) {
 			return
 		}
 		_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
-		if err := r.input(s.id, incoming.raw); err != nil {
+		if err := r.handleClientMessage(s, incoming.raw); err != nil {
 			_ = s.send(message{Type: "error", Message: err.Error()})
 			return
 		}
 	}
 }
 
+func isKeepaliveMessage(raw []byte) bool {
+	var envelope struct {
+		Type string `json:"type"`
+	}
+	return json.Unmarshal(raw, &envelope) == nil && envelope.Type == "keepalive"
+}
+
 func waitForAssignment(queued *queuedClient, messages <-chan incomingMessage) (*room, *session) {
-	select {
-	case incoming, ok := <-messages:
-		if ok && incoming.err == nil {
+	for {
+		select {
+		case incoming, ok := <-messages:
+			if !ok || incoming.err != nil {
+				return nil, nil
+			}
+			if incoming.kind == websocket.TextMessage && isKeepaliveMessage(incoming.raw) {
+				continue
+			}
 			_ = queued.conn.WriteJSON(message{Type: "error", Message: "cannot send input while queued"})
-		}
-		return nil, nil
-	case assignment := <-queued.assigned:
-		return assignment.room, assignment.session
-	}
-}
-
-func (m *roomManager) advance() {
-	m.mu.Lock()
-	rooms := make([]*room, 0, len(m.rooms))
-	for r := range m.rooms {
-		rooms = append(rooms, r)
-	}
-	m.mu.Unlock()
-	for _, r := range rooms {
-		if other, expired := r.expire(time.Now()); expired {
-			if other != nil {
-				_ = other.send(message{Type: "match.cancelled", Message: "Se agotó el plazo de reconexión. La partida fue anulada sin penalización."})
-			}
-			m.remove(r)
-			continue
-		}
-		r.advance()
-	}
-}
-
-func newResumeToken() (string, error) {
-	var token [32]byte
-	if _, err := rand.Read(token[:]); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(token[:]), nil
-}
-
-func (r *room) join(conn *websocket.Conn) (*session, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.closed {
-		return nil, errors.New("match is full")
-	}
-	for id := range r.clients {
-		if r.clients[id] == nil && r.disconnectedUntil[id].IsZero() {
-			token, err := newResumeToken()
-			if err != nil {
-				return nil, err
-			}
-			s := &session{conn: conn, id: id, token: token}
-			r.tokens[id] = token
-			r.clients[id] = s
-			r.started = r.clients[0] != nil && r.clients[1] != nil
-			return s, nil
+			return nil, nil
+		case assignment := <-queued.assigned:
+			return assignment.room, assignment.session
 		}
 	}
-	return nil, errors.New("match is full")
-}
-
-func (r *room) reconnect(conn *websocket.Conn, token string, now time.Time) (*session, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for id, expected := range r.tokens {
-		if len(token) != len(expected) || subtle.ConstantTimeCompare([]byte(token), []byte(expected)) != 1 || r.closed || r.clients[id] != nil || r.disconnectedUntil[id].IsZero() || !now.Before(r.disconnectedUntil[id]) {
-			continue
-		}
-		s := &session{conn: conn, id: id, token: expected}
-		r.clients[id] = s
-		r.disconnectedUntil[id] = time.Time{}
-		return s, true
-	}
-	return nil, false
-}
-
-func (r *room) disconnect(s *session, now time.Time) (*session, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.clients[s.id] != s {
-		return nil, false
-	}
-	if !r.started || r.match.Done {
-		r.clients[s.id] = nil
-		r.closed = true
-		return nil, false
-	}
-	r.clients[s.id] = nil
-	r.inputs[s.id] = combat.Input{}
-	r.disconnectedUntil[s.id] = now.Add(reconnectGrace)
-	return r.clients[1-s.id], true
-}
-
-func (r *room) expire(now time.Time) (*session, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for id, deadline := range r.disconnectedUntil {
-		if !deadline.IsZero() && !now.Before(deadline) {
-			r.closed = true
-			r.started = false
-			return r.clients[1-id], true
-		}
-	}
-	return nil, false
-}
-
-func (r *room) isClosed() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.closed
-}
-
-func (r *room) leave(s *session) *session {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.clients[s.id] != s {
-		return nil
-	}
-	r.clients[s.id], r.inputs[s.id] = nil, combat.Input{}
-	r.closed = true
-	if !r.started {
-		return nil
-	}
-	other := r.clients[1-s.id]
-	r.clients = [2]*session{}
-	r.inputs = [2]combat.Input{}
-	r.started = false
-	return other
-}
-
-func (r *room) snapshot() (combat.Match, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return *r.match, r.started
-}
-
-func (r *room) peer(s *session) *session {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.clients[1-s.id]
-}
-
-func (r *room) setInput(id int, input combat.Input) {
-	r.mu.Lock()
-	r.inputs[id] = input
-	r.mu.Unlock()
-}
-
-func (r *room) advance() {
-	r.mu.Lock()
-	if !r.started || r.clients[0] == nil || r.clients[1] == nil {
-		r.mu.Unlock()
-		return
-	}
-	r.match.Step(r.inputs)
-	state := *r.match
-	clients := r.clients
-	r.mu.Unlock()
-	for _, client := range clients {
-		if client != nil {
-			if err := client.send(message{Type: "state", Match: &state}); err != nil {
-				_ = client.conn.Close()
-			}
-		}
-	}
-}
-
-func (r *room) input(id int, raw []byte) error {
-	var msg struct {
-		Type  string        `json:"type"`
-		Input *combat.Input `json:"input"`
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&msg); err != nil {
-		return err
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return errors.New("input must contain exactly one JSON value")
-	}
-	if msg.Type != "input" || msg.Input == nil {
-		return errors.New("expected input message")
-	}
-	if msg.Input.Move < -1 || msg.Input.Move > 1 {
-		return errors.New("move must be -1, 0, or 1")
-	}
-	r.setInput(id, *msg.Input)
-	return nil
 }
 
 func main() {
@@ -430,10 +245,20 @@ func main() {
 		}
 		conn.SetReadLimit(1 << 10)
 		resumeToken := req.URL.Query().Get("resume")
+		mode := req.URL.Query().Get("mode")
+		if resumeToken == "" && mode == "" {
+			mode = "casual"
+		}
+		if resumeToken == "" && mode != "casual" && mode != "onchain" {
+			_ = conn.WriteJSON(message{Type: "error", Message: "modo de partida inválido"})
+			_ = conn.Close()
+			return
+		}
 		var r *room
 		var s *session
 		var queued *queuedClient
 		var joinErr error
+		var walletKeyHash string
 		resuming := resumeToken != ""
 		if resuming {
 			r, s = game.reconnect(conn, resumeToken, time.Now())
@@ -443,7 +268,31 @@ func main() {
 				return
 			}
 		} else {
-			r, s, queued, joinErr = game.join(conn)
+			if mode == "onchain" {
+				challenge, err := newQueueChallenge()
+				if err != nil {
+					_ = conn.Close()
+					return
+				}
+				_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+				if err := conn.WriteJSON(message{Type: "wallet.challenge", Mode: mode, Challenge: challenge}); err != nil {
+					_ = conn.Close()
+					return
+				}
+				kind, raw, err := conn.ReadMessage()
+				if err != nil || kind != websocket.TextMessage {
+					_ = conn.Close()
+					return
+				}
+				walletKeyHash, err = verifyQueueIdentity(mode, challenge, raw)
+				if err != nil {
+					_ = conn.WriteJSON(message{Type: "error", Message: err.Error()})
+					_ = conn.Close()
+					return
+				}
+				_ = conn.SetReadDeadline(time.Time{})
+			}
+			r, s, queued, joinErr = game.join(conn, mode, walletKeyHash)
 			if joinErr != nil {
 				_ = conn.WriteJSON(message{Type: "error", Message: joinErr.Error()})
 				_ = conn.Close()
@@ -473,7 +322,7 @@ func main() {
 			}
 			_ = conn.Close()
 		}()
-		if err := s.send(message{Type: "assigned", Player: &s.id, Token: s.token}); err != nil {
+		if err := s.send(message{Type: "assigned", Player: &s.id, Token: s.token, Mode: r.mode}); err != nil {
 			return
 		}
 		if resuming {
@@ -483,7 +332,7 @@ func main() {
 		}
 		waiting, started := r.snapshot()
 		if !started {
-			if err := s.send(message{Type: "waiting", Match: &waiting}); err != nil {
+			if err := s.send(message{Type: "waiting", Match: &waiting, MatchID: r.matchID, Mode: r.mode}); err != nil {
 				return
 			}
 		}

@@ -1,29 +1,26 @@
-# Diseño: registro de resultados y posible validación por lote
+# Registro de resultados y posible validación por lote
 
-> Borrador de laboratorio, no implementado ni listo para escribir validators. La primera prueba acordada no tiene apuestas ni escrow; registrar declaraciones no equivale a verificar el combate.
+> Las peleas casuales son off-chain y no ofrecen declaraciones. Ya existe un modo on-chain de prueba con wallet obligatoria, salas separadas y declaración CIP-30; no mueve fondos ni valida combate. El diseño de fondos en juego está en [funds-in-play.md](funds-in-play.md); escrow y tribunal siguen sin implementar.
 
 ## Objetivo
 
-Mantener las peleas fluidas fuera de la cadena y estudiar cómo registrar el resultado en Cardano sin publicar los 10.800 ticks de la partida. La conexión CIP-30 y sus límites están en [wallet.md](wallet.md).
+Mantener las peleas casuales fuera de la cadena y diseñar un modo separado de peleas on-chain con fondos en juego. La conexión CIP-30 y sus límites están en [wallet.md](wallet.md).
 
-La primera prueba propuesta es que cada jugador publique una declaración propia del resultado, en una transacción separada que paga su fee de red. Esto registra el acuerdo si ambas declaraciones coinciden, pero no prueba que el servidor haya incluido correctamente las acciones ni que el resultado sea válido. La validación determinista del combate es una etapa posterior por diseñar y medir; no hay apuestas ni liquidación en el alcance inicial.
+El modo de prueba actual autentica wallets y registra declaraciones. En el futuro modo con fondos en juego, los jugadores deberán aceptar bilateralmente el resultado o solicitar tribunal; la validación determinista del combate debe diseñarse y medirse antes de liquidar fondos. Una firma de wallet no prueba que el resultado sea válido.
 
 ## Actores y componentes
 
-- **Jugadores:** conectarán wallet para publicar cada uno su declaración de resultado; la conexión inicial no firma ni transmite la dirección al servidor.
-- **Frontend:** envía intenciones por WebSocket y renderiza el estado comunicado por el servidor.
-- **Servidor de partida:** ordena las entradas, mantiene la simulación en vivo y prepara el registro candidato.
-- **Cardano:** recibe las dos declaraciones en transacciones separadas, cuyos fees paga cada jugador. La cadena registra esas declaraciones; no verifica por sí sola el combate.
-- **Validator futuro:** podría reproducir un registro determinista si el tamaño, el costo y el modelo de confianza resultan viables. No hay escrow ni validator de partidas implementado.
+- **Jugadores:** invitados y wallets comparten el matchmaking casual; la cola on-chain de prueba exige una wallet testnet autenticada.
+- **Frontend:** separa modos, firma un desafío CIP-30 para entrar a salas on-chain y reserva publicación/tribunal para esas salas.
+- **Servidor de partida:** valida el modo, autentica la clave de pago antes del matchmaking, separa salas y rechaza que una clave ocupe ambos puestos.
+- **Cardano:** no participa en la simulación. La declaración puede registrarse con metadata; todavía no hay gestión de fondos ni revisión contractual del combate.
+- **Validator futuro:** podría reproducir un registro determinista si tamaño, costo y modelo de confianza resultan viables. No hay escrow ni validator de partidas implementado.
 
-## Experimento inicial acordado (no implementado)
+## Modo on-chain de prueba y declaración
 
-1. Ambos jugadores terminan una partida off-chain bajo un identificador y una versión de reglas comunes.
-2. Cada jugador prepara y envía su propia declaración del resultado, en una transacción separada; cada uno paga su propio fee de red.
-3. Comparar las declaraciones permite detectar desacuerdo, pero dos declaraciones coincidentes solo prueban que ambos publicaron esos datos. No prueban que el servidor simuló la pelea correctamente.
-4. No se bloquean fondos, no hay apuesta, escrow, comisión del juego ni payout.
+El lobby ofrece salas `onchain` separadas y solo permite entrar tras conectar wallet testnet y firmar el desafío de acceso descrito en [wallet.md](wallet.md). La firma autentica la clave de pago antes de crear sala o cola; no es transacción ni tiene fee. Casual no transmite identidad ni ofrece declaraciones.
 
-El formato de la declaración, la forma de comprometer el registro y el mecanismo para asociar ambas transacciones siguen pendientes de diseño.
+Al final, el jugador puede firmar `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` y publicar metadata CIP-20 (label `674`) con MeshJS/Yaci. El server comprueba que la declaración usa la misma clave autenticada para el puesto y no acepta la misma clave en ambos puestos. Esto registra una declaración; no prueba que la pelea ocurrió ni que el resultado sea correcto. No hay escrow, fondos en juego, liquidación o validator de combate. Tribunal está visible solo en on-chain, pero deshabilitado.
 
 ## Validación completa propuesta (etapa futura)
 
@@ -31,7 +28,7 @@ El formato de la declaración, la forma de comprometer el registro y el mecanism
 2. Jugar en el servidor por WebSocket; Cardano no participa en cada frame ni movimiento.
 3. Presentar un registro compacto de intenciones.
 4. Un validator reproduce las reglas y deriva el resultado. Esto solo se implementará si el replay cabe en límites de tamaño y ejecución y se resuelve cómo detectar omisiones o alteraciones del servidor.
-5. Cualquier liquidación económica se especificaría aparte; está fuera del alcance acordado actualmente.
+5. El diseño de fases y liquidación de fondos en juego está registrado en [funds-in-play.md](funds-in-play.md); sus decisiones abiertas deben cerrarse antes de implementar escrow o liquidación.
 
 ## Modelo de combate
 
@@ -64,16 +61,14 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 - Garantía de resistencia total a trampas sin protocolo de autenticidad/disputa.
 - NFTs con propiedades dinámicas o metadatos externos usados como fuente de verdad.
 - Matchmaking competitivo/persistente, ranking y economía de tokens. El matchmaking casual local está implementado y documentado en [matchmaking.md](matchmaking.md); queda fuera de este protocolo.
-- Apuestas, escrow, comisiones del juego y premios; no forman parte del experimento inicial.
+- Fondos en juego, garantía, liquidación y tribunal: su diseño inicial está en [funds-in-play.md](funds-in-play.md), pero aún no está completo ni implementado.
 
-## Preguntas que bloquean la especificación implementable
+## Pendientes para una validación completa
 
-1. ¿Qué campos y formato mínimo contendrá cada declaración y cómo se vinculan entre sí las dos transacciones?
-2. ¿Qué significa el resultado ante desconexión, abandono o falta de una declaración?
-3. ¿Cómo se vincula el log a los jugadores y se detecta omisión/alteración de acciones?
-4. ¿Cuál es la representación mínima y determinista del estado inicial y de cada intención?
-5. ¿Qué duración/tamaño de partida puede reproducirse y cuál es el costo máximo aceptable de validación?
-6. ¿Qué identidad/firma se requerirá para confiar en las declaraciones y distinguir jugadores de direcciones arbitrarias?
+1. ¿Cómo se vincula el log a los jugadores y se detecta omisión/alteración de acciones?
+2. ¿Cuál es la representación mínima y determinista del estado inicial y de cada intención?
+3. ¿Qué duración/tamaño de partida puede reproducirse y cuál es el costo máximo aceptable de validación?
+4. ¿Qué identidad, autenticación y mecanismo de disputa se requieren para confiar en las declaraciones y entradas?
 
 ## Simulación local de laboratorio
 
@@ -81,8 +76,7 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 
 ## Plan de laboratorio
 
-1. Definir el formato y mecanismo para vincular dos declaraciones independientes de resultado.
-2. Probar en Yaci que cada jugador pueda publicar su declaración y pagar su propia transacción.
-3. Alinear una simulación de referencia con el combate real y añadir tests deterministas antes de trasladar reglas a Aiken.
-4. Medir tamaño y costo de replay con registros crecientes en Yaci; confirmar cualquier soporte de red pública en preprod.
-5. Con esos resultados, decidir si validar el resultado completo es viable y cerrar reglas de autenticidad, fallos y disputa.
+1. Especificar cómo se comprometen los fondos y la garantía, cómo se confirma bilateralmente el resultado y qué ocurre ante timeout o tribunal.
+2. Alinear una simulación de referencia con el combate real y añadir tests deterministas antes de trasladar reglas a Aiken.
+3. Medir tamaño y costo de replay con registros crecientes en Yaci; confirmar cualquier soporte de red pública en preprod.
+4. Con esos resultados, decidir si validar el resultado completo es viable y cerrar reglas de autenticidad, fallos y disputa.
