@@ -1,0 +1,57 @@
+services:
+  game-server:
+    build:
+      context: .
+      dockerfile: game/server/Dockerfile
+    environment:
+      PORT: "8080"
+      MAX_ROOMS: "32"
+      ALLOWED_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    depends_on:
+      - game-server
+    ports:
+      - "5173:80"
+
+  yaci:
+    image: bloxbean/yaci-cli:0.10.6
+    profiles: [devnet]
+    entrypoint: ["bash", "/app/yaci-cli.sh"]
+    command: ["create-node", "-o", "--start"]
+    environment:
+      yaci_store_enabled: "true"
+      ogmios_enabled: "true"
+      kupo_enabled: "false"
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3333:3333"
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:1337:1337"
+    volumes:
+      - yaci-data:/clusters
+
+  yaci-viewer:
+    image: node:22-slim
+    profiles: [devnet]
+    depends_on:
+      - yaci
+    command: ["sh", "-c", "npx --yes --package @bloxbean/yaci-viewer yaci-viewer"]
+    environment:
+      PUBLIC_INDEXER_BASE_URL: http://yaci:8080/api/v1
+      PUBLIC_INDEXER_CLIENT_BASE_URL: http://localhost:18080/api/v1
+      PUBLIC_INDEXER_WS_URL: ws://localhost:18080/ws/liveblocks
+      PORT: "3000"
+      HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:5174:3000"
+
+volumes:
+  yaci-data:

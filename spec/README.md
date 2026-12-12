@@ -11,9 +11,10 @@ against: if the code and the spec disagree, one of them is wrong.
 
 - One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
   to it and list them below.
-- Each document describes **actors**, **assets**, **validators** (parameters,
+- Protocol documents describe **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
-  outputs, mint), and the **invariants** the protocol must keep.
+  outputs, mint), and protocol **invariants**. Feature documents describe their
+  scope, runtime behavior, lifecycle, boundaries, and verification as applicable.
 - Keep the spec in step with the code: a pull request that changes a validator
   updates its spec in the same change.
 - Formal, machine-checked specifications belong to the formal-methods
@@ -22,4 +23,12 @@ against: if the code and the spec disagree, one of them is wrong.
 ## Documents
 
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project; it is still the implementation currently in the repository.
+- [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
+- [`funds-in-play.md`](funds-in-play.md): proposed match phases, escrow intent, and unresolved settlement rules; not implemented.
+- [`combat-rules.md`](combat-rules.md): extracted draft for the proposed combat
+  rules, arena, attacks, and tick resolution; not a claim about current runtime behavior.
+- [`character-appearance.md`](character-appearance.md): proposed body presets, wardrobe, match presentation, and wallet trust boundaries.
+- [`matchmaking.md`](matchmaking.md): implemented in-memory off-chain room allocation,
+  shared by guest and locally connected wallet clients.
+- [`wallet.md`](wallet.md): CIP-30 connection, on-chain-only declaration prototype, and trust boundaries.

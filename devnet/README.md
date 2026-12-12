@@ -9,16 +9,21 @@ funds. A built-in faucet tops up test wallets on demand.
 It is a development/testing tool, never deployed, which is why it fills the
 **devnet** role rather than infrastructure.
 
+## Docker command reference
+
+See [docker.md](docker.md) for the project Compose commands to start, inspect, stop, and reset the local Yaci service.
+
 ## Tasks
 
 | Command | What it does |
 |---|---|
 | `just test` | **Self-contained integration test.** Uses the npm Yaci CLI to start a throwaway devnet, runs the smoke test, then tears it down. If the CLI isn't installed, it skips (CI remains green). |
-| `just dev` | Start the official Docker Compose distribution and write connection details into `../.env`. The Yaci CLI stays interactive; create the chain with `create-node -o --start`. |
-| `just clean` | Stop the Docker DevKit containers and clear the connection details from `../.env`. |
+| `just compose` | Start the pinned Yaci DevKit service from the root `compose.yaml`, create the chain, and write its connection details into `../.env`. |
+| `just dev` | Start the official Docker distribution interactively; create the chain with `create-node -o --start`. |
+| `just clean` | Stop either devnet and clear the connection details from `../.env` (the Compose volume is preserved). |
 | `just build` | No-op (a devnet has nothing to build). |
 
-The persistent Docker workflow is:
+Alternative: use the official interactive DevKit distribution workflow:
 
 1. Install and start the official Yaci DevKit Docker distribution (see below).
 2. Run `just -f devnet/Justfile dev`, then enter `create-node -o --start` at the Yaci CLI prompt.
@@ -33,10 +38,12 @@ The persistent Docker workflow is:
 `just dev` writes the standard connection keys into the shared `../.env`:
 
 ```
-INDEXER_URL=http://localhost:8080/api/v1/
-INDEXER_PORT=8080
+INDEXER_URL=http://localhost:<devnet-port>/api/v1/
+INDEXER_PORT=<devnet-port>
 YACI_ADMIN_URL=http://localhost:10000
 ```
+
+The project Compose workflow uses port `18080`; the official interactive distribution uses `8080`.
 
 Off-chain components read `INDEXER_URL` and, when it is set, talk to this local
 devnet (MeshJS uses its `YaciProvider`); when it is absent they fall back to a
@@ -44,6 +51,12 @@ public provider (Demeter's Blockfrost-compatible API). Nothing about the off-cha
 Yaci-specific — it just reacts to the presence of `INDEXER_URL`. This is the
 interface contract's connection seam, owned by whichever component provisions a
 local endpoint.
+
+## Browser wallet on the local devnet
+
+Use [Yano](https://github.com/bloxbean/yano-wallet), Yaci DevKit's CIP-30 browser connector, and configure it for the running local devnet. The frontend discovers it through `window.cardano` like any other CIP-30 wallet. Fund its test address with the DevKit faucet (`topup <address> <amount>`). Lace on Preview is a public testnet wallet, not a connection to this local chain.
+
+CIP-30 `getNetworkId()` returns `0` for both local devnets and public testnets, so the current frontend cannot confirm the selected chain. Yano is under active development and unaudited; use it only with local test funds.
 
 ## Installing the Docker DevKit
 
