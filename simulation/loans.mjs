@@ -2,11 +2,11 @@
 export const LOAN_RULES = Object.freeze({
   lovelacePerAda: 1_000_000n,
   stableUnitsPerCoin: 1_000_000n,
-  maxOpenLtvBps: 5_000n,
-  partialLiquidationLtvBps: 6_500n,
-  fullLiquidationLtvBps: 8_000n,
-  targetLtvBps: 5_500n,
-  liquidatorBonusBps: 500n,
+  maxOpenLtvBps: 4_000n,
+  partialLiquidationLtvBps: 6_000n,
+  fullLiquidationLtvBps: 7_500n,
+  targetLtvBps: 5_000n,
+  liquidatorBonusBps: 1_000n,
   maxPartialRepaymentBps: 5_000n,
   graceSeconds: 86_400,
   maxPriceAgeSeconds: 300,
@@ -91,7 +91,8 @@ export function openLoan({ principal, collateralLovelace, interestBps = 0, durat
   if (!Number.isSafeInteger(interestBps) || interestBps < 0 || interestBps > Number(BPS)) throw new RangeError("interestBps must be between 0 and 10000");
   const quote = validatePrice(price, now, maxPriceAgeSeconds);
   const value = collateralValue(collateralLovelace, quote);
-  if (principal * BPS > value * LOAN_RULES.maxOpenLtvBps) throw new RangeError("opening LTV exceeds 50%");
+  const maxTermDebt = principal + principal * BigInt(interestBps) / BPS;
+  if (maxTermDebt * BPS > value * LOAN_RULES.maxOpenLtvBps) throw new RangeError("opening LTV including term interest exceeds 40%");
 
   return {
     status: "open",

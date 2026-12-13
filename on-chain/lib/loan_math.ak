@@ -1,11 +1,11 @@
 // Integer arithmetic shared by the local lending validator and its tests.
 pub const lovelace_per_ada = 1_000_000
 pub const bps = 10_000
-pub const max_open_ltv_bps = 5_000
-pub const partial_ltv_bps = 6_500
-pub const full_ltv_bps = 8_000
-pub const target_ltv_bps = 5_500
-pub const liquidator_bonus_bps = 500
+pub const max_open_ltv_bps = 4_000
+pub const partial_ltv_bps = 6_000
+pub const full_ltv_bps = 7_500
+pub const target_ltv_bps = 5_000
+pub const liquidator_bonus_bps = 1_000
 pub const max_partial_payment_bps = 5_000
 
 fn min(a: Int, b: Int) -> Int {
@@ -47,20 +47,20 @@ pub fn partial_payment(debt: Int, collateral_lovelace: Int, price: Int) -> Int {
   )
 }
 
-test opening_at_50_percent_ltv_is_allowed() {
-  !ltv_reached(500_000_000, 1_000_000_000, 1_000_000, max_open_ltv_bps + 1)
+test opening_at_40_percent_ltv_is_allowed() {
+  ltv_at_most(400_000_000, 1_000_000_000, 1_000_000, max_open_ltv_bps)
 }
 
-test exactly_65_percent_is_liquidatable() {
-  ltv_reached(650_000_000, 1_000_000_000, 1_000_000, partial_ltv_bps)
+test exactly_60_percent_is_liquidatable() {
+  ltv_reached(600_000_000, 1_000_000_000, 1_000_000, partial_ltv_bps)
 }
 
-test below_65_percent_is_not_liquidatable() {
-  !ltv_reached(649_999_999, 1_000_000_000, 1_000_000, partial_ltv_bps)
+test below_60_percent_is_not_liquidatable() {
+  !ltv_reached(599_999_999, 1_000_000_000, 1_000_000, partial_ltv_bps)
 }
 
-test exactly_80_percent_allows_full_liquidation() {
-  ltv_reached(800_000_000, 1_000_000_000, 1_000_000, full_ltv_bps)
+test exactly_75_percent_allows_full_liquidation() {
+  ltv_reached(750_000_000, 1_000_000_000, 1_000_000, full_ltv_bps)
 }
 
 test liquidator_payment_never_exceeds_supported_collateral() {

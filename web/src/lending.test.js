@@ -23,7 +23,7 @@ function lendingHarness() {
     return valueNode;
   };
   const form = node("#loan-open-form");
-  form.values = { collateral: "100", principal: "50", interest: "5", duration: "30" };
+  form.values = { collateral: "100", principal: "35", interest: "5", duration: "30" };
   form.querySelector = () => node("#submit");
   for (const id of ["#loan-price", "#loan-price-age", "#loan-repayment", "#loan-message", "#loan-state", "#loan-debt", "#loan-collateral", "#loan-ltv", "#loan-repay", "#loan-repay-all", "#loan-liquidate"]) node(id, id === "#loan-price" ? "1" : id === "#loan-price-age" ? "0" : "1");
   const root = {
@@ -44,8 +44,8 @@ test("hub lending UI opens a local loan and delegates liquidation to the simulat
   createLendingUI(root);
   form.handlers.submit({ preventDefault() {} });
   assert.equal(nodes.get("#loan-state").textContent, "Abierto · local");
-  assert.match(nodes.get("#loan-debt").textContent, /^50 stablecoin/);
-  nodes.get("#loan-price").value = "0.75";
+  assert.match(nodes.get("#loan-debt").textContent, /^35 stablecoin/);
+  nodes.get("#loan-price").value = "0.55";
   nodes.get("#loan-liquidate").handlers.click();
   assert.match(nodes.get("#loan-message").textContent, /Liquidación parcial simulada/);
 }));
