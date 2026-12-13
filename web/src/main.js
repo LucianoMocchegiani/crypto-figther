@@ -1,3 +1,4 @@
+import "./polyfills.js";
 import * as THREE from "three";
 import "./style.css";
 import { createFighter } from "./visuals/fighter.js";
