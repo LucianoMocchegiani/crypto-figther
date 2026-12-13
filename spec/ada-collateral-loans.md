@@ -60,13 +60,14 @@ El validator `lending` lee el Settings UTxO con `contracts-library-aiken` y sus 
 
 El validator actual todavía no satisface estas propiedades: `trusted_price` confía en la clave publisher como firmante de cada transacción y acepta el primer reference input con datum inline que no contiene el NFT de Settings, sin autenticar feed, par ni timestamp de origen. Debe sustituirse por validación del UTxO/feed identificado antes de habilitar préstamos de testnet. Una pausa de liquidaciones durante un movimiento abrupto puede dejar deuda expuesta; es un riesgo pendiente, no una protección sin costo.
 
-## NFTs de recompensa
+## Tickets de recompensa para armas NFT
 
-- Al cerrar un préstamo, el prestatario puede recibir su NFT si paga íntegramente principal e interés sin que su posición haya sido liquidada; el prestamista puede recibir el suyo solo si recupera íntegramente principal e interés, incluido mediante liquidación. Cada recompensa es cosmética y distinta.
-- El NFT del prestatario reconoce el repago; el NFT del prestamista se entrega solo si recupera íntegramente principal e interés, incluso si ese resultado se alcanza mediante liquidación. Si queda déficit, no se entrega la recompensa de prestamista bajo esta propuesta.
-- Un prestatario que incumple o cuya posición se liquida no recibe NFT de repago.
-- Las recompensas no cambian el saldo de deuda, el precio del colateral, el cálculo del incentivo ni el resultado de liquidación. No tienen efectos de combate.
-- Si se usan como cosméticos de Crypto Fighter, deben mapearse al catálogo allowlisted de los cuatro slots existentes y su propiedad debe verificarse en la red/policy configuradas. El mint, colección, metadata, elegibilidad exacta y destino de recompensas no están definidos todavía.
+- Al abrirse una oferta financiada, se deriva `loan_id = BLAKE2b-256("crypto-fighter/loan-id/v1" || tx_id[32] || output_index[8, unsigned big-endian])` a partir del UTxO de oferta consumido. La policy acuña un marcador único y lo bloquea en `Active`; los repagos/liquidaciones parciales lo conservan y cada cierre válido lo quema.
+- Al repagarse toda la deuda, se acuña un ticket único para el prestatario y otro para el prestamista. En una liquidación, solo se acuña el del prestamista si el pago recupera toda la deuda; si queda déficit, no hay ticket. El prestatario no obtiene ticket si su posición se liquidó.
+- Los nombres de tickets se derivan con BLAKE2b-256(`"crypto-fighter/loan-reward/v1" || loan_id || role`), con role `0x00` para prestatario y `0x01` para prestamista. Los tickets se envían a la wallet elegible y no son los NFT-arma; el mint de arma debe consumir y quemar el ticket y exigir la autorización del beneficiario original porque el ticket puede transferirse.
+- La policy oficial de tickets se deriva del hash del validator de lending configurado. Como el datum `Active` lleva ese policy ID, cualquier contrato consumidor debe verificarlo contra el ID oficial configurado y no confiar en un policy ID aportado por el datum/usuario.
+- Los tickets no se pueden volver a acuñar bajo la policy oficial para el mismo `loan_id` y rol; el marcador singleton evita volver a cerrar el mismo préstamo. Los tickets no alteran deuda, colateral, precio, incentivos ni liquidación.
+- El mint de arma, consumo del ticket, colección, metadata, catálogo allowlisted y verificación de propiedad todavía no están implementados. No desplegar la versión de lending que acuña tickets hasta completar y probar el ciclo que los consume; la policy de minting cambia el hash/dirección del validator.
 
 ## Modelo de laboratorio local
 
