@@ -139,6 +139,9 @@ func TestOnchainRoomRequiresExactChainFundingBeforePreparation(t *testing.T) {
 }
 
 func TestOnchainRoomWaitsThroughPreparationAndCountdown(t *testing.T) {
+	if countdownTime != 30*time.Second {
+		t.Fatalf("on-chain countdown should last 30 seconds, got %s", countdownTime)
+	}
 	room := newRoomForMode("onchain")
 	if _, err := room.join(nil, "wallet-a"); err != nil {
 		t.Fatal(err)

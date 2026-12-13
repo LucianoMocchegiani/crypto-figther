@@ -3,7 +3,7 @@ import "./style.css";
 import { createFighter } from "./visuals/fighter.js";
 import { createAppearanceSelector } from "./visuals/appearance.js";
 import { createWardrobePreview } from "./visuals/preview.js";
-import { createHubUI } from "./hub.js";
+import { createHubUI, getEquipped } from "./hub.js";
 import { canReturnToLobby, getMatchStage } from "./stage-ui.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
@@ -54,6 +54,40 @@ const depositStatuses = [$("#deposit-status-0"), $("#deposit-status-1")];
 const onchainOperations = $("#onchain-operations");
 const wardrobe = $("#wardrobe");
 const lobbyWardrobeParent = wardrobe.parentElement;
+
+function createOpponentWardrobe() {
+  const clone = wardrobe.cloneNode(true);
+  clone.id = "opponent-wardrobe";
+  clone.removeAttribute("aria-labelledby");
+  clone.setAttribute("aria-label", "Equipamiento e inventario del rival, solo lectura");
+  clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  clone.querySelector(".presentation-control")?.remove();
+  clone.querySelector("[data-reset-loadout]")?.remove();
+  clone.querySelector(".wardrobe-heading h2").textContent = "Personaje rival";
+  const preview = clone.querySelector(".wardrobe-preview");
+  preview.id = "opponent-wardrobe-preview";
+  preview.setAttribute("aria-label", "Vista previa del personaje rival");
+  clone.querySelectorAll("[data-equipment-slot]").forEach((slot) => {
+    const readOnlySlot = document.createElement("div");
+    readOnlySlot.className = slot.className;
+    readOnlySlot.dataset.opponentSlot = slot.dataset.equipmentSlot;
+    readOnlySlot.innerHTML = slot.innerHTML.replace("data-equipped-label", "data-opponent-label");
+    readOnlySlot.querySelector("[data-opponent-label]").textContent = "Esperando equipamiento";
+    slot.replaceWith(readOnlySlot);
+  });
+  clone.querySelectorAll("[data-item-id]").forEach((item) => {
+    const card = document.createElement("article");
+    card.className = item.className;
+    card.dataset.opponentItemId = item.dataset.itemId;
+    card.innerHTML = item.innerHTML.replace("data-item-state", "data-opponent-item-state");
+    card.querySelector("[data-opponent-item-state]").textContent = "Esperando equipamiento";
+    item.replaceWith(card);
+  });
+  clone.querySelector(".equipment-message").textContent = "Mismo catálogo que el tuyo; solo lectura. La sala comparte el equipamiento seleccionado, no la propiedad NFT.";
+  return clone;
+}
+
+const opponentWardrobe = createOpponentWardrobe();
 const resultCards = [0, 1].map((id) => ({
   card: $(`#results-screen .result-player:nth-child(${id + 1})`),
   status: $(`#result-status-${id}`),
@@ -71,6 +105,7 @@ const fighters = [
   createFighter(stage.scene, { base: "#d96e42", accent: "#ffbf67", skin: "#d8976e", variant: "ember" }),
 ];
 const wardrobePreview = createWardrobePreview($("#wardrobe-preview"), { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
+const opponentWardrobePreview = createWardrobePreview(opponentWardrobe.querySelector(".wardrobe-preview"), { base: "#d96e42", accent: "#ffbf67", skin: "#d8976e", variant: "ember" });
 
 let playerId = null;
 const appearanceSelector = createAppearanceSelector(fighters, undefined, wardrobePreview);
@@ -223,19 +258,25 @@ function sendAppearance() {
 }
 
 function renderOpponentInventory() {
-  const opponent = match?.appearance?.[1 - playerId];
-  const armor = opponent?.head === "crest" && opponent?.torso === "tunic" && opponent?.legs === "pants"
-    ? "Armadura del guardián"
-    : opponent?.head === "horns" && opponent?.torso === "jacket" && opponent?.legs === "greaves"
-      ? "Armadura exploradora"
-      : opponent && [opponent.head, opponent.torso, opponent.legs].every((item) => item == null)
-        ? "Sin armadura"
-        : opponent ? "Conjunto personalizado" : "—";
-  const accessory = opponent?.accessory === "cape" ? "Capa del guardián" : opponent?.accessory === "pauldron" ? "Hombrera" : opponent ? "Vacío" : "—";
-  $("#opponent-inventory-title").textContent = `Inventario · Jugador ${playerId === 0 ? 2 : 1}`;
-  $("#opponent-inventory-status").textContent = opponent ? "Se muestra el equipamiento compartido por la sala; el inventario completo del rival no está disponible." : "Esperando el equipamiento del rival.";
-  $("#opponent-armor").textContent = armor;
-  $("#opponent-cape").textContent = accessory;
+  const loadout = match?.appearance?.[1 - playerId] || null;
+  const equipped = loadout ? getEquipped(loadout) : {};
+  const labels = {
+    "armor-guardian": "Armadura del guardián", "armor-scout": "Armadura exploradora", "armor-vanguard": "Armadura de vanguardia",
+    cape: "Capa del guardián", wings: "Alas del vendaval", sunblade: "Espada solar", "moon-pendant": "Colgante lunar",
+  };
+  const preview = opponentWardrobe.querySelector(".wardrobe-preview");
+  preview.hidden = !loadout;
+  if (loadout) opponentWardrobePreview.setLoadout(loadout);
+  opponentWardrobe.querySelectorAll("[data-opponent-slot]").forEach((slot) => {
+    const item = equipped[slot.dataset.opponentSlot];
+    slot.classList.toggle("is-equipped", Boolean(item));
+    slot.querySelector("[data-opponent-label]").textContent = loadout ? item ? labels[item] : "Vacío" : "Esperando equipamiento";
+  });
+  opponentWardrobe.querySelectorAll("[data-opponent-item-id]").forEach((item) => {
+    const isEquipped = Object.values(equipped).includes(item.dataset.opponentItemId);
+    item.classList.toggle("is-equipped", isEquipped);
+    item.querySelector("[data-opponent-item-state]").textContent = loadout ? isEquipped ? "Equipado" : "Disponible" : "Esperando equipamiento";
+  });
 }
 
 function updatePhaseUI() {
@@ -262,8 +303,10 @@ function updatePhaseUI() {
     if (index === stage.step) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
   });
-  if (stage.name === "preparation" && wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
-  else if (stage.name !== "preparation" && wardrobe.parentElement !== lobbyWardrobeParent) lobbyWardrobeParent.append(wardrobe);
+  if (stage.name === "preparation") {
+    if (wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
+    if (opponentWardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(opponentWardrobe);
+  } else if (wardrobe.parentElement !== lobbyWardrobeParent) lobbyWardrobeParent.append(wardrobe);
   if (["funding", "cancelled"].includes(stage.name)) renderFundingControls();
   if (stage.timed) {
     const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));

@@ -96,7 +96,7 @@ const (
 	phaseDone        = "done"
 	fundingTime      = 2 * time.Minute
 	preparationTime  = 2 * time.Minute
-	countdownTime    = time.Minute
+	countdownTime    = 30 * time.Second
 )
 
 func newRoom() *room { return newRoomForMode("casual") }

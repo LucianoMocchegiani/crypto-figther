@@ -179,17 +179,23 @@ body::before {
 .phase-heading time { color: #f3f6ff; font: 700 clamp(24px, 5vw, 36px)/1 Inter, sans-serif; font-variant-numeric: tabular-nums; }
 #phase-description { margin: 10px 0 0; color: #c0cce0; font-size: 13px; line-height: 1.5; }
 #phase-wardrobe .wardrobe { margin: 0; }
-.preparation-inventories { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 16px; margin-top: 18px; }
+.preparation-inventories { display: block; margin-top: 18px; }
 .preparation-inventories[hidden] { display: none; }
-.preparation-inventories .wardrobe-preview { display: none; }
-.preparation-inventories .equipment-layout { grid-template-columns: minmax(0, 1fr); }
-.preparation-inventories .equipment-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.preparation-inventory { min-width: 0; padding: 13px; border: 1px solid #3b4b68; border-radius: 9px; background: #0b1425a8; }
-.preparation-inventory .wardrobe-heading h2 { font-size: 17px; }
-.opponent-equipment-list { display: grid; gap: 8px; margin: 12px 0 0; }
-.opponent-equipment-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid #344362; border-radius: 6px; }
-.opponent-equipment-list dt { color: #a9b8d1; font-size: 11px; }
-.opponent-equipment-list dd { margin: 0; color: #f0f4ff; font-size: 11px; text-align: right; }
+#phase-wardrobe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#phase-wardrobe .equipment-wardrobe { min-width: 0; margin: 0; padding: 14px; }
+#phase-wardrobe .wardrobe-heading h2, #phase-wardrobe .inventory-heading h2 { font-size: 17px; }
+#phase-wardrobe .presentation-control { display: none; }
+#phase-wardrobe .equipment-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#phase-wardrobe .wardrobe-preview { grid-column: 1 / -1; min-height: 210px; }
+#phase-wardrobe .wardrobe-preview canvas { min-height: 210px; }
+#phase-wardrobe .equipment-side { grid-template-columns: 1fr; gap: 8px; }
+#phase-wardrobe .equipment-slot { min-height: 64px; padding: 8px; cursor: default; }
+#phase-wardrobe .inventory-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+#phase-wardrobe .inventory-item { min-height: 140px; padding: 8px; }
+#phase-wardrobe .inventory-item strong { font-size: 11px; }
+#phase-wardrobe .inventory-item small { font-size: 9px; }
+#phase-wardrobe .inventory-item.is-equipped { border-color: var(--cyan); box-shadow: inset 0 0 0 1px #59efff66; }
+#phase-wardrobe #opponent-wardrobe .inventory-item { cursor: default; }
 .wardrobe-controls select:disabled, .wardrobe-reset:disabled { cursor: not-allowed; opacity: .6; }
 .results-screen { display: grid; justify-items: center; gap: 14px; min-height: 430px; padding: clamp(36px, 7vw, 76px) 24px; background: radial-gradient(ellipse at 50% 10%, #26385c 0, #111c32 53%, #0b1222 100%); text-align: center; }
 .results-screen[hidden] { display: none; }
@@ -411,7 +417,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
   .hub-page { min-height: 0; padding: 20px 16px; }
   .lending-grid { grid-template-columns: 1fr; }
   .equipment-layout { grid-template-columns: minmax(0, 1fr) minmax(180px, 1.1fr); }
-  .preparation-inventories { grid-template-columns: 1fr; }
+  #phase-wardrobe { grid-template-columns: 1fr; }
   .equipment-wardrobe .wardrobe-preview { grid-column: 2; grid-row: 1 / span 2; min-height: 300px; }
   .equipment-wardrobe .wardrobe-preview canvas { min-height: 300px; }
   .equipment-side { gap: 10px; }

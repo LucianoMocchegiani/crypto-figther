@@ -14,6 +14,15 @@ const itemSlots = {
 const slotLabels = { armor: "armadura completa", cape: "capa o alas", weapon: "artefacto (arma)", jewelry: "joyería" };
 const safeNumber = (value) => Number.isFinite(value) && value >= 0 ? value : 0;
 
+export function getEquipped(loadout) {
+  return {
+    armor: Object.keys(armorItems).find((id) => ["head", "torso", "legs"].every((slot) => loadout[slot] === armorItems[id][slot])) || null,
+    cape: ["cape", "wings"].includes(loadout.accessory) ? loadout.accessory : null,
+    weapon: loadout.weapon,
+    jewelry: loadout.jewelry,
+  };
+}
+
 export function equipItem(loadout, slot, itemId) {
   if (itemSlots[itemId] !== slot) return null;
   if (slot === "armor") {
@@ -81,9 +90,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
   let activeView = "play";
 
   const renderEquipment = () => {
-    const loadout = appearance.getLoadout();
-    const armorId = Object.keys(armorItems).find((id) => ["head", "torso", "legs"].every((slot) => loadout[slot] === armorItems[id][slot]));
-    const equipped = { armor: armorId, cape: ["cape", "wings"].includes(loadout.accessory) ? loadout.accessory : null, weapon: loadout.weapon, jewelry: loadout.jewelry };
+    const equipped = getEquipped(appearance.getLoadout());
     for (const slot of wardrobe.querySelectorAll("[data-equipment-slot]")) {
       const name = slot.dataset.equipmentSlot;
       const label = slot.querySelector("[data-equipped-label]");
@@ -97,8 +104,10 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
     inventory.querySelectorAll("[data-item-id]").forEach((item) => {
       const id = item.dataset.itemId;
       const isEquipped = Object.values(equipped).includes(id);
-      item.hidden = isEquipped;
+      item.hidden = false;
       item.disabled = locked;
+      item.querySelector("[data-item-state]").textContent = isEquipped ? "Equipado" : "Disponible";
+      item.classList.toggle("is-equipped", isEquipped);
       item.setAttribute("aria-pressed", String(id === selectedItem));
       item.classList.toggle("is-selected", id === selectedItem);
       item.draggable = !locked;
