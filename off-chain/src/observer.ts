@@ -1,24 +1,19 @@
 import { createServer } from "node:http";
 import { config as loadDotenv } from "dotenv";
 import { deserializeAddress, MeshWallet } from "@meshsdk/core";
-import { YaciDevnetProvider } from "./yaci-provider.js";
-import { resolveYaciNetwork } from "./chain.js";
 import { MatchEscrow, PLATFORM_TREASURY, findMatchEscrow, type MatchOutcome } from "./match-escrow.js";
 import { authorizedSettlementToken, parseSettlementRequest, readSettlementBody } from "./settlement-request.js";
+import { localSettlementConnection } from "./observer-provider.js";
 
 loadDotenv({ path: "../.env", override: false });
-const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
-if (!indexerUrl) throw new Error("INDEXER_URL is required; public providers are disabled.");
-const host = new URL(indexerUrl).hostname;
-if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host)) throw new Error("Only the local Yaci indexer is allowed.");
+const { provider, resolveNetwork } = localSettlementConnection();
 const settlementKeyHash = (process.env.SETTLEMENT_KEY_HASH ?? "").trim().toLowerCase();
 const settlementToken = (process.env.SETTLEMENT_SERVICE_TOKEN ?? "").trim();
 const settlementMnemonic = (process.env.SETTLEMENT_MNEMONIC ?? "").trim();
 if (!/^[0-9a-f]{56}$/.test(settlementKeyHash) || settlementToken.length < 32 || !settlementMnemonic) {
   throw new Error("SETTLEMENT_KEY_HASH, SETTLEMENT_SERVICE_TOKEN (32+ chars), and SETTLEMENT_MNEMONIC are required.");
 }
-const provider = new YaciDevnetProvider(indexerUrl);
-const network = await resolveYaciNetwork(provider);
+const network = await resolveNetwork(provider);
 const port = Number(process.env.ESCROW_OBSERVER_PORT ?? 8090);
 const treasury = (process.env.PLATFORM_TREASURY ?? PLATFORM_TREASURY).trim();
 const wallet = new MeshWallet({

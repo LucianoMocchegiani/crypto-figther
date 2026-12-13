@@ -7,9 +7,7 @@ async function matchEscrowForWallet(wallet) {
   const { MatchEscrow, PLATFORM_TREASURY, resolveYaciNetwork, YaciDevnetProvider } = await import("crypto-fighter-off-chain/escrow");
   const provider = new YaciDevnetProvider(YACI_INDEXER_URL);
   const address = await wallet.getChangeAddress();
-  if (!hasSharedWalletUtxo(await wallet.getUtxos(), await provider.fetchAddressUTxOs(address))) {
-    throw new Error("No se pudo confirmar que la wallet esté conectada a Yaci local.");
-  }
+  assertWalletUtxosOnChain(await wallet.getUtxos(), await provider.fetchAddressUTxOs(address));
   const treasury = CONFIG.VITE_PLATFORM_TREASURY || PLATFORM_TREASURY;
   if (!/^[0-9a-f]{56}$/i.test(SETTLEMENT_KEY_HASH)) throw new Error("Falta configurar la clave pública del servidor settlement.");
   const escrow = new MatchEscrow({ provider, network: await resolveYaciNetwork(provider), wallet, treasury, settlementKeyHash: SETTLEMENT_KEY_HASH });
@@ -67,4 +65,10 @@ export async function refundMatchAfterTimeout(wallet, matchId) {
 
 export function hasSharedWalletUtxo(walletUtxos, chainUtxos) {
   return walletUtxos.some(({ input }) => chainUtxos.some((utxo) => utxo.input.txHash === input.txHash && utxo.input.outputIndex === input.outputIndex));
+}
+
+export function assertWalletUtxosOnChain(walletUtxos, chainUtxos) {
+  if (!walletUtxos.length) throw new Error("La wallet conectada no tiene UTxOs disponibles en Yaci local.");
+  if (!chainUtxos.length) throw new Error("Yaci local no encuentra UTxOs para la dirección de esta wallet.");
+  if (!hasSharedWalletUtxo(walletUtxos, chainUtxos)) throw new Error("La wallet y Yaci local muestran UTxOs distintos; no se pudo confirmar que estén conectadas a la misma red.");
 }
