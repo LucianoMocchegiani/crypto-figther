@@ -21,6 +21,7 @@
         <button type="button" data-view="play" aria-current="page">Jugar</button>
         <button type="button" data-view="equipment">Equipamiento</button>
         <button type="button" data-view="market">Mercado</button>
+        <button type="button" data-view="lending">Préstamos</button>
         <button type="button" data-view="forge">Crear artefacto</button>
         <button type="button" data-view="activity">Actividad</button>
         <button type="button" data-view="help">Ayuda</button>
@@ -89,6 +90,34 @@
 
       <section class="hub-page hub-view coming-soon" data-view-panel="market" aria-labelledby="market-title" hidden>
         <span class="eyebrow">MERCADO</span><h1 id="market-title">Próximamente</h1><p>Estamos definiendo el catálogo y cómo mostrar los objetos con claridad. No hay listados, precios ni compras disponibles.</p><button class="text-button" type="button" data-go-view="equipment">Volver a Equipamiento</button>
+      </section>
+      <section class="hub-page hub-view lending-page" data-view-panel="lending" aria-labelledby="lending-title" hidden>
+        <div class="page-heading"><div><span class="eyebrow">ADA COMO COLATERAL · STABLECOIN PRESTADA</span><h1 id="lending-title">Préstamos</h1></div><span class="prototype-tag">SIMULACIÓN LOCAL</span></div>
+        <p class="page-intro">Probá un préstamo individual con ADA en garantía y deuda en stablecoin. El precio, los fondos y los resultados son ficticios y solo existen en esta pestaña; no conectamos wallet ni enviamos transacciones.</p>
+        <p class="activity-chain-note">Laboratorio: interés simple por plazo; abrir hasta 50% LTV; liquidación parcial desde 65%, total desde 80% o tras 24 h de gracia. La demo no representa una oferta financiera.</p>
+        <div class="lending-grid">
+          <form id="loan-open-form" class="lending-card">
+            <h2>Abrir préstamo de prueba</h2>
+            <label>Colateral ADA<input name="collateral" type="number" min="0.000001" step="0.000001" value="100" required /></label>
+            <label>Stablecoin solicitada<input name="principal" type="number" min="0.000001" step="0.000001" value="50" required /></label>
+            <label>Interés total del plazo (%)<input name="interest" type="number" min="0" max="100" step="0.01" value="5" required /></label>
+            <label>Plazo (días)<input name="duration" type="number" min="1" max="365" step="1" value="30" required /></label>
+            <button class="primary-button" type="submit">ABRIR PRÉSTAMO LOCAL</button>
+          </form>
+          <section class="lending-card" aria-labelledby="loan-market-title">
+            <h2 id="loan-market-title">Cotización de laboratorio</h2>
+            <label>Precio de 1 ADA (stablecoin)<input id="loan-price" type="number" min="0.000001" step="0.000001" value="1" required /></label>
+            <label>Antigüedad del precio (minutos)<input id="loan-price-age" type="number" min="0" max="1440" step="1" value="0" required /></label>
+            <p>La cotización es editable para probar LTV, umbrales de liquidación y rechazo de precios vencidos. No viene de un oráculo.</p>
+            <div class="lending-stats" aria-live="polite"><div><span>Estado</span><strong id="loan-state">Sin préstamo</strong></div><div><span>Deuda estimada</span><strong id="loan-debt">—</strong></div><div><span>Colateral bloqueado</span><strong id="loan-collateral">—</strong></div><div><span>LTV de prueba</span><strong id="loan-ltv">—</strong></div></div>
+          </section>
+          <section class="lending-card" aria-labelledby="loan-actions-title">
+            <h2 id="loan-actions-title">Acciones del préstamo</h2>
+            <label>Importe a pagar (stablecoin)<input id="loan-repayment" type="number" min="0.000001" step="0.000001" value="1" /></label>
+            <div class="lending-actions"><button id="loan-repay" class="text-button" type="button" disabled>Pagar importe</button><button id="loan-repay-all" class="text-button" type="button" disabled>Pagar saldo</button><button id="loan-liquidate" class="text-button" type="button" disabled>Probar liquidación</button></div>
+            <p id="loan-message" class="equipment-message" role="status" aria-live="polite">Todavía no hay préstamo. Ninguna acción usa una wallet o mueve activos.</p>
+          </section>
+        </div>
       </section>
       <section class="hub-page hub-view coming-soon" data-view-panel="forge" aria-labelledby="forge-title" hidden>
         <span class="eyebrow">CREACIÓN</span><h1 id="forge-title">Crear artefacto · Próximamente</h1><p>Diseñar un artefacto y acuñarlo como NFT son procesos distintos. Todavía no hay formularios, acuñación ni publicación disponibles.</p><button class="text-button" type="button" data-go-view="play">Volver a Jugar</button>

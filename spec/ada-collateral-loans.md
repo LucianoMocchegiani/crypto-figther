@@ -63,6 +63,8 @@ Desde 80% de LTV se permite cerrar la posición con una liquidación total. Si e
 
 Para que el comportamiento sea reproducible, esta simulación fija: interés simple de plazo, lineal hasta el vencimiento y sin capitalización; amortizaciones primero contra interés y luego principal; liquidación parcial que calcula el pago mínimo para acercarse al 55% LTV, limitado al 50% de la deuda actual por operación; liquidación total desde 80% LTV o al terminar las 24 horas de gracia; incentivo del 5% en ADA. Si el colateral no respalda deuda más incentivo, se usa todo el ADA disponible y la diferencia queda registrada como pérdida del prestamista. Los cálculos de liquidación requieren cotización positiva no futura y de no más de 300 segundos; el repago no depende de ella. Las unidades, interés, frescura y fuente de precio aquí son parámetros de laboratorio, no valores aprobados para producción.
 
+La vista **Préstamos** del hub usa esta simulación en memoria para demostrar apertura, repago y liquidación con una cotización editable. El precio, la antigüedad y los saldos son datos ficticios; no conecta wallet, no envía transacciones y se pierden al recargar/cerrar la pestaña. La vista no representa una oferta financiera ni incorpora financiación real.
+
 La simulación no implementa ofertas/financiación, comisiones, NFTs, reserva de déficit, granularidad real de activos, redondeo de transacciones, pausas de protocolo ni autorización de oráculo. Esas decisiones siguen abiertas para un contrato real.
 
 ## Invariantes de seguridad

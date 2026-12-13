@@ -1,4 +1,5 @@
 import { DEFAULT_LOADOUT } from "./visuals/appearance.js";
+import { createLendingUI } from "./lending.js";
 
 export const HISTORY_KEY = "crypto-fighter.activity";
 const armorItems = {
@@ -65,6 +66,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
   const inventory = wardrobe.querySelector(".inventory-grid");
   const message = document.querySelector("#equipment-message");
   const activityList = document.querySelector("#activity-list");
+  createLendingUI(document.querySelector('[data-view-panel="lending"]'));
   let selectedItem = null;
   let locked = false;
   let activeView = "play";
