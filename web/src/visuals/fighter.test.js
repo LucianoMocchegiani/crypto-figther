@@ -7,11 +7,15 @@ globalThis.window = { matchMedia: () => ({ matches: false }) };
 
 test("fighter renders, follows combat state, and disposes its scene objects", () => {
   const scene = new THREE.Scene();
-  const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
+  const fighter = createFighter(scene, { base: "#54365f", accent: "#ff9acb", skin: "#f5c6ba", variant: "sky" });
   const [model, shadow] = fighter.root.children;
   assert.ok(model.children.length >= 19);
   const horns = fighter.root.getObjectByName("fighter-horns");
   const crest = fighter.root.getObjectByName("fighter-crest");
+  assert.ok(fighter.root.getObjectByName("fighter-blush-left"));
+  assert.ok(fighter.root.getObjectByName("fighter-blush-right"));
+  assert.equal(fighter.root.getObjectByName("fighter-head").geometry.parameters.radius, 0.32);
+  assert.equal(fighter.root.getObjectByName("fighter-ears").children.length, 2);
   const clothes = fighter.root.getObjectByName("wardrobe-clothes");
   const rootScale = fighter.root.scale.clone();
   fighter.setLoadout({ body: "feminine", head: "horns", torso: "jacket", legs: "greaves", accessory: "wings", weapon: "sunblade", jewelry: "moon-pendant" });
@@ -49,7 +53,7 @@ test("fighter renders, follows combat state, and disposes its scene objects", ()
 
 test("fighter animates attacks, heavy charge, and crouching from authoritative state", () => {
   const scene = new THREE.Scene();
-  const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
+  const fighter = createFighter(scene, { base: "#54365f", accent: "#ff9acb", skin: "#f5c6ba", variant: "sky" });
   const model = fighter.root.getObjectByName("fighter-model");
   const torso = fighter.root.getObjectByName("fighter-torso");
   const head = fighter.root.getObjectByName("fighter-head");
@@ -81,7 +85,7 @@ test("keeps the attack cue readable without animation for reduced-motion users",
   const matchMedia = window.matchMedia;
   window.matchMedia = () => ({ matches: true });
   const scene = new THREE.Scene();
-  const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
+  const fighter = createFighter(scene, { base: "#54365f", accent: "#ff9acb", skin: "#f5c6ba", variant: "sky" });
   const slash = fighter.root.getObjectByName("attack-slash");
   const weapon = fighter.root.getObjectByName("weapon");
   try {

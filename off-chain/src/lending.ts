@@ -30,7 +30,7 @@ import { bundledBlueprint } from "./blueprint.generated.js";
 import { weaponOracleMessage, type WeaponOracleReport } from "./weapon-oracle.js";
 import { deriveWeaponRequestMarker, deriveWeaponSeed } from "./weapon-randomness.js";
 import { chainTime } from "./chain.js";
-import { findValidator, LANGUAGE_VERSION, type Blueprint, type GiftCardProvider, type SettingsRef } from "./contract.js";
+import { findValidator, LANGUAGE_VERSION, type Blueprint, type ChainProvider, type SettingsRef } from "./contract.js";
 import { findSettingsUtxo } from "./contract.js";
 
 const RESERVE = 2_000_000n;
@@ -237,7 +237,7 @@ export type WeaponRequestDatum = {
 };
 
 export type LendingContractInput = {
-  provider: GiftCardProvider;
+  provider: ChainProvider;
   network: NetworkInput;
   wallet: TxWallet;
   stablePolicy: string;
@@ -249,7 +249,7 @@ export type LendingContractInput = {
 };
 
 export class LendingContract {
-  private readonly provider: GiftCardProvider;
+  private readonly provider: ChainProvider;
   private readonly wallet: TxWallet;
   private readonly network: NetworkInput;
   private readonly builder: TxBuilder;
