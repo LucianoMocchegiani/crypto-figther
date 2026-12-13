@@ -6,7 +6,7 @@ services:
       MAX_ROOMS: "32"
       ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
       ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
-      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn}"
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=payment-authorization-protocol_default"
