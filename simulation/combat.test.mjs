@@ -53,6 +53,14 @@ test("the upper platform catches falls from above but not jumps from below", () 
   assert.equal(rising.players[0].grounded, false);
 });
 
+test("walking off the upper platform starts falling", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { x: LAB.upperPlatform.maxX - LAB.runSpeed / 2, y: LAB.upperPlatform.y, grounded: true });
+  step(match, [{ move: 1 }, {}]);
+  assert.equal(match.players[0].grounded, false);
+  assert.ok(match.players[0].y < LAB.upperPlatform.y);
+});
+
 test("a sword light attack connects after startup", () => {
   const match = createMatch();
   Object.assign(match.players[0], { x: 0, facing: 1 });

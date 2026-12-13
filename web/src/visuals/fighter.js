@@ -61,12 +61,18 @@ export function createFighter(scene, palette) {
   const greaves = new THREE.Group();
   greaves.name = "wardrobe-greaves";
   for (const side of [-1, 1]) {
+    const pantsLeg = new THREE.Group();
+    pantsLeg.position.set(side * 0.13, 0.39, 0.02);
     const trouser = capsule(0.125, 0.28, fabricDark);
-    trouser.position.set(side * 0.13, 0.25, 0.02);
-    pants.add(trouser);
+    trouser.position.y = -0.14;
+    pantsLeg.add(trouser);
+    pants.add(pantsLeg);
+    const greaveLeg = new THREE.Group();
+    greaveLeg.position.copy(pantsLeg.position);
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.13), armor);
-    plate.position.set(side * 0.13, 0.25, 0.13);
-    greaves.add(plate);
+    plate.position.set(0, -0.14, 0.11);
+    greaveLeg.add(plate);
+    greaves.add(greaveLeg);
   }
   clothes.add(pants, greaves);
   model.add(clothes);
@@ -79,21 +85,27 @@ export function createFighter(scene, palette) {
   model.add(pauldron);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 9), skin);
+  head.name = "fighter-head";
   head.position.set(0, 1.24, 0.03);
   model.add(head);
+  const headPieces = [head];
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.54), armor);
   helmet.position.set(0, 1.29, 0.02);
   model.add(helmet);
+  headPieces.push(helmet);
   const brow = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.075, 0.13), trim);
   brow.position.set(0, 1.25, 0.25);
   model.add(brow);
+  headPieces.push(brow);
   for (const x of [-0.085, 0.085]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), light);
     eye.position.set(x, 1.205, 0.248);
     model.add(eye);
+    headPieces.push(eye);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 5), dark);
     pupil.position.set(x, 1.205, 0.278);
     model.add(pupil);
+    headPieces.push(pupil);
   }
 
   const crest = new THREE.Group();
@@ -111,6 +123,8 @@ export function createFighter(scene, palette) {
     horns.add(horn);
   }
   model.add(horns);
+  headPieces.push(crest, horns);
+  const headRest = headPieces.map((piece) => [piece, piece.position.y]);
   const setLoadout = (value) => {
     const loadout = normalizeLoadout(value);
     crest.visible = loadout.head === "crest";
@@ -204,6 +218,7 @@ export function createFighter(scene, palette) {
 
   let x = 0;
   let y = 0;
+  let crouchAmount = 0;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return {
     root,
@@ -218,12 +233,22 @@ export function createFighter(scene, palette) {
       root.position.set(x, y, 0);
       model.scale.x = player.facing < 0 ? -1 : 1;
       const airborne = !player.grounded;
-      const crouching = Boolean(player.crouching && !airborne);
-      model.scale.y = crouching ? 0.72 : 1;
+      const crouchTarget = Boolean(player.crouching && !airborne) ? 1 : 0;
+      crouchAmount = reduceMotion ? crouchTarget : crouchAmount + (crouchTarget - crouchAmount) * (1 - Math.exp(-delta * 18));
+      const crouch = crouchAmount;
       const run = Math.min(Math.abs(velocityX) / 5, 1);
       const bob = airborne || reduceMotion ? 0 : Math.sin(elapsed * 7 + player.id) * 0.025;
-      torso.position.y = 0.76 + bob + (airborne && !reduceMotion ? 0.04 : 0);
-      head.position.y = 1.24 + bob + (airborne && !reduceMotion ? 0.06 : 0);
+      torso.position.y = 0.76 + bob + (airborne && !reduceMotion ? 0.04 : 0) - 0.18 * crouch;
+      torso.rotation.z = -0.16 * crouch;
+      chest.position.y = 0.8 + bob - 0.18 * crouch;
+      chest.rotation.z = -0.16 * crouch;
+      belt.position.y = 0.52 - 0.15 * crouch;
+      buckle.position.y = belt.position.y;
+      cape.position.y = 0.48 - 0.15 * crouch;
+      pauldron.position.y = -0.15 * crouch;
+      tunic.position.y = 0.75 - 0.15 * crouch;
+      jacket.position.y = -0.15 * crouch;
+      headRest.forEach(([piece, restY]) => { piece.position.y = restY + bob + (airborne && !reduceMotion ? 0.06 : 0) - 0.21 * crouch; });
       const attackTick = player.attackTick ?? 0;
       const heavy = player.attack === "heavy";
       const attackStartup = heavy ? 6 : 3;
@@ -231,9 +256,16 @@ export function createFighter(scene, palette) {
       const variant = player.attackVariant ?? (airborne ? "neutral-air" : "neutral-ground");
       const direction = variant.startsWith("down") ? "down" : variant.startsWith("side") ? "side" : "neutral";
       const attackPose = !player.attack ? 0 : reduceMotion ? 0.35 : attackTick < attackStartup ? (direction === "down" ? -1.05 : direction === "side" ? -0.25 : -0.8) : attackTick < attackStartup + 2 ? (direction === "down" ? 1.35 : direction === "side" ? 0.85 : 1.05) : 0.2;
-      legs[0].rotation.z = crouching ? 0.55 : airborne && !reduceMotion ? -0.32 : reduceMotion ? 0 : Math.sin(elapsed * 11) * 0.4 * run;
-      legs[1].rotation.z = crouching ? -0.55 : airborne && !reduceMotion ? 0.35 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.4 * run;
-      arms[0].rotation.z = crouching ? 0.25 : airborne && !reduceMotion ? 0.38 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.24 * run;
+      const leftLegRest = airborne && !reduceMotion ? -0.32 : reduceMotion ? 0 : Math.sin(elapsed * 11) * 0.4 * run;
+      const rightLegRest = airborne && !reduceMotion ? 0.35 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.4 * run;
+      legs[0].position.y = legs[1].position.y = 0.39 - 0.04 * crouch;
+      legs[0].rotation.z = 0.55 * crouch + leftLegRest * (1 - crouch);
+      legs[1].rotation.z = -0.55 * crouch + rightLegRest * (1 - crouch);
+      pants.children.forEach((leg, index) => { leg.rotation.z = index === 0 ? legs[0].rotation.z : legs[1].rotation.z; leg.position.y = legs[0].position.y; });
+      greaves.children.forEach((leg, index) => { leg.rotation.z = index === 0 ? legs[0].rotation.z : legs[1].rotation.z; leg.position.y = legs[0].position.y; });
+      arms[0].position.y = arms[1].position.y = 0.94 - 0.15 * crouch;
+      const leftArmRest = airborne && !reduceMotion ? 0.38 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.24 * run;
+      arms[0].rotation.z = 0.25 * crouch + leftArmRest * (1 - crouch);
       arms[1].rotation.z = player.charging ? -0.75 - Math.min(player.charge ?? 0, 60) / 200 : attackPose || (airborne && !reduceMotion ? -0.38 : reduceMotion ? 0 : Math.sin(elapsed * 11) * 0.18 * run);
       weapon.rotation.z = player.charging ? -0.35 : player.attack ? reduceMotion ? -1 : attackTick < attackStartup ? -0.2 : attackTick < attackStartup + 2 ? (direction === "down" ? -1.9 : heavy ? -1.55 : -1.2) : -0.15 : 0;
       chargeRing.visible = Boolean(player.charging);

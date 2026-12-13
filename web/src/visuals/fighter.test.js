@@ -46,18 +46,23 @@ test("fighter animates attacks, heavy charge, and crouching from authoritative s
   const scene = new THREE.Scene();
   const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
   const model = fighter.root.getObjectByName("fighter-model");
+  const torso = fighter.root.getObjectByName("fighter-torso");
+  const head = fighter.root.getObjectByName("fighter-head");
   const weapon = fighter.root.getObjectByName("weapon");
   const chargeRing = fighter.root.getObjectByName("charge-ring");
   const attackSlash = fighter.root.getObjectByName("attack-slash");
 
   fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: true, crouching: true, attack: "heavy", attackVariant: "down-ground", attackTick: 7 }, 0.05, 1);
-  assert.equal(model.scale.y, 0.72);
+  assert.equal(model.scale.y, 1);
+  assert.ok(torso.position.y < 0.76 && torso.position.y > 0.58);
+  assert.ok(head.position.y < 1.24);
   assert.equal(weapon.rotation.z, -1.9);
   assert.equal(attackSlash.visible, true);
   assert.ok(attackSlash.scale.y > attackSlash.scale.x);
   assert.equal(attackSlash.material.color.getHex(), 0xffd166);
 
   fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: false, attack: "light", attackVariant: "side-air", attackTick: 3 }, 0.05, 1.05);
+  assert.ok(torso.position.y > 0.65 && torso.position.y < 0.76);
   assert.ok(attackSlash.scale.x > attackSlash.scale.y);
   assert.ok(attackSlash.position.y > 0.9);
 

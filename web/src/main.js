@@ -821,7 +821,7 @@ function render() {
   const delta = Math.min(clock.getDelta(), 0.05);
   elapsed += delta;
   if (match) match.players.forEach((player, i) => fighters[i].update(player, delta, elapsed));
-  stage.render();
+  stage.render(match?.players ?? [], delta);
 }
 
 render();

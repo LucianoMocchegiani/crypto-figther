@@ -163,6 +163,16 @@ func TestTakingHitCancelsHeavyCharge(t *testing.T) {
 	}
 }
 
+func TestWalkingOffUpperPlatformStartsFalling(t *testing.T) {
+	m := NewMatch(0)
+	p := &m.Players[0]
+	p.X, p.Y, p.Grounded = upperMaxX-runSpeed/2, upperY, true
+	m.Step([2]Input{{Move: 1}})
+	if p.Grounded || p.Y >= upperY {
+		t.Fatalf("walking off the upper platform should start falling: %+v", p)
+	}
+}
+
 func TestGroundDownCrouchesButAirDownFastFalls(t *testing.T) {
 	m := NewMatch(0)
 	m.Step([2]Input{{Down: true}, {}})
