@@ -4,7 +4,7 @@ import { createFighter } from "./visuals/fighter.js";
 import { createAppearanceSelector } from "./visuals/appearance.js";
 import { createWardrobePreview } from "./visuals/preview.js";
 import { createHubUI, getEquipped } from "./hub.js";
-import { getMatchStage } from "./stage-ui.js";
+import { canReturnToLobby, getMatchStage } from "./stage-ui.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
 import { matchFundingStatus, publishResultDeclaration, refundMatchFunding, settleMatch, signResultClaim, submitMatchClaim, submitMatchFunding } from "./onchain.js";
@@ -727,7 +727,8 @@ function searchForMatch() {
         startScreen.hidden = true;
         arenaScreen.hidden = false;
         queuePanel.hidden = true;
-        returnButton.hidden = !match.done;
+        const ownDeposit = playerId === 0 ? fundingStatus?.deposited0 : fundingStatus?.deposited1;
+        returnButton.hidden = !canReturnToLobby(match, ownDeposit);
         const stageLabel = match.phase === "funding" ? "Esperando depósitos confirmados" : match.phase === "cancelled" ? "Plazo de depósitos vencido" : match.phase === "preparation" ? "Preparación on-chain" : match.phase === "countdown" ? "Cuenta regresiva" : match.done ? "Partida finalizada" : `En partida · jugador ${playerId + 1}`;
         const connectionState = match.done ? "done" : ["funding", "cancelled", "preparation", "countdown"].includes(match.phase) ? "waiting" : "live";
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
