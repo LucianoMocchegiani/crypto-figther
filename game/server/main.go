@@ -253,7 +253,7 @@ func main() {
 		if err != nil {
 			return
 		}
-		conn.SetReadLimit(1 << 10)
+		conn.SetReadLimit(4 << 10)
 		resumeToken := req.URL.Query().Get("resume")
 		mode := req.URL.Query().Get("mode")
 		if resumeToken == "" && mode == "" {
