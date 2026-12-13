@@ -1,6 +1,6 @@
 # Funds-in-play mode: design
 
-> Economic design only. The on-chain test mode now includes a 2-minute cosmetic preparation phase and a 1-minute countdown after matchmaking, with server-synchronized appearance; it still does not accept deposits, lock ADA, settle a match, or run a tribunal. The tribunal control remains disabled. The test phases do not simulate or satisfy the future funding gate. Do not accept real funds until the open rules and contract are complete and audited.
+> Economic design only. The on-chain test mode now includes a 2-minute cosmetic preparation phase and a 30-second countdown after matchmaking, with server-synchronized appearance; it still does not accept deposits, lock ADA, settle a match, or run a tribunal. The tribunal control remains disabled. The test phases do not simulate or satisfy the future funding gate. Do not accept real funds until the open rules and contract are complete and audited.
 
 ## Match lifecycle
 
@@ -53,7 +53,7 @@ The future funded mode's 2-minute preparation phase starts only after the contra
 2. Reuse only the current allowlisted appearance loadout: body preset, head, torso, legs, and accessory. These selections are visual cosmetics only; do not call them owned items, combat equipment, or stat modifiers.
 3. The local wardrobe is currently stored in browser `localStorage`. On joining this phase, the client submits only the versioned stable IDs; the match server validates each ID against the same catalog and becomes the source of truth for both clients. Render the opponent's server-accepted loadout read-only. Do not publish wallet addresses as part of appearance data.
 4. A player may edit their own loadout until the authoritative deadline. Each accepted change updates both views during preparation. Reject changes from the opponent's seat, unknown slot/item IDs, malformed versions, and all changes after the deadline.
-5. When the 2-minute deadline expires, freeze the last valid server-accepted loadout for each seat and enter the 1-minute countdown. Both clients receive the same frozen loadouts; reconnecting must restore the same phase, deadline, and selections rather than resetting the timer.
+5. When the 2-minute deadline expires, freeze the last valid server-accepted loadout for each seat and enter the 30-second countdown. Both clients receive the same frozen loadouts; reconnecting must restore the same phase, deadline, and selections rather than resetting the timer.
 6. The first version has no early-ready shortcut: the full preparation window remains available so both players can inspect the opponent's current choices. A later change needs an explicit design decision.
 
 ### Boundaries and failure cases
@@ -89,7 +89,7 @@ The preparation design above reuses the existing visual wardrobe and its server-
 ## Implementation and release boundaries
 
 1. The first implementation is Yaci-local only and must fail closed unless it can prove the wallet's UTxOs are on the configured local Yaci chain. CIP-30's testnet network ID by itself cannot distinguish Yaci from Preview or Preprod.
-2. The 2-minute preparation, 1-minute countdown, 3-minute combat, and 10-minute judging windows are fixed. Settlement must be contract-validated; a server timeout or client assertion cannot release funds.
+2. The 2-minute preparation, 30-second countdown, 3-minute combat, and 10-minute judging windows are fixed. Settlement must be contract-validated; a server timeout or client assertion cannot release funds.
 3. The provided platform-treasury address must be configured and validated for local Yaci before a match can accept deposits; it is committed in the escrow terms. All current revenue routes there; no raffle-pool address or split is used. No default/operator key is embedded in the app.
 4. Funding timeout refunds confirmed deposits only to their original wallet credentials. Late deposits cannot restart a match. Exact chain confirmation/reorganization behavior and reliable recovery after server outage must pass local integration tests before any public testnet use.
 5. This initial implementation has no functional tribunal. Conflicting results and unilateral response refund both players fully. If cheating is suspected, funds cannot be moved by an unavailable tribunal action; do not describe it as resolved.

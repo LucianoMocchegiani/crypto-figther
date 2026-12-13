@@ -22,7 +22,7 @@
 ## Ciclo de vida
 
 - Las salas avanzan en el loop compartido de 60 ticks por segundo.
-- En on-chain de prueba, al encontrar rival el servidor inicia 2 minutos de preparación y 1 minuto de cuenta regresiva. Comunica fase y vencimiento; no avanza ticks de combate hasta terminar el countdown.
+- En on-chain de prueba, al encontrar rival el servidor inicia 2 minutos de preparación y 30 segundos de cuenta regresiva. Comunica fase y vencimiento; no avanza ticks de combate hasta terminar el countdown.
 - Durante preparación, el cliente envía IDs cosméticos del vestidor; el servidor valida el catálogo, los retransmite a ambos puestos y rechaza cambios después del plazo. La selección se bloquea al iniciar el countdown. No tiene efectos de combate ni es inventario propiedad de wallet.
 - Si un jugador pierde conexión durante una partida activa, el servidor pausa los ticks y conserva el estado hasta 30 segundos. Un token aleatorio permite volver al mismo puesto; al expirar, la partida se anula sin penalización.
 - Al terminar, los jugadores permanecen en la pantalla de resultado con keepalives; no hay retorno automático. Al salir o desconectarse, se cierra la sala y se libera capacidad.

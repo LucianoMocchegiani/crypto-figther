@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_LOADOUT } from "./visuals/appearance.js";
-import { equipItem, HISTORY_KEY, makeMatchRecord, readMatchHistory, saveMatchRecord, unequipSlot } from "./hub.js";
+import { equipItem, getEquipped, HISTORY_KEY, makeMatchRecord, readMatchHistory, saveMatchRecord, unequipSlot } from "./hub.js";
 
 const match = { matchId: "room-1", mode: "casual", done: true, tick: 3600, result: { winner: 0 }, players: [{ stocks: 2, damage: 80 }, { stocks: 0, damage: 145 }] };
 
@@ -18,6 +18,13 @@ test("equipment only applies catalog items to compatible slots and preserves bod
   assert.equal(equipItem(feminine, "jewelry", "sunblade"), null);
   assert.equal(unequipSlot({ ...feminine, weapon: "sunblade" }, "weapon").weapon, null);
   assert.equal(unequipSlot({ ...feminine, jewelry: "moon-pendant" }, "jewelry").jewelry, null);
+});
+
+test("both read-only and editable inventories resolve the same equipped items", () => {
+  assert.deepEqual(getEquipped(DEFAULT_LOADOUT), { armor: "armor-guardian", cape: "cape", weapon: null, jewelry: null });
+  assert.deepEqual(getEquipped({ ...DEFAULT_LOADOUT, head: "horns", torso: "jacket", legs: "greaves", accessory: "wings", weapon: "sunblade", jewelry: "moon-pendant" }), {
+    armor: "armor-scout", cape: "wings", weapon: "sunblade", jewelry: "moon-pendant",
+  });
 });
 
 test("completed match record stores only local result details and is capped to 50 entries", () => {
