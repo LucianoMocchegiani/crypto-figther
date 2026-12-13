@@ -26,6 +26,7 @@ against: if the code and the spec disagree, one of them is wrong.
   generated project; it is still the implementation currently in the repository.
 - [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
 - [`funds-in-play.md`](funds-in-play.md): approved local-Yaci economic rules and escrow design; escrow and settlement are not implemented.
+- [`ada-collateral-loans.md`](ada-collateral-loans.md): proposed stablecoin loans backed by ADA with permissionless liquidation rules and cosmetic NFT rewards; includes a local-only reference simulation, no on-chain implementation.
 - [`combat-rules.md`](combat-rules.md): extracted draft for the proposed combat
   rules, arena, attacks, and tick resolution; not a claim about current runtime behavior.
 - [`character-appearance.md`](character-appearance.md): body presets, equipment appearance, match presentation, and wallet trust boundaries.
