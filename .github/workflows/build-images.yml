@@ -1,0 +1,81 @@
+name: Build and publish Docker images
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesión en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compilar validadores y blueprint
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://github.com/aiken-lang/aiken/releases/download/v1.1.24/aiken-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C "$HOME/.local/bin" aiken-x86_64-unknown-linux-musl/aiken
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          cd on-chain
+          aiken check
+          aiken build
+          cp plutus.json ../blueprint/plutus.json
+
+      - name: Construir y publicar game-server
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./game/server/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-game-server:${{ github.sha }}
+
+      - name: Construir y publicar web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./web/Dockerfile
+          push: true
+          build-args: |
+            VITE_PLATFORM_TREASURY=addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c
+            VITE_LENDING_SCRIPT_ADDRESS=${{ vars.VITE_LENDING_SCRIPT_ADDRESS }}
+            VITE_LENDING_STABLE_UNIT=${{ vars.VITE_LENDING_STABLE_UNIT }}
+            VITE_CARDANO_NETWORK=preprod
+            VITE_CARDANO_API_URL=/cardano-api/
+            VITE_SETTLEMENT_KEY_HASH=${{ vars.SETTLEMENT_KEY_HASH }}
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}
+
+      - name: Construir y publicar escrow-observer
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./off-chain/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:${{ github.sha }}
+
+      - name: Resumen
+        run: |
+          echo "Imágenes publicadas correctamente:"
+          echo "game-server:develop"
+          echo "web:develop"
+          echo "escrow-observer:develop"
