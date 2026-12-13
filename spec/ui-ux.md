@@ -64,6 +64,7 @@ La vista es un vestidor, inspirado en la interacción de juegos de combate y no 
 - **Joyería:** un objeto a la vez, compatible con anillo, collar u otra joya catalogada. No se combinan varias joyas.
 - Los presets visuales **Masculino** y **Femenino** siguen siendo una elección de presentación del avatar, no una identidad del jugador ni una diferencia de combate.
 - El equipamiento visual nunca cambia tamaño, hitboxes, velocidad, controles, daño o legibilidad de ataques. Un arma con efecto de combate solo se habilita después de definir e implementar esas reglas, no por aparecer en el inventario.
+- Los ataques muestran un arco de espada y una pose que distinguen ligero/pesado, dirección y suelo/aire usando el estado autoritativo; la carga del pesado intensifica la señal visual, sin alterar las reglas de combate. Con movimiento reducido, el golpe sigue siendo legible sin pulsos ni oscilaciones.
 
 ### Interacción accesible y estados
 

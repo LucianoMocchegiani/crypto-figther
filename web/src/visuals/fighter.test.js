@@ -48,13 +48,41 @@ test("fighter animates attacks, heavy charge, and crouching from authoritative s
   const model = fighter.root.getObjectByName("fighter-model");
   const weapon = fighter.root.getObjectByName("weapon");
   const chargeRing = fighter.root.getObjectByName("charge-ring");
+  const attackSlash = fighter.root.getObjectByName("attack-slash");
 
-  fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: true, crouching: true, attack: "heavy", attackTick: 7 }, 0.05, 1);
+  fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: true, crouching: true, attack: "heavy", attackVariant: "down-ground", attackTick: 7 }, 0.05, 1);
   assert.equal(model.scale.y, 0.72);
-  assert.equal(weapon.rotation.z, -1.55);
+  assert.equal(weapon.rotation.z, -1.9);
+  assert.equal(attackSlash.visible, true);
+  assert.ok(attackSlash.scale.y > attackSlash.scale.x);
+  assert.equal(attackSlash.material.color.getHex(), 0xffd166);
+
+  fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: false, attack: "light", attackVariant: "side-air", attackTick: 3 }, 0.05, 1.05);
+  assert.ok(attackSlash.scale.x > attackSlash.scale.y);
+  assert.ok(attackSlash.position.y > 0.9);
 
   fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: true, charging: true, charge: 30 }, 0.05, 1.1);
   assert.equal(chargeRing.visible, true);
   assert.ok(weapon.rotation.z < 0);
   fighter.dispose();
+});
+
+test("keeps the attack cue readable without animation for reduced-motion users", () => {
+  const matchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  const scene = new THREE.Scene();
+  const fighter = createFighter(scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
+  const slash = fighter.root.getObjectByName("attack-slash");
+  const weapon = fighter.root.getObjectByName("weapon");
+  try {
+    fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: false, attack: "light", attackVariant: "side-air", attackTick: 3 }, 0.05, 1);
+    const pose = weapon.rotation.z;
+    fighter.update({ id: 0, x: 0, y: 0, facing: 1, grounded: false, attack: "light", attackVariant: "side-air", attackTick: 5 }, 0.05, 1.1);
+    assert.equal(slash.visible, true);
+    assert.equal(slash.material.opacity, 0.78);
+    assert.equal(weapon.rotation.z, pose);
+  } finally {
+    fighter.dispose();
+    window.matchMedia = matchMedia;
+  }
 });

@@ -179,6 +179,13 @@ export function createFighter(scene, palette) {
   chargeRing.position.set(0.16, 0.37, 0.05);
   chargeRing.visible = false;
   weapon.add(chargeRing);
+  const attackSlash = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.76, 32, 1, -Math.PI * 0.72, Math.PI * 1.35),
+    new THREE.MeshBasicMaterial({ color: palette.accent, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  attackSlash.name = "attack-slash";
+  attackSlash.visible = false;
+  model.add(attackSlash);
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), new THREE.MeshBasicMaterial({ color: "#050a12", transparent: true, opacity: 0.42, depthWrite: false }));
   shadow.position.z = -0.2;
@@ -218,15 +225,36 @@ export function createFighter(scene, palette) {
       torso.position.y = 0.76 + bob + (airborne && !reduceMotion ? 0.04 : 0);
       head.position.y = 1.24 + bob + (airborne && !reduceMotion ? 0.06 : 0);
       const attackTick = player.attackTick ?? 0;
-      const attackStartup = player.attack === "heavy" ? 6 : 3;
-      const attackPose = !player.attack ? 0 : attackTick < attackStartup ? -0.8 : attackTick < attackStartup + 2 ? 1.05 : 0.2;
+      const heavy = player.attack === "heavy";
+      const attackStartup = heavy ? 6 : 3;
+      const attackDuration = heavy ? 18 : 10;
+      const variant = player.attackVariant ?? (airborne ? "neutral-air" : "neutral-ground");
+      const direction = variant.startsWith("down") ? "down" : variant.startsWith("side") ? "side" : "neutral";
+      const attackPose = !player.attack ? 0 : reduceMotion ? 0.35 : attackTick < attackStartup ? (direction === "down" ? -1.05 : direction === "side" ? -0.25 : -0.8) : attackTick < attackStartup + 2 ? (direction === "down" ? 1.35 : direction === "side" ? 0.85 : 1.05) : 0.2;
       legs[0].rotation.z = crouching ? 0.55 : airborne && !reduceMotion ? -0.32 : reduceMotion ? 0 : Math.sin(elapsed * 11) * 0.4 * run;
       legs[1].rotation.z = crouching ? -0.55 : airborne && !reduceMotion ? 0.35 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.4 * run;
       arms[0].rotation.z = crouching ? 0.25 : airborne && !reduceMotion ? 0.38 : reduceMotion ? 0 : Math.sin(elapsed * 11 + Math.PI) * 0.24 * run;
       arms[1].rotation.z = player.charging ? -0.75 - Math.min(player.charge ?? 0, 60) / 200 : attackPose || (airborne && !reduceMotion ? -0.38 : reduceMotion ? 0 : Math.sin(elapsed * 11) * 0.18 * run);
-      weapon.rotation.z = player.charging ? -0.35 : player.attack ? attackTick < attackStartup ? -0.2 : attackTick < attackStartup + 2 ? (player.attack === "heavy" ? -1.55 : -1.2) : -0.15 : 0;
+      weapon.rotation.z = player.charging ? -0.35 : player.attack ? reduceMotion ? -1 : attackTick < attackStartup ? -0.2 : attackTick < attackStartup + 2 ? (direction === "down" ? -1.9 : heavy ? -1.55 : -1.2) : -0.15 : 0;
       chargeRing.visible = Boolean(player.charging);
       chargeRing.material.opacity = 0.25 + Math.min(player.charge ?? 0, 60) / 60 * 0.65;
+      chargeRing.rotation.z = reduceMotion ? 0 : elapsed * 2;
+      chargeRing.scale.setScalar(0.8 + Math.min(player.charge ?? 0, 60) / 60 * 0.6);
+      attackSlash.visible = Boolean(player.attack);
+      if (player.attack) {
+        const airborneAttack = variant.endsWith("air");
+        const chargeScale = heavy ? 1 + Math.min(player.charge ?? 0, 60) / 150 : 1;
+        attackSlash.position.set(direction === "side" ? 0.78 : 0.54, direction === "down" ? 0.42 : airborneAttack ? 1.02 : 0.84, 0.46);
+        attackSlash.scale.set(
+          (direction === "side" ? 1.4 : direction === "down" ? 0.78 : 1) * chargeScale,
+          (direction === "side" ? 0.58 : direction === "down" ? 1.28 : 0.9) * chargeScale,
+          1,
+        );
+        attackSlash.rotation.z = (direction === "side" ? -0.2 : direction === "down" ? -0.55 : 0.25) + (reduceMotion ? 0 : Math.max(0, Math.min(1, (attackTick - attackStartup) / 2)) * 0.3);
+        attackSlash.material.color.set(heavy ? 0xffd166 : palette.accent);
+        const fade = Math.max(0, 1 - (attackTick - attackStartup - 2) / (attackDuration - attackStartup - 2));
+        attackSlash.material.opacity = reduceMotion ? 0.78 : attackTick < attackStartup ? 0.4 : attackTick < attackStartup + 2 ? 0.95 : fade * 0.8;
+      }
       shield.visible = shieldEdge.visible = player.defending;
       shield.rotation.z = reduceMotion ? 0 : Math.sin(elapsed * 4) * 0.04;
       shieldEdge.rotation.z = shield.rotation.z;
