@@ -17,8 +17,13 @@ services:
     image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
     depends_on:
       - game-server
-    ports:
-      - "5173:80"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.game.rule=Host(`lucianomocchegiani.tech`)"
+      - "traefik.http.routers.game.entrypoints=websecure"
+      - "traefik.http.routers.game.tls=true"
+      - "traefik.http.routers.game.tls.certresolver=letsencrypt"
+      - "traefik.http.services.game.loadbalancer.server.port=80"
     restart: unless-stopped
 
   escrow-observer:
