@@ -1,12 +1,49 @@
 # Crypto Fighter
 
-Crypto Fighter is a browser-based 1v1 fighting game built for Cardano. Combat simulation is authoritative in a Go server; players can choose casual play or a Preprod test mode that uses CIP-30 wallets and an on-chain escrow. The server currently authorizes match settlement, so the combat result itself is **not verified by an on-chain validator** and players trust the operator to report the winner. The project also contains an experimental ADA-collateral lending prototype.
+Crypto Fighter is a browser-based 1v1 platform fighter built for Cardano: fast, skill-driven duels designed to grow into a competitive economy powered by ADA prizes, community events, and collectible artefacts.
 
 **Live demo:** [lucianomocchegiani.tech](https://lucianomocchegiani.tech) — use a CIP-30 wallet configured for Cardano Preprod and test ADA for the on-chain mode.
 
 ## Team
 
 Solo project by **Luciano Julian Mocchegiani**: [website](https://lucianomocchegiani.xyz/) · [LinkedIn](https://www.linkedin.com/in/luciano-mocchegiani/).
+
+## Game economy
+
+Crypto Fighter turns every duel into a chance to compete, earn, and bring the community together. Players enter ADA duels for a prize; open rooms will let spectators join the excitement with their own predictions. Alongside competition, a peer-to-peer lending market gives players a path to collectible NFT artefacts, making the economy part of the game's long-term progression.
+
+```text
+PLAYERS                         DUEL ECONOMY
+Player A ── ADA contribution ─┐
+                              ├──> match_escrow.ak ──> 1v1 fight ──> Winner's prize
+Player B ── ADA contribution ─┘                              └────> Small platform fee*
+
+SPECTATORS                     OPEN COMMUNITY ROOMS (next)
+Fans ── ADA prediction ──> Public duel room ──> Winning predictions share the pool*
+                                                       └────> Small platform fee*
+
+LENDERS + PLAYERS              ARTEFACT ECONOMY
+Lender ── stablecoin ──> Funded loan offer
+                              │
+Player ── ADA collateral ──> lending.ak ──> Stablecoin to player
+                              │                    │
+                              └── Repay principal + interest
+                                                   ├──> Lender earns interest
+                                                   ├──> Player unlocks collateral
+                                                   └──> Eligible loan rewards: collectible NFT artefacts
+```
+
+**Three connected growth engines:**
+
+- **ADA duels:** each match creates a prize worth competing for. The `match_escrow.ak` validator holds each player's prize contribution and guarantee, then directs the prize to the winner under the match rules. The business model is designed to take a small, clearly disclosed share of the prize contribution to support the platform; player guarantees remain separate.
+- **Spectator betting:** upcoming public rooms will turn matches into community events. Spectators will be able to predict the winner, share in a pool when correct, and help create more activity around every duel.
+- **Lending and artefacts:** `lending.ak` supports individual offers funded in stablecoin and backed by ADA collateral. Players borrow against collateral, repay the agreed principal and interest, and recover their remaining ADA; successful loan journeys can unlock cosmetic NFT rewards. The rewards add collectible identity and progression without changing combat power.
+
+The economic loop is simple: **fight → attract an audience → grow the community → collect artefacts → come back for the next duel.**
+
+\* Platform fees, public spectator pools, and their payout rules are part of the planned economy and will be disclosed in each room's terms.
+
+See [funds-in-play design](spec/funds-in-play.md) and [ADA-collateral lending design](spec/ada-collateral-loans.md) for the detailed flows.
 
 ## Project docs
 
