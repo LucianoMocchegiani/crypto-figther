@@ -13,8 +13,9 @@ export function createFighter(scene, palette) {
   const armor = new THREE.MeshStandardMaterial({ color: palette.base, roughness: 0.58, metalness: 0.12, flatShading: true });
   const trim = new THREE.MeshStandardMaterial({ color: palette.accent, emissive: palette.accent, emissiveIntensity: 0.12, roughness: 0.4, metalness: 0.18, flatShading: true });
   const skin = new THREE.MeshStandardMaterial({ color: palette.skin, roughness: 0.8, flatShading: true });
-  const dark = new THREE.MeshStandardMaterial({ color: "#182237", roughness: 0.65, flatShading: true });
-  const light = new THREE.MeshStandardMaterial({ color: "#f7f4e9", roughness: 0.48 });
+  const dark = new THREE.MeshStandardMaterial({ color: "#21152d", roughness: 0.65, flatShading: true });
+  const light = new THREE.MeshStandardMaterial({ color: "#fff1f7", roughness: 0.48 });
+  const blush = new THREE.MeshStandardMaterial({ color: "#dc709a", roughness: 0.8 });
 
   const torso = capsule(0.25, 0.26, armor);
   torso.name = "fighter-torso";
@@ -93,28 +94,43 @@ export function createFighter(scene, palette) {
   pauldron.add(shoulderPlate);
   model.add(pauldron);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 9), skin);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 9), skin);
   head.name = "fighter-head";
   head.position.set(0, 1.24, 0.03);
   model.add(head);
   const headPieces = [head];
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.54), armor);
+  const ears = new THREE.Group();
+  ears.name = "fighter-ears";
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 5), skin);
+    ear.position.set(side * 0.27, 1.25, 0.02);
+    ear.rotation.z = -side * Math.PI / 2;
+    ears.add(ear);
+  }
+  model.add(ears);
+  headPieces.push(ears);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.54), armor);
   helmet.position.set(0, 1.29, 0.02);
   model.add(helmet);
   headPieces.push(helmet);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.075, 0.13), trim);
-  brow.position.set(0, 1.25, 0.25);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.13), trim);
+  brow.position.set(0, 1.25, 0.29);
   model.add(brow);
   headPieces.push(brow);
-  for (const x of [-0.085, 0.085]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), light);
-    eye.position.set(x, 1.205, 0.248);
+  for (const x of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), light);
+    eye.position.set(x * 0.09, 1.205, 0.305);
     model.add(eye);
     headPieces.push(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 5), dark);
-    pupil.position.set(x, 1.205, 0.278);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.021, 6, 5), dark);
+    pupil.position.set(x * 0.09, 1.205, 0.346);
     model.add(pupil);
     headPieces.push(pupil);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), blush);
+    cheek.name = `fighter-blush-${x < 0 ? "left" : "right"}`;
+    cheek.position.set(x * 0.155, 1.14, 0.275);
+    model.add(cheek);
+    headPieces.push(cheek);
   }
   const jewelry = new THREE.Group();
   jewelry.name = "wardrobe-moon-pendant";

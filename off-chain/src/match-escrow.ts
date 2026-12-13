@@ -23,7 +23,7 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
-import { findValidator, LANGUAGE_VERSION, type Blueprint, type GiftCardProvider } from "./contract.js";
+import { findValidator, LANGUAGE_VERSION, type Blueprint, type ChainProvider } from "./contract.js";
 import { chainTime } from "./chain.js";
 
 export type MatchSeat = 0 | 1;
@@ -126,7 +126,7 @@ export function decodeMatchDatum(cbor: string): MatchDatum {
   };
 }
 
-export async function findMatchEscrow(provider: GiftCardProvider, network: NetworkInput, matchId: string, settlementKeyHash: string, blueprint?: Blueprint) {
+export async function findMatchEscrow(provider: ChainProvider, network: NetworkInput, matchId: string, settlementKeyHash: string, blueprint?: Blueprint) {
   if (!/^[0-9a-f]{64}$/i.test(matchId)) throw new Error("El identificador de partida no es válido.");
   const source = blueprint ?? bundledBlueprint;
   if (source === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
@@ -182,7 +182,7 @@ const escrowLovelace = (utxo: UTxO) => {
 const seatData = (seat: MatchSeat) => seat === 0 ? mConStr0([]) : mConStr1([]);
 
 export class MatchEscrow {
-  private readonly provider: GiftCardProvider;
+  private readonly provider: ChainProvider;
   private readonly network: NetworkInput;
   private readonly builder: TxBuilder;
   private readonly script: string;
@@ -191,7 +191,7 @@ export class MatchEscrow {
   readonly treasury: string;
   private readonly settlementKeyHash: string;
 
-  constructor(input: { provider: GiftCardProvider; network: NetworkInput; wallet: TxWallet; settlementKeyHash: string; treasury?: string; blueprint?: Blueprint }) {
+  constructor(input: { provider: ChainProvider; network: NetworkInput; wallet: TxWallet; settlementKeyHash: string; treasury?: string; blueprint?: Blueprint }) {
     if (input.provider instanceof YaciProvider) {
       const providerUrl = (input.provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } })._axiosInstance?.defaults?.baseURL;
       const url = providerUrl ? new URL(providerUrl) : undefined;

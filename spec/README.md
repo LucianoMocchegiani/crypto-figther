@@ -9,8 +9,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Conventions
 
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
-  to it and list them below.
+- One document per protocol or feature. Add new ones next to the others and
+  list them below.
 - Protocol documents describe **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
   outputs, mint), and protocol **invariants**. Feature documents describe their
@@ -22,8 +22,6 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project; it is still the implementation currently in the repository.
 - [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
 - [`funds-in-play.md`](funds-in-play.md): Preprod/Yaci escrow MVP with server-authorized settlement and permissionless timeout refund; no tribunal and not audited.
 - [`ada-collateral-loans.md`](ada-collateral-loans.md): proposed stablecoin loans backed by ADA with permissionless liquidation rules and cosmetic NFT rewards; includes a local Aiken validator prototype and a separate local-only reference simulation, but no builders or Yaci integration.

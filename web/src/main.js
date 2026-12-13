@@ -100,11 +100,11 @@ const stats = [0, 1].map((id) => ({
 }));
 const stage = createStage(viewport);
 const fighters = [
-  createFighter(stage.scene, { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" }),
-  createFighter(stage.scene, { base: "#d96e42", accent: "#ffbf67", skin: "#d8976e", variant: "ember" }),
+  createFighter(stage.scene, { base: "#54365f", accent: "#ff9acb", skin: "#f5c6ba", variant: "sky" }),
+  createFighter(stage.scene, { base: "#3d2d58", accent: "#c38cff", skin: "#d9a8b8", variant: "ember" }),
 ];
-const wardrobePreview = createWardrobePreview($("#wardrobe-preview"), { base: "#25b7d2", accent: "#59efff", skin: "#f0bd8f", variant: "sky" });
-const opponentWardrobePreview = createWardrobePreview(opponentWardrobe.querySelector(".wardrobe-preview"), { base: "#d96e42", accent: "#ffbf67", skin: "#d8976e", variant: "ember" });
+const wardrobePreview = createWardrobePreview($("#wardrobe-preview"), { base: "#54365f", accent: "#ff9acb", skin: "#f5c6ba", variant: "sky" });
+const opponentWardrobePreview = createWardrobePreview(opponentWardrobe.querySelector(".wardrobe-preview"), { base: "#3d2d58", accent: "#c38cff", skin: "#d9a8b8", variant: "ember" });
 
 let playerId = null;
 const appearanceSelector = createAppearanceSelector(fighters, undefined, wardrobePreview);

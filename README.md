@@ -100,7 +100,7 @@ When a component provisions a local devnet, its `dev` writes the connection deta
 
 ## Run locally against Cardano Preprod
 
-`compose.local.yaml` builds the web app, game server, and escrow observer from this checkout (no published app images and no Yaci). Copy `.env.example` to the ignored `.env.local`, fill in its Preprod credentials and dedicated test-wallet details, then run:
+`compose.local.yaml` builds the web app, game server, and escrow observer from this checkout (no published app images and no Yaci). Copy `.env.example` to the ignored `.env.local`, fill in its Preprod credentials and the treasury/settlement wallet details, then run:
 
 ```powershell
 Copy-Item .env.example .env.local
@@ -109,15 +109,15 @@ docker compose --env-file .env.local -f compose.local.yaml config --quiet
 docker compose --env-file .env.local -f compose.local.yaml up --build -d
 ```
 
-Open `http://localhost:8088`; stop the local stack with `docker compose --env-file .env.local -f compose.local.yaml down`. This connects to public Preprod, not a local chain: use only a dedicated throwaway wallet with tADA. Any on-chain actions submit real transactions to Preprod.
+Open `http://localhost:8088`; stop the local stack with `docker compose --env-file .env.local -f compose.local.yaml down`. This connects to public Preprod, not a local chain: the configured treasury/settlement wallet and player wallets must be throwaway wallets funded only with tADA. Any on-chain actions submit real transactions to Preprod.
 
 ## Deploy the game against Cardano Preprod
 
 The deployed Compose stack uses Demeter's Blockfrost-compatible Preprod API for both the browser's chain requests (proxied by Nginx so the key is not bundled into JavaScript) and the escrow observer. It contains no Yaci services; local Yaci is isolated in `compose.devnet.yaml`.
 
-The deployed stack and server-authorized match settlement target Cardano Preprod. The server signs settlements with a dedicated Preprod wallet. Never use a wallet that holds valuable funds.
+The deployed stack and server-authorized match settlement target Cardano Preprod. For this deployment, the treasury and settlement signer are the same wallet (as requested); this departs from the safer dedicated-wallet design in the specs and concentrates risk. Use only a throwaway Preprod wallet with tADA, never a wallet protecting valuable funds.
 
-On the VPS, create an ignored secret file from the template and fill in the Demeter key, the dedicated wallet's 24-word mnemonic, its payment-key hash, and a random 32+ character service token:
+On the VPS, create an ignored secret file from the template and fill in the Demeter key, that wallet's 24-word mnemonic and payment-key hash, and a random 32+ character service token:
 
 ```sh
 cp .env.example .env.local
@@ -127,13 +127,23 @@ docker compose --env-file .env.local pull web escrow-observer
 docker compose --env-file .env.local up -d web escrow-observer
 ```
 
+Settlement environment map:
+
+| Variable | Consumer | Purpose |
+|---|---|---|
+| `SETTLEMENT_MNEMONIC` | `escrow-observer` only | Signs the on-chain settlement transaction and pays its fee. Secret; never build into the web image. |
+| `SETTLEMENT_KEY_HASH` | `escrow-observer` and web build (`vars.SETTLEMENT_KEY_HASH`) | Public payment-key hash; observer checks it matches the mnemonic, and the web uses it to initialize the escrow with the same authorized signer. |
+| `SETTLEMENT_SERVICE_TOKEN` | `game-server` and `escrow-observer` | Internal bearer auth for the server's `POST /settle` request. It is not a Cardano key and is not used on-chain. |
+| `PLATFORM_TREASURY` | web build, `game-server`, and `escrow-observer` | Public treasury address stored/checked in escrow terms. By current decision it is the same wallet as the settlement signer. |
+| `DEMETER_API_KEY` | Nginx web proxy and `escrow-observer` | Private Preprod API credential; Nginx proxies browser chain requests so the key is not shipped to JavaScript. |
+
 Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `.env.local` for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
 ```sh
 node --input-type=module -e "import { config } from 'dotenv'; import { MeshWallet, deserializeAddress } from '@meshsdk/core'; config({ path: '../.env.local' }); const wallet = new MeshWallet({ networkId: 0, key: { type: 'mnemonic', words: process.env.SETTLEMENT_MNEMONIC.trim().split(/\s+/) } }); await wallet.init(); console.log(deserializeAddress(await wallet.getChangeAddress()).pubKeyHash);"
 ```
 
-The worker checks that the mnemonic derives the configured hash at startup and needs Preprod tADA separately for transaction fees. The CIP-30 player wallets must also be on Preprod and funded with test ADA. Create a dedicated throwaway wallet; do not use a mainnet wallet or a phrase protecting real funds, and never paste the phrase into chat, logs, shell history, `VITE_*`, or Git.
+The worker checks that the mnemonic derives the configured hash at startup and needs Preprod tADA separately for transaction fees. The CIP-30 player wallets must also be on Preprod and funded with test ADA. Because the treasury and settlement signer are the same by decision, that wallet pays the worker's fees and its key authorizes settlement; keep only tADA there. Never use a mainnet wallet or a phrase protecting real funds, and never paste the phrase into chat, logs, shell history, `VITE_*`, or Git.
 
 Push image changes to `develop` only after reviewing and testing them; the image-publishing workflow refreshes the `:develop` tags. Verify the observer starts with `docker compose --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. Demeter's Blockfrost-compatible API is the Preprod provider accepted for this project. The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed.
 
@@ -157,16 +167,14 @@ just build-off-chain
 just test-off-chain
 ```
 
-## contracts-library (beta)
+## contracts-library Settings (beta)
 
-The gift card is gated by a **Settings** instance from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library): while its `pause_protocol` flag is `true`, no gift card can be redeemed. The Settings validator ships precompiled in `@contracts-library/meshjs`, so it isn't in `blueprint/plutus.json`. Drive it from the off-chain component, launching Settings before creating any gift card:
+The lending validator reads the protocol's **Settings** instance to pause new loan openings; repayments and liquidations are unaffected. Its validator ships precompiled in `@contracts-library/meshjs`, so it is not in `blueprint/plutus.json`. Manage the instance from the off-chain component:
 
 ```bash
-just -f off-chain/Justfile settings-init          # launch Settings (unpaused); saves settings.json
-just -f off-chain/Justfile create <name> <lovelace>
-just -f off-chain/Justfile pause                  # redeeming now fails
+just -f off-chain/Justfile settings-init          # launch Settings; saves settings.json
+just -f off-chain/Justfile pause                  # block new loan openings
 just -f off-chain/Justfile unpause
-just -f off-chain/Justfile redeem <create-tx-hash>
 ```
 
 The library is pre-release and not audited: its behavior and script hashes may change between v0.x versions.
@@ -193,13 +201,12 @@ Add the verified Cardano Preprod script addresses and applicable policy IDs here
 |---|---|---|
 | Match escrow | Pending | Pending |
 | ADA-collateral lending | Pending | Pending |
-| Gift-card example | Pending | Pending |
 
 ## Credits and third-party components
 
 The initial repository scaffold was generated with [cardano-init](https://github.com/input-output-hk/cardano-init). The project-specific game, protocol, specifications, and procedural visuals were created by the team member listed above; the 3D fighters and arenas use procedural Three.js geometry rather than copied game assets.
 
-The project builds on third-party tools and libraries: [Aiken](https://aiken-lang.org/) and its standard library, [MeshJS](https://meshjs.dev/), IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) (used by the gift-card/Settings example; beta and unaudited), [Yaci DevKit](https://github.com/bloxbean/yaci-devkit) for local development, [Three.js](https://threejs.org/) for browser rendering, and the Go [CIP-30](https://github.com/cardano-foundation/go-cip-30) and [Gorilla WebSocket](https://github.com/gorilla/websocket) libraries. [Demeter](https://demeter.run) provides the Blockfrost-compatible Preprod API; it is an infrastructure service, not copied project code.
+The project builds on third-party tools and libraries: [Aiken](https://aiken-lang.org/) and its standard library, [MeshJS](https://meshjs.dev/), IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) (used for lending protocol Settings; beta and unaudited), [Yaci DevKit](https://github.com/bloxbean/yaci-devkit) for local development, [Three.js](https://threejs.org/) for browser rendering, and the Go [CIP-30](https://github.com/cardano-foundation/go-cip-30) and [Gorilla WebSocket](https://github.com/gorilla/websocket) libraries. [Demeter](https://demeter.run) provides the Blockfrost-compatible Preprod API; it is an infrastructure service, not copied project code.
 
 ## Network
 

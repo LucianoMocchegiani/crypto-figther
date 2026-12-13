@@ -38,7 +38,6 @@ Compose separates the web frontend, Go game server, and escrow observer. Yaci an
 ## Other on-chain code
 
 - `lending.ak` is a validator prototype for individual stablecoin loans backed by ADA. The UI can read configured Preprod offers, but accepting offers remains disabled; the local simulator is not an on-chain loan flow.
-- `giftcard.ak` contains the generated gift-card mint/redeem example and uses IOG `contracts-library` Settings. It is separate from game escrow and is not part of match settlement.
 - Weapon randomness and full on-chain combat validation are specifications only; they are not implemented by these components.
 
 ## Trust boundaries and limitations

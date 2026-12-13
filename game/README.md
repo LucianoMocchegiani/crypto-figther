@@ -1,6 +1,6 @@
 # Game prototype architecture
 
-This is the local, off-chain game slice. It is deliberately separate from the existing Cardano gift-card components.
+This is the local, off-chain game slice, separate from the Cardano escrow and lending components.
 
 ```text
 web/ (Three.js; rendering, keyboard input)
