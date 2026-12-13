@@ -2,7 +2,8 @@ import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
 const CONFIG = import.meta.env ?? {};
-const YACI_INDEXER_URL = CONFIG.VITE_YACI_INDEXER_URL || "http://localhost:18080/api/v1/";
+const CARDANO_API_URL = "/cardano-api/";
+const cardanoApiUrl = () => new URL(CARDANO_API_URL, window.location.origin).toString();
 
 function resultClaim(match) {
   if (!match?.done || !/^[0-9a-f]{64}$/.test(match.matchId ?? "")) throw new Error("La partida no tiene un identificador final válido.");
@@ -26,15 +27,16 @@ export function matchClaimOutcome(match) {
 }
 
 async function matchEscrowForWallet(wallet) {
-  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba solo permite wallets en una red testnet.");
-  const { MatchEscrowClaims, PLATFORM_TREASURY, resolveYaciNetwork, YaciDevnetProvider } = await import("crypto-fighter-off-chain/escrow");
-  const provider = new YaciDevnetProvider(YACI_INDEXER_URL);
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba requiere una wallet testnet conectada a Cardano Preprod.");
+  const [{ MatchEscrowClaims, PLATFORM_TREASURY }, { BlockfrostProvider }] = await Promise.all([
+    import("crypto-fighter-off-chain/escrow"),
+    import("@meshsdk/core"),
+  ]);
+  const provider = new BlockfrostProvider(cardanoApiUrl());
   const address = await wallet.getChangeAddress();
-  if (!hasSharedWalletUtxo(await wallet.getUtxos(), await provider.fetchAddressUTxOs(address))) {
-    throw new Error("No se pudo confirmar que la wallet esté conectada a Yaci local.");
-  }
+  assertWalletUtxosOnChain(await wallet.getUtxos(), await provider.fetchAddressUTxOs(address));
   const treasury = CONFIG.VITE_PLATFORM_TREASURY || PLATFORM_TREASURY;
-  const escrow = new MatchEscrowClaims({ provider, network: await resolveYaciNetwork(provider), wallet, treasury });
+  const escrow = new MatchEscrowClaims({ provider, network: "preprod", wallet, treasury });
   return { provider, escrow };
 }
 
@@ -91,7 +93,7 @@ export async function submitMatchClaim(wallet, match, playerId) {
   const { provider, escrow } = await matchEscrowForWallet(wallet);
   const { chainTime } = await import("crypto-fighter-off-chain/escrow");
   const found = await escrow.findMatch(match.matchId);
-  if (!found) throw new Error("No existe un escrow financiado para esta partida en Yaci local.");
+  if (!found) throw new Error("No existe un escrow financiado para esta partida en Cardano Preprod.");
   const claim = playerId === 0 ? found.datum.claim0 : found.datum.claim1;
   if (claim !== null) throw new Error("Este puesto ya registró su claim.");
   const now = await chainTime(provider);
@@ -113,16 +115,22 @@ export function hasSharedWalletUtxo(walletUtxos, chainUtxos) {
   return walletUtxos.some(({ input }) => chainUtxos.some((utxo) => utxo.input.txHash === input.txHash && utxo.input.outputIndex === input.outputIndex));
 }
 
+export function assertWalletUtxosOnChain(walletUtxos, chainUtxos) {
+  if (!walletUtxos.length) throw new Error("La wallet conectada no tiene UTxOs disponibles. Financiá esta wallet con ADA de prueba en Preprod y volvé a intentar.");
+  if (!chainUtxos.length) throw new Error("Preprod no encuentra UTxOs para la dirección de esta wallet. Verificá sus fondos en la misma red de prueba.");
+  if (!hasSharedWalletUtxo(walletUtxos, chainUtxos)) throw new Error("La wallet y Preprod muestran UTxOs distintos; no se pudo confirmar que estén conectadas a la misma red.");
+}
+
 export async function publishResultDeclaration(wallet, match, playerId, proof) {
   const metadata = resultDeclarationMetadata(match, playerId, proof);
-  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba solo permite wallets en una red testnet.");
-  const { Transaction, YaciProvider } = await import("@meshsdk/core");
-  const provider = new YaciProvider(YACI_INDEXER_URL);
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba requiere una wallet testnet conectada a Cardano Preprod.");
+  const { Transaction, BlockfrostProvider } = await import("@meshsdk/core");
+  const provider = new BlockfrostProvider(cardanoApiUrl());
   const address = await wallet.getChangeAddress();
   const walletUtxos = await wallet.getUtxos();
   const chainUtxos = await provider.fetchAddressUTxOs(address);
-  if (!hasSharedWalletUtxo(walletUtxos, chainUtxos)) throw new Error("No se pudo confirmar que la wallet esté conectada a esta Yaci local (localhost:18080).");
-  const transaction = new Transaction({ initiator: wallet, fetcher: provider, submitter: provider, network: "testnet" })
+  assertWalletUtxosOnChain(walletUtxos, chainUtxos);
+  const transaction = new Transaction({ initiator: wallet, fetcher: provider, submitter: provider, network: "preprod" })
     .setMetadata(RESULT_METADATA_LABEL, metadata);
   const unsignedTx = await transaction.build();
   return provider.submitTx(await wallet.signTx(unsignedTx));
