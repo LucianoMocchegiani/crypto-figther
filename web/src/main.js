@@ -3,6 +3,7 @@ import "./style.css";
 import { createFighter } from "./visuals/fighter.js";
 import { createAppearanceSelector } from "./visuals/appearance.js";
 import { createWardrobePreview } from "./visuals/preview.js";
+import { createHubUI } from "./hub.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
 import { matchFundingStatus, publishResultDeclaration, refundMatchFunding, settleMatch, signResultClaim, submitMatchClaim, submitMatchFunding } from "./onchain.js";
@@ -66,6 +67,7 @@ const wardrobePreview = createWardrobePreview($("#wardrobe-preview"), { base: "#
 
 let playerId = null;
 const appearanceSelector = createAppearanceSelector(fighters, undefined, wardrobePreview);
+const hubUI = createHubUI({ appearance: appearanceSelector, onLoadoutChange: sendAppearance });
 let match = null;
 let socket = null;
 let seeking = false;
@@ -215,7 +217,9 @@ function updatePhaseUI() {
   const onchainPhase = match?.mode === "onchain" && ["funding", "cancelled", "preparation", "countdown"].includes(phase);
   arenaScreen.dataset.stage = phase || "combat";
   phasePanel.hidden = !onchainPhase;
-  appearanceSelector.setLocked(match?.mode === "onchain" && phase !== "preparation");
+  const equipmentLocked = match?.mode === "onchain" && phase !== "preparation";
+  appearanceSelector.setLocked(equipmentLocked);
+  hubUI.setLocked(equipmentLocked);
   if (!onchainPhase) return;
   phaseTitle.textContent = phase === "funding" ? "DEPÓSITOS" : phase === "cancelled" ? "PLAZO VENCIDO" : phase === "preparation" ? "PREPARACIÓN" : "CUENTA REGRESIVA";
   phaseDescription.textContent = phase === "funding"
@@ -631,6 +635,7 @@ function searchForMatch() {
         seeking = false;
         queueReady = false;
         matchActive = !match.done && match.phase === "combat";
+        hubUI.enterMatch();
         startScreen.hidden = true;
         arenaScreen.hidden = false;
         queuePanel.hidden = true;
@@ -640,6 +645,7 @@ function searchForMatch() {
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
         const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet local · ${connectedWallet.name} · no verificada` : "Invitado";
         $("#match-message").textContent = match.done ? (onchainMatch ? "Resultado on-chain local · claims y settlement requieren el escrow financiado" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
+        if (match.done && !wasDone) hubUI.recordMatch(match, playerId);
         updateHud(match);
       } else if (message.type === "opponent.disconnected") {
         $("#match-message").textContent = message.message;
@@ -696,6 +702,8 @@ function showLobby(message = "Elegí modo casual o escrow local de prueba; no us
   for (const button of Object.values(modeButtons)) button.disabled = false;
   appearanceSelector.setPlayer(null);
   appearanceSelector.setLocked(false);
+  hubUI.setLocked(false);
+  hubUI.returnToHub();
   if (wardrobe.parentElement !== lobbyWardrobeParent) lobbyWardrobeParent.append(wardrobe);
   phasePanel.hidden = true;
   delete arenaScreen.dataset.stage;
