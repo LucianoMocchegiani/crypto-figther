@@ -29,6 +29,25 @@ threshold protocol.
 | Validators | Enforce the request lifecycle, reveals/fallback, single mint, and configured oracle signature. |
 | Relayer/backend | Builds and submits transactions; is not trusted to choose secrets, block data, or attributes. |
 
+## Dedicated platform signing key
+
+The platform uses a dedicated protocol signing key, separate from treasury/game
+funds and from the oracle key. The validator authorizes its payment key hash (not
+merely a wallet address) and each request fixes that key before the platform
+commit; rotating the key applies only to new requests. Keep only transaction
+fees in the associated wallet. A dedicated server-side signer submits commits
+and automated reveals; its key must never be exposed to the browser or game
+client. This is an operational boundary, not a restriction enforced on-chain: the
+key can sign any transaction funded by its own wallet.
+
+Generate each platform secret with a cryptographically secure random-number
+generator and durably store it encrypted, indexed by request ID, before
+submitting its commitment. A worker retrieves it and signs/retries the reveal
+transaction before the deadline. If the secret or signing key is unavailable,
+the existing fallback applies; an active request's authorized key cannot be
+silently replaced. Losing the key before the platform commit is recorded means
+the request cannot proceed and follows the missing-commit cancellation rule.
+
 ## Request and commitment
 
 Each request has a unique 32-byte `request_id`, a fixed player recipient, a fixed
@@ -36,9 +55,10 @@ oracle public key (or immutable protocol configuration identifying it), and
 protocol-defined deadlines. Creation binds the ID to a unique on-chain seed (for
 example, a consumed seed UTxO or a one-shot request token) so duplicate active
 requests cannot share an ID. The initial request state records the player's
-commitment, target Cardano block height, deadlines, fixed recipient,
-protocol/version identifier, oracle identity, and configured deposits. The
-platform commitment is added by a state transition before the commit deadline.
+commitment, platform signing key hash, target Cardano block height, deadlines,
+fixed recipient, protocol/version identifier, oracle identity, and configured
+deposits. The platform commitment is added by a state transition before the
+commit deadline.
 Both commitments must be fixed before either secret is revealed. A missing
 platform commitment makes the request cancellable after that deadline and does
 not permit minting.
