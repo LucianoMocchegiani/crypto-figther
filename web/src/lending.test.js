@@ -25,7 +25,7 @@ function lendingHarness() {
   const form = node("#loan-open-form");
   form.values = { collateral: "100", principal: "35", interest: "5", duration: "30" };
   form.querySelector = () => node("#submit");
-  for (const id of ["#loan-price", "#loan-price-age", "#loan-repayment", "#loan-message", "#loan-state", "#loan-debt", "#loan-collateral", "#loan-ltv", "#loan-repay", "#loan-repay-all", "#loan-liquidate"]) node(id, id === "#loan-price" ? "1" : id === "#loan-price-age" ? "0" : "1");
+  for (const id of ["#loan-price", "#loan-price-age", "#loan-repayment", "#loan-message", "#loan-state", "#loan-debt", "#loan-collateral", "#loan-ltv", "#loan-repay", "#loan-repay-all", "#loan-liquidate", "#loan-offers", "#loan-offers-status", "#loan-wallet-status", "#loan-wallet-connect", "#loan-refresh-offers"]) node(id, id === "#loan-price" ? "1" : id === "#loan-price-age" ? "0" : "1");
   const root = {
     querySelector: (selector) => nodes.get(selector),
     querySelectorAll: () => [nodes.get("#loan-price"), nodes.get("#loan-price-age")],
@@ -43,7 +43,7 @@ test("hub lending UI opens a local loan and delegates liquidation to the simulat
   const { form, nodes, root } = lendingHarness();
   createLendingUI(root);
   form.handlers.submit({ preventDefault() {} });
-  assert.equal(nodes.get("#loan-state").textContent, "Abierto · local");
+  assert.equal(nodes.get("#loan-state").textContent, "Abierto · simulación");
   assert.match(nodes.get("#loan-debt").textContent, /^35 stablecoin/);
   nodes.get("#loan-price").value = "0.55";
   nodes.get("#loan-liquidate").handlers.click();
@@ -58,3 +58,18 @@ test("hub lending UI surfaces stale mock-price rejection without opening a loan"
   assert.match(nodes.get("#loan-message").textContent, /stale/);
   assert.equal(nodes.get("#loan-state").textContent, "Sin préstamo");
 }));
+
+test("lending reuses the combat wallet dialog and warns that CIP-30 cannot identify Preprod", () => {
+  const { nodes, root } = lendingHarness();
+  let connected = 0;
+  let wallet = null;
+  const ui = createLendingUI(root, { getWallet: () => wallet, onConnectWallet: () => connected++ });
+  nodes.get("#loan-wallet-connect").handlers.click();
+  assert.equal(connected, 1);
+  wallet = { name: "Test wallet", networkId: 0 };
+  ui.syncWallet();
+  assert.match(nodes.get("#loan-wallet-status").textContent, /no distingue Preprod/);
+  wallet.networkId = 1;
+  ui.syncWallet();
+  assert.match(nodes.get("#loan-wallet-status").textContent, /mainnet/);
+});

@@ -1,3 +1,5 @@
+import { blake2b } from "blakejs";
+
 import {
   applyParamsToScript,
   deserializeAddress,
@@ -8,9 +10,11 @@ import {
   mConStr1,
   mConStr2,
   mConStr3,
+  mint,
   networkConfig,
   output,
   referenceInput,
+  resolveScriptHash,
   serializeAddressObj,
   pubKeyAddress,
   spend,
@@ -23,6 +27,8 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
+import { weaponOracleMessage, type WeaponOracleReport } from "./weapon-oracle.js";
+import { deriveWeaponRequestMarker, deriveWeaponSeed } from "./weapon-randomness.js";
 import { chainTime } from "./chain.js";
 import { findValidator, LANGUAGE_VERSION, type Blueprint, type GiftCardProvider, type SettingsRef } from "./contract.js";
 import { findSettingsUtxo } from "./contract.js";
@@ -41,8 +47,29 @@ const MAX_PARTIAL_PAYMENT_BPS = 5_000n;
 type PlutusJson = { bytes?: string; int?: bigint | number | string; constructor?: bigint | number | string; fields?: PlutusJson[] };
 export type LoanDatum =
   | { kind: "offer"; lender: string; principal: bigint; repayment: bigint; dueAt: number }
-  | { kind: "active"; lender: string; borrower: string; debt: bigint; collateral: bigint; dueAt: number };
+  | { kind: "active"; lender: string; borrower: string; loanId: string; rewardPolicy: string; debt: bigint; collateral: bigint; dueAt: number };
 export type LoanPrice = { stableUnitsPerAda: bigint; observedAt: number };
+
+const LOAN_ID_DOMAIN = new TextEncoder().encode("crypto-fighter/loan-id/v1");
+const REWARD_DOMAIN = new TextEncoder().encode("crypto-fighter/loan-reward/v1");
+const hexBytes = (hex: string, field: string) => {
+  if (!/^(?:[0-9a-f]{2})+$/i.test(hex)) throw new Error(`${field} debe ser hexadecimal válido.`);
+  return Uint8Array.from(hex.match(/.{2}/g)!, (byte) => Number.parseInt(byte, 16));
+};
+const toHex = (value: Uint8Array) => Array.from(value, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+export function deriveLoanId(txHash: string, outputIndex: number): string {
+  if (!/^[0-9a-f]{64}$/i.test(txHash) || !Number.isSafeInteger(outputIndex) || outputIndex < 0) throw new Error("La referencia de la oferta para crear el loan ID no es válida.");
+  const index = new Uint8Array(8);
+  let n = BigInt(outputIndex);
+  for (let i = 7; i >= 0; i--) { index[i] = Number(n & 0xffn); n >>= 8n; }
+  return toHex(blake2b(new Uint8Array([...LOAN_ID_DOMAIN, ...hexBytes(txHash, "txHash"), ...index]), undefined, 32));
+}
+
+export function deriveRewardTokenName(loanId: string, role: "borrower" | "lender"): string {
+  if (!/^[0-9a-f]{64}$/i.test(loanId)) throw new Error("El loan ID de la recompensa debe tener 32 bytes.");
+  return toHex(blake2b(new Uint8Array([...REWARD_DOMAIN, ...hexBytes(loanId, "loanId"), role === "borrower" ? 0 : 1]), undefined, 32));
+}
 
 const indexOf = (value: PlutusJson | undefined) => Number(value?.constructor);
 const integer = (value: PlutusJson | undefined) => {
@@ -88,8 +115,8 @@ export function encodeLoanDatum(datum: LoanDatum): Data {
     if (datum.principal <= 0n || datum.repayment < datum.principal) throw new Error("La oferta debe tener principal positivo y repayment no menor al principal.");
     return mConStr0([addressData(datum.lender), datum.principal, datum.repayment, datum.dueAt]);
   }
-  if (datum.debt <= 0n || datum.collateral <= 0n) throw new Error("El préstamo activo debe tener deuda y colateral positivos.");
-  return mConStr1([addressData(datum.lender), addressData(datum.borrower), datum.debt, datum.collateral, datum.dueAt]);
+  if (datum.debt <= 0n || datum.collateral <= 0n || !/^[0-9a-f]{64}$/i.test(datum.loanId) || !/^[0-9a-f]{56}$/i.test(datum.rewardPolicy)) throw new Error("El préstamo activo requiere deuda, colateral y marcadores válidos.");
+  return mConStr1([addressData(datum.lender), addressData(datum.borrower), datum.loanId.toLowerCase(), datum.rewardPolicy.toLowerCase(), datum.debt, datum.collateral, datum.dueAt]);
 }
 
 export function decodeLoanDatum(cbor: string, networkId = 0): LoanDatum {
@@ -101,13 +128,67 @@ export function decodeLoanDatum(cbor: string, networkId = 0): LoanDatum {
     encodeLoanDatum(datum);
     return datum;
   }
-  if (indexOf(data) === 1 && fields.length === 5) {
-    const dueAt = Number(integer(fields[4]));
-    const datum = { kind: "active" as const, lender: addressFromData(fields[0], networkId), borrower: addressFromData(fields[1], networkId), debt: integer(fields[2]), collateral: integer(fields[3]), dueAt };
+  if (indexOf(data) === 1 && fields.length === 7) {
+    const loanId = fields[2]?.bytes;
+    const rewardPolicy = fields[3]?.bytes;
+    if (!loanId || !/^[0-9a-f]{64}$/i.test(loanId) || !rewardPolicy || !/^[0-9a-f]{56}$/i.test(rewardPolicy)) throw new Error("El datum del préstamo contiene marcadores inválidos.");
+    const dueAt = Number(integer(fields[6]));
+    const datum = { kind: "active" as const, lender: addressFromData(fields[0], networkId), borrower: addressFromData(fields[1], networkId), loanId: loanId.toLowerCase(), rewardPolicy: rewardPolicy.toLowerCase(), debt: integer(fields[4]), collateral: integer(fields[5]), dueAt };
     encodeLoanDatum(datum);
     return datum;
   }
   throw new Error("El UTxO no contiene un datum de préstamo válido.");
+}
+
+export function encodeWeaponRequestDatum(datum: WeaponRequestDatum): Data {
+  if (!/^[0-9a-f]{64}$/i.test(datum.requestId) || !/^[0-9a-f]{56}$/i.test(datum.rewardPolicy) || !/^[0-9a-f]{56}$/i.test(datum.requestPolicy) ||
+      !/^[0-9a-f]{64}$/i.test(datum.oracleKey) || !Number.isInteger(datum.networkId) || datum.networkId < 0 || datum.networkId > 15 ||
+      datum.targetSlot < 0n || datum.targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(datum.targetTime) ||
+      datum.targetTime <= 0 || !Number.isSafeInteger(datum.reportDeadline) || datum.reportDeadline !== datum.targetTime + 1_800_000) {
+    throw new Error("Los campos de solicitud de arma no son válidos.");
+  }
+  return mConStr0([
+    datum.requestId.toLowerCase(),
+    addressData(datum.beneficiary),
+    datum.rewardPolicy.toLowerCase(),
+    datum.requestPolicy.toLowerCase(),
+    datum.oracleKey.toLowerCase(),
+    datum.networkId,
+    datum.targetSlot,
+    datum.targetTime,
+    datum.reportDeadline,
+  ]);
+}
+
+export function decodeWeaponRequest(cbor: string, expectedNetworkId: number): WeaponRequestDatum {
+  const data = deserializeDatum<PlutusJson>(cbor);
+  const fields = data.fields ?? [];
+  if (indexOf(data) !== 0 || fields.length !== 9) throw new Error("El datum de solicitud de arma tiene un formato inválido.");
+  const requestId = fields[0]?.bytes;
+  const rewardPolicy = fields[2]?.bytes;
+  const requestPolicy = fields[3]?.bytes;
+  const oracleKey = fields[4]?.bytes;
+  const networkId = Number(integer(fields[5]));
+  const targetSlot = integer(fields[6]);
+  const targetTime = Number(integer(fields[7]));
+  const reportDeadline = Number(integer(fields[8]));
+  if (!requestId || !/^[0-9a-f]{64}$/i.test(requestId) || !rewardPolicy || !/^[0-9a-f]{56}$/i.test(rewardPolicy) || !requestPolicy || !/^[0-9a-f]{56}$/i.test(requestPolicy) ||
+      !oracleKey || !/^[0-9a-f]{64}$/i.test(oracleKey) || networkId !== expectedNetworkId || targetSlot < 0n ||
+      targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(targetTime) || targetTime <= 0 || !Number.isSafeInteger(reportDeadline) ||
+      reportDeadline !== targetTime + 1_800_000) {
+    throw new Error("El datum de solicitud de arma contiene campos inválidos o de otra red.");
+  }
+  return {
+    requestId: requestId.toLowerCase(),
+    beneficiary: addressFromData(fields[1], networkId),
+    rewardPolicy: rewardPolicy.toLowerCase(),
+    requestPolicy: requestPolicy.toLowerCase(),
+    oracleKey: oracleKey.toLowerCase(),
+    networkId,
+    targetSlot,
+    targetTime,
+    reportDeadline,
+  };
 }
 
 export function decodeLoanPrice(cbor: string): LoanPrice {
@@ -142,6 +223,19 @@ export function liquidationAmounts(debt: bigint, collateral: bigint, price: bigi
   return { paid, adaReward };
 }
 
+export type SignedWeaponOracleReport = WeaponOracleReport & { signature: string };
+export type WeaponRequestDatum = {
+  requestId: string;
+  beneficiary: string;
+  rewardPolicy: string;
+  requestPolicy: string;
+  oracleKey: string;
+  networkId: number;
+  targetSlot: bigint;
+  targetTime: number;
+  reportDeadline: number;
+};
+
 export type LendingContractInput = {
   provider: GiftCardProvider;
   network: NetworkInput;
@@ -150,6 +244,7 @@ export type LendingContractInput = {
   stableTokenName: string;
   oraclePublisher: string;
   settings: SettingsRef;
+  weaponOraclePublicKey?: string;
   blueprint?: Blueprint;
 };
 
@@ -159,20 +254,30 @@ export class LendingContract {
   private readonly network: NetworkInput;
   private readonly builder: TxBuilder;
   private readonly script: string;
+  private readonly rewardScript: string;
+  private readonly policyId: string;
   private readonly stablePolicy: string;
   private readonly stableTokenName: string;
   private readonly stableUnit: string;
   private readonly publisher: string;
   private readonly networkId: number;
+  private readonly blueprint: Blueprint;
+  private readonly weaponOraclePublicKey?: string;
   readonly address: string;
+
+  get weaponRequestAddress(): string { return this.weaponScripts().requestAddress; }
+  get weaponNftPolicyId(): string { return this.weaponScripts().policyId; }
 
   constructor(input: LendingContractInput) {
     if (!/^[0-9a-f]{56}$/i.test(input.stablePolicy) || !/^(?:[0-9a-f]{2}){0,16}$/i.test(input.stableTokenName)) throw new Error("La policy y el nombre de la stablecoin deben estar en hexadecimal válido.");
+    if (input.weaponOraclePublicKey && !/^[0-9a-f]{64}$/i.test(input.weaponOraclePublicKey)) throw new Error("La clave pública Ed25519 del oráculo debe ser de 32 bytes hexadecimales.");
     const publisher = deserializeAddress(input.oraclePublisher);
     if (!publisher.pubKeyHash || publisher.scriptHash) throw new Error("El publisher del precio debe ser una dirección de wallet.");
     const blueprint = input.blueprint ?? bundledBlueprint;
     if (blueprint === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
     this.provider = input.provider;
+    this.blueprint = blueprint;
+    this.weaponOraclePublicKey = input.weaponOraclePublicKey?.toLowerCase();
     this.wallet = input.wallet;
     this.network = input.network;
     this.stablePolicy = input.stablePolicy.toLowerCase();
@@ -189,6 +294,9 @@ export class LendingContract {
       input.settings.tokenName,
     ]);
     this.address = this.builder.scriptAddress({ code: this.script, version: LANGUAGE_VERSION });
+    const lendingScriptHash = resolveScriptHash(this.script, LANGUAGE_VERSION);
+    this.rewardScript = applyParamsToScript(findValidator(blueprint, "loan_reward_policy.mint"), [lendingScriptHash]);
+    this.policyId = resolveScriptHash(this.rewardScript, LANGUAGE_VERSION);
     this.settings = input.settings;
   }
 
@@ -234,14 +342,15 @@ export class LendingContract {
     const settings = await findSettingsUtxo(this.provider, this.settings);
     if (!settings) throw new Error(`Settings UTxO no encontrado en ${this.settings.address}; iniciá Settings antes de abrir préstamos.`);
     const bounds = priceBounds(price, now);
-    const datum: LoanDatum = { kind: "active", lender: offer.lender, borrower, debt: offer.repayment, collateral: input.collateral, dueAt: offer.dueAt };
+    const loanId = deriveLoanId(utxo.input.txHash, utxo.input.outputIndex);
+    const datum: LoanDatum = { kind: "active", lender: offer.lender, borrower, loanId, rewardPolicy: this.policyId, debt: offer.repayment, collateral: input.collateral, dueAt: offer.dueAt };
     return this.builder.build([
       this.spend(utxo, mConStr1([addressData(borrower)])),
+      mint.plutus({ script: { code: this.rewardScript, version: LANGUAGE_VERSION }, redeemer: { data: mConStr0([loanId]) }, assets: { [loanId]: 1n } }),
       referenceInput({ utxo: settings, label: "settings" }),
       referenceInput({ utxo: input.priceUtxo, label: "loanPrice" }),
-      output({ address: this.address, value: { lovelace: input.collateral + RESERVE }, datum: { type: "inline", data: encodeLoanDatum(datum) }, label: "activeLoan" }),
+      output({ address: this.address, value: { lovelace: input.collateral + RESERVE, [this.policyId + loanId]: 1n }, datum: { type: "inline", data: encodeLoanDatum(datum) }, label: "activeLoan" }),
       output({ address: borrower, value: { [this.stableUnit]: offer.principal }, label: "loanPrincipal" }),
-      guard.pubKey({ address: offer.lender }),
       guard.pubKey({ address: borrower }),
       guard.pubKey({ address: this.publisher }),
       validity(bounds),
@@ -254,11 +363,18 @@ export class LendingContract {
     if (amount <= 0n || amount > loan.debt) throw new Error("El repago debe ser positivo y no superar la deuda.");
     const parts = [this.spend(utxo, mConStr2([amount])), guard.pubKey({ address: loan.borrower })];
     if (amount === loan.debt) {
-      parts.push(output({ address: loan.borrower, value: { lovelace: loan.collateral }, label: "collateralReturn" }) as never);
-      parts.push(output({ address: loan.lender, value: { lovelace: RESERVE, [this.stableUnit]: amount }, label: "lenderRepayment" }) as never);
+      const borrowerReward = deriveRewardTokenName(loan.loanId, "borrower");
+      const lenderReward = deriveRewardTokenName(loan.loanId, "lender");
+      parts.push(output({ address: loan.borrower, value: { lovelace: loan.collateral, [loan.rewardPolicy + borrowerReward]: 1n }, label: "collateralReturn" }) as never);
+      parts.push(output({ address: loan.lender, value: { lovelace: RESERVE, [this.stableUnit]: amount, [loan.rewardPolicy + lenderReward]: 1n }, label: "lenderRepayment" }) as never);
+      parts.push(mint.plutus({
+        script: { code: this.rewardScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr1([loan.loanId, mConStr0([]), mConStr0([])]) },
+        assets: { [loan.loanId]: -1n, [borrowerReward]: 1n, [lenderReward]: 1n },
+      }) as never);
     } else {
       const next: LoanDatum = { ...loan, debt: loan.debt - amount };
-      parts.push(output({ address: this.address, value: { lovelace: loan.collateral + RESERVE }, datum: { type: "inline", data: encodeLoanDatum(next) }, label: "activeLoan" }) as never);
+      parts.push(output({ address: this.address, value: { lovelace: loan.collateral + RESERVE, [this.policyId + loan.loanId]: 1n }, datum: { type: "inline", data: encodeLoanDatum(next) }, label: "activeLoan" }) as never);
       parts.push(output({ address: loan.lender, value: { [this.stableUnit]: amount }, label: "lenderRepayment" }) as never);
     }
     return this.builder.build(parts, { payer: this.wallet });
@@ -274,10 +390,16 @@ export class LendingContract {
     if (!full && !ltvReached(loan.debt, loan.collateral, price.stableUnitsPerAda, PARTIAL_LTV_BPS)) throw new Error("El préstamo todavía no alcanza el umbral de liquidación.");
     const { paid, adaReward } = liquidationAmounts(loan.debt, loan.collateral, price.stableUnitsPerAda, full);
     const bounds = priceBounds(price, now, full && now > loan.dueAt + GRACE_MS ? loan.dueAt + GRACE_MS + 1 : now);
+    const lenderReward = deriveRewardTokenName(loan.loanId, "lender");
+    const lenderValue = {
+      lovelace: RESERVE,
+      [this.stableUnit]: paid,
+      ...(full && paid === loan.debt ? { [loan.rewardPolicy + lenderReward]: 1n } : {}),
+    };
     const parts = [
       this.spend(utxo, mConStr3([addressData(liquidator)])),
       referenceInput({ utxo: priceUtxo, label: "loanPrice" }),
-      output({ address: loan.lender, value: { lovelace: RESERVE, [this.stableUnit]: paid }, label: "liquidationPayment" }),
+      output({ address: loan.lender, value: lenderValue, label: "liquidationPayment" }),
       output({ address: liquidator, value: { lovelace: adaReward }, label: "liquidatorReward" }),
       guard.pubKey({ address: liquidator }),
       guard.pubKey({ address: this.publisher }),
@@ -285,12 +407,154 @@ export class LendingContract {
     ];
     if (full) {
       if (adaReward < loan.collateral) parts.push(output({ address: loan.borrower, value: { lovelace: loan.collateral - adaReward }, label: "collateralRemainder" }));
+      parts.push(mint.plutus({
+        script: { code: this.rewardScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr1([loan.loanId, mConStr1([]), paid === loan.debt ? mConStr0([]) : mConStr1([])]) },
+        assets: paid === loan.debt
+          ? { [loan.loanId]: -1n, [lenderReward]: 1n }
+          : { [loan.loanId]: -1n },
+      }) as never);
     } else {
       const next: LoanDatum = { ...loan, debt: loan.debt - paid, collateral: loan.collateral - adaReward };
-      parts.push(output({ address: this.address, value: { lovelace: next.collateral + RESERVE }, datum: { type: "inline", data: encodeLoanDatum(next) }, label: "activeLoan" }));
+      parts.push(output({ address: this.address, value: { lovelace: next.collateral + RESERVE, [this.policyId + loan.loanId]: 1n }, datum: { type: "inline", data: encodeLoanDatum(next) }, label: "activeLoan" }));
     }
     return this.builder.build(parts, { payer: this.wallet });
   };
+
+  createWeaponRequest = async (
+    ticket: UTxO,
+    input: { loanId: string; role: "borrower" | "lender"; targetSlot: bigint; targetTime: number },
+  ): Promise<BuiltTx> => {
+    const scripts = this.weaponScripts();
+    const requestId = deriveRewardTokenName(input.loanId, input.role);
+    const ticketUnit = this.policyId + requestId;
+    if (ticket.output.amount.filter(({ unit }) => unit === ticketUnit).reduce((sum, asset) => sum + BigInt(asset.quantity), 0n) !== 1n) {
+      throw new Error("El UTxO no contiene el ticket de recompensa esperado.");
+    }
+    const beneficiary = ticket.output.address;
+    addressData(beneficiary);
+    const now = await chainTime(this.provider);
+    if (input.targetSlot < 0n || input.targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(input.targetTime) || input.targetTime <= now + 600_000) {
+      throw new Error("El bloque objetivo debe fijarse al menos diez minutos antes de producirse.");
+    }
+    const marker = deriveWeaponRequestMarker(requestId);
+    const requestDatum = encodeWeaponRequestDatum({
+      requestId,
+      beneficiary,
+      rewardPolicy: this.policyId,
+      requestPolicy: scripts.policyId,
+      oracleKey: this.weaponOraclePublicKey!,
+      networkId: this.networkId,
+      targetSlot: input.targetSlot,
+      targetTime: input.targetTime,
+      reportDeadline: input.targetTime + 1_800_000,
+    });
+    return this.builder.build([
+      spend.pubKey({ utxo: ticket, label: "rewardTicket" }),
+      mint.plutus({
+        script: { code: this.rewardScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr2([input.loanId, input.role === "borrower" ? "00" : "01", addressData(beneficiary)]) },
+        assets: { [requestId]: -1n },
+      }),
+      mint.plutus({
+        script: { code: scripts.policyScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr0([requestId, addressData(beneficiary), input.targetSlot, input.targetTime]) },
+        assets: { [marker]: 1n },
+      }),
+      output({
+        address: scripts.requestAddress,
+        value: { lovelace: RESERVE, [scripts.policyId + marker]: 1n },
+        datum: { type: "inline", data: requestDatum },
+        label: "weaponRequest",
+      }),
+      guard.pubKey({ address: beneficiary }),
+      validity({ from: now, until: input.targetTime - 600_001 }),
+    ], { payer: this.wallet });
+  };
+
+  finalizeWeaponRequest = async (utxo: UTxO, report: SignedWeaponOracleReport): Promise<BuiltTx> => {
+    const request = this.requireWeaponRequest(utxo);
+    const scripts = this.weaponScripts();
+    if (request.requestPolicy !== scripts.policyId || report.networkId !== request.networkId || report.requestId.toLowerCase() !== request.requestId || report.targetSlot !== request.targetSlot) {
+      throw new Error("El reporte no coincide con la solicitud on-chain.");
+    }
+    weaponOracleMessage(report);
+    if (!/^[0-9a-f]{128}$/i.test(report.signature)) throw new Error("La firma Ed25519 del oráculo debe tener 64 bytes.");
+    const now = await chainTime(this.provider);
+    const until = Math.min(now + 30_000, request.reportDeadline - 1);
+    if (until <= now || report.blockSlot < request.targetSlot) throw new Error("El reporte llegó tarde o informa un bloque anterior al objetivo.");
+    const marker = deriveWeaponRequestMarker(request.requestId);
+    const seed = deriveWeaponSeed(request.requestId, report.blockHash);
+    return this.builder.build([
+      spend.plutus({
+        utxo,
+        script: { code: scripts.requestValidator, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr0([report.blockSlot, report.blockHeight, report.blockHash, report.signature]) },
+        label: "weaponRequest",
+      }),
+      mint.plutus({
+        script: { code: scripts.policyScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr1([request.requestId, report.blockSlot, report.blockHeight, report.blockHash, report.signature]) },
+        assets: { [marker]: -1n, [seed]: 1n },
+      }),
+      output({ address: request.beneficiary, value: { lovelace: RESERVE, [scripts.policyId + seed]: 1n }, label: "weaponNft" }),
+      guard.pubKey({ address: request.beneficiary }),
+      validity({ from: now, until }),
+    ], { payer: this.wallet });
+  };
+
+  cancelWeaponRequest = async (utxo: UTxO): Promise<BuiltTx> => {
+    const request = this.requireWeaponRequest(utxo);
+    const scripts = this.weaponScripts();
+    if (request.requestPolicy !== scripts.policyId) throw new Error("La solicitud no pertenece a la policy oficial configurada.");
+    const now = await chainTime(this.provider);
+    if (now <= request.reportDeadline) throw new Error("La solicitud todavía está dentro de la ventana del oráculo.");
+    const marker = deriveWeaponRequestMarker(request.requestId);
+    return this.builder.build([
+      spend.plutus({
+        utxo,
+        script: { code: scripts.requestValidator, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr1([]) },
+        label: "weaponRequest",
+      }),
+      mint.plutus({
+        script: { code: scripts.policyScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr2([request.requestId]) },
+        assets: { [marker]: -1n },
+      }),
+      output({ address: request.beneficiary, value: { lovelace: RESERVE }, label: "cancelledWeaponRequest" }),
+      validity({ from: now, until: now + 30_000 }),
+    ], { payer: this.wallet });
+  };
+
+  private weaponScripts() {
+    if (!this.weaponOraclePublicKey) throw new Error("Configurá weaponOraclePublicKey para habilitar las recompensas NFT.");
+    const requestValidator = findValidator(this.blueprint, "weapon_request.spend");
+    const policyScript = applyParamsToScript(findValidator(this.blueprint, "weapon_request_policy.mint"), [
+      this.policyId,
+      resolveScriptHash(requestValidator, LANGUAGE_VERSION),
+      this.weaponOraclePublicKey,
+      this.networkId,
+    ]);
+    return {
+      requestValidator,
+      requestAddress: this.builder.scriptAddress({ code: requestValidator, version: LANGUAGE_VERSION }),
+      policyScript,
+      policyId: resolveScriptHash(policyScript, LANGUAGE_VERSION),
+    };
+  }
+
+  private requireWeaponRequest(utxo: UTxO): WeaponRequestDatum {
+    if (!utxo.output.plutusData) throw new Error("El UTxO no tiene el datum inline de una solicitud de arma.");
+    const scripts = this.weaponScripts();
+    if (utxo.output.address !== scripts.requestAddress) throw new Error("El UTxO no pertenece al validator de armas configurado.");
+    const request = decodeWeaponRequest(utxo.output.plutusData, this.networkId);
+    const marker = deriveWeaponRequestMarker(request.requestId);
+    if (request.rewardPolicy !== this.policyId || request.requestPolicy !== scripts.policyId || !utxo.output.amount.some(({ unit, quantity }) => unit === scripts.policyId + marker && BigInt(quantity) === 1n)) {
+      throw new Error("La solicitud no contiene el marcador único de la policy configurada.");
+    }
+    return request;
+  }
 
   private requireDatum(utxo: UTxO, kind: "offer"): Extract<LoanDatum, { kind: "offer" }>;
   private requireDatum(utxo: UTxO, kind: "active"): Extract<LoanDatum, { kind: "active" }>;

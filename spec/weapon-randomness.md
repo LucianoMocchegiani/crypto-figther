@@ -1,189 +1,139 @@
-# Verifiable weapon randomness protocol (draft)
+# Future-block weapon randomness (hackathon draft)
 
-> Design specification only. This document does not claim that weapon minting,
-> commit-reveal, an oracle, or a Cardano block-proof verifier is implemented.
+> Simplified for the hackathon: a future Cardano block hash is the only source
+> of entropy. Player/platform commitments and reveals are deferred until after
+> the hackathon. The ticket-to-request lifecycle and one-shot weapon-token mint
+> are implemented; attributes, metadata, and the oracle operator are not.
 
-## Goal and security boundary
+## Goal and trust boundary
 
-Generate one weapon NFT per request from two independently committed secrets and
-an agreed future Cardano block value. Once the inputs are fixed, anyone can
-recompute the seed and weapon attributes. The backend may relay transactions,
-but must not choose or alter the inputs or attributes.
+Derive one reproducible weapon seed from an eligible, one-shot loan reward and a
+fixed future Cardano block. The request ID binds the result to that reward; it is
+not additional entropy. The backend may relay transactions, but must not decide
+eligibility or alter the block input or generated attributes.
 
-A signed block report from a configured oracle is the initial source for the
-block value. Aiken can be required to verify the oracle's signature and the
-request fields it signs; that alone does **not** prove the reported hash is the
-canonical hash of the stated Cardano block. The first version therefore trusts
-the configured oracle for truthful reporting. It is not fully trustless or
-independent of that oracle. Replacing this assumption requires a Cardano block
-proof verifiable by the validator, or a separately specified multi-oracle
-threshold protocol.
+The lending contract records loan authenticity with a unique marker token. On
+eligible closure it burns that marker and mints role-specific reward-ticket
+tokens. A request consumes and burns exactly one ticket under the configured
+lending reward policy; its `request_id` is the ticket asset name, so the ticket
+cannot be used to create a second request. Request creation requires the current
+ticket holder's signature and fixes their address as beneficiary. Finalization
+also requires that beneficiary's signature and sends the one minted weapon token
+to that same address. No backend eligibility claim is accepted.
 
-## Actors
+A configured oracle reports and signs the block data. Aiken can verify the
+signature and request fields, but cannot prove that the reported hash is the
+canonical block hash or the first block at/after the target slot. The hackathon
+version therefore trusts the configured oracle for truthful reporting; a signed
+report is not a trustless block proof.
 
-| Actor | Responsibility |
-|---|---|
-| Player | Requests an NFT, commits to a 32-byte secret, and may reveal it. |
-| Platform wallet | Commits to an independently generated 32-byte secret and may reveal it. |
-| Oracle | Signs a report for the request's fixed future block. |
-| Validators | Enforce the request lifecycle, reveals/fallback, single mint, and configured oracle signature. |
-| Relayer/backend | Builds and submits transactions; is not trusted to choose secrets, block data, or attributes. |
+## Request and future block
 
-## Request and commitment
+The request policy burns the reward ticket and mints a unique request marker
+under the configured weapon policy. Its inline datum fixes the 32-byte
+`request_id` (the ticket name), beneficiary, official lending reward policy ID,
+weapon policy ID, network, oracle key, target slot, target POSIX time, and report
+deadline. The validity range must end at least 10 minutes before the fixed target
+POSIX time. The target POSIX time is set to 30 minutes before the report deadline.
 
-Each request has a unique 32-byte `request_id`, a fixed player recipient, a fixed
-oracle public key (or immutable protocol configuration identifying it), and
-protocol-defined deadlines. Creation binds the ID to a unique on-chain seed (for
-example, a consumed seed UTxO or a one-shot request token) so duplicate active
-requests cannot share an ID. The initial request state records the player's
-commitment, target Cardano block height, deadlines, fixed recipient,
-protocol/version identifier, oracle identity, and configured deposits. The
-platform commitment is added by a state transition before the commit deadline.
-Both commitments must be fixed before either secret is revealed. A missing
-platform commitment makes the request cancellable after that deadline and does
-not permit minting.
+The oracle should report the first canonical block at the target slot or later;
+if that slot has no block, use the first subsequent block. It waits for 10
+subsequent blocks before reporting. The report must be submitted before the fixed
+30-minute deadline. If it is not, anyone may cancel: the request marker is
+burned, no weapon is minted, and the original reward ticket is forfeited (not
+recoverable). The locked ADA reserve returns to the fixed beneficiary.
 
-Secrets are exactly 32 bytes generated independently with a cryptographically
-secure random-number generator. The commitment is:
+Aiken has no configured era-history lookup here, so the on-chain policy cannot
+prove that `target_slot` corresponds to the future `target_time`; it only fixes
+both values and enforces the POSIX validity window. The configured oracle must
+refuse to sign if the target slot was not still in the future when the request
+was created. This is a documented hackathon trust assumption.
 
-```text
-commit(role, request_id, secret) = BLAKE2b-256(
-  "crypto-fighter/weapon-commit/v1" || request_id || role || secret
-)
-```
-
-`role` is one fixed byte (`0x00` player, `0x01` platform); domain tags use
-ASCII, and all other fields have fixed lengths, so concatenation is unambiguous.
-A commitment cannot be changed after it is recorded. Secrets must never be
-reused across requests.
-
-## Deadlines and future block
-
-The request fixes the target block height and all deadlines before reveals.
-The target height must be later than the reveal deadline by a protocol-defined
-confirmation/safety margin. Both reveal transactions must be submitted, or the
-reveal deadline must expire, before the target block is produced. This prevents
-a participant from deciding whether to reveal after seeing the block value.
-
-The oracle report is accepted only for the exact network, target height, and
-request ID recorded in the request. It contains the block hash and a signature
-covering at least:
+The oracle signs this canonical byte sequence, without separators:
 
 ```text
-protocol_id || network_id || request_id || target_height || block_hash
+ASCII("crypto-fighter/weapon-oracle/v1") || network_id[1] || request_id[32] ||
+target_slot[8, unsigned big-endian] || block_slot[8, unsigned big-endian] ||
+block_height[8, unsigned big-endian] || block_hash[32]
 ```
 
-The oracle identity is fixed before the request; a backend cannot substitute a
-key or select a different block after observing a result. If the report is not
-submitted by its deadline, the request can be cancelled and deposits resolved
-under the configured cancellation rule. The target block or oracle cannot be
-replaced for that request.
+`network_id` is 0-15; public key and Ed25519 signature are 32 and 64 raw bytes.
+Slots and height must fit unsigned 64-bit integers, and `block_slot` must be at
+least `target_slot`. The encoding and signature verification helpers are in
+`off-chain/src/weapon-oracle.ts` and `on-chain/lib/weapon_oracle.ak`. The
+request minting policy matches each report to the request's fixed network, ID,
+target slot, and configured oracle key. These helpers do not establish
+canonicality or confirmations; those remain oracle responsibilities.
 
-## Reveal and non-reveal behavior
+If no valid report arrives before the deadline, cancel without minting. Do not
+choose another block for the same request. The on-chain lifecycle burns the
+request marker and forfeits the consumed ticket on timeout.
 
-Each participant may reveal their secret before the reveal deadline. The
-validator checks its commitment against the request ID and participant role.
-Invalid reveals are rejected. A valid reveal is immutable for that request.
+## Seed
 
-At reveal close, define the 32-byte input for each participant as follows:
-
-```text
-player_input   = player_secret   if the player revealed;   otherwise player_commitment
-platform_input = platform_secret if the platform revealed; otherwise platform_commitment
-```
-
-A missing reveal does not block generation and does not allow the other party
-to replace the missing secret. The public commitment is used as that party's
-input, and the future block remains an unpredictable input, subject to the
-oracle trust limitation above. A non-revealing party forfeits the configured
-non-reveal penalty. The penalty amount, deposit funding mechanism, and exact
-payout destination are deployment parameters that must be fixed before
-implementation; a request must not choose or change them after its commits.
-
-## Deterministic seed and attributes
-
-For a completed request, the seed is:
+The future block hash is the only entropy source. Bind it to the unique request
+and a versioned domain:
 
 ```text
 seed = BLAKE2b-256(
-  "crypto-fighter/weapon-seed/v1" || request_id ||
-  player_input || platform_input || oracle_block_hash
+  "crypto-fighter/weapon-seed/v2" || request_id[32] || block_hash[32]
 )
 ```
 
-All inputs are fixed-size byte strings. The domain tag and version prevent the
-same bytes from being confused with another protocol or purpose. Attribute
-algorithms, numeric ranges, probability tables, serialization, and test vectors
-must be published and versioned before minting is enabled. Every implementation
-must produce the same attributes for the same seed. Modulo reduction must not
-silently introduce probability bias; use a specified unbiased mapping or
-explicitly quantify and accept any bias.
+This derivation is implemented in `off-chain/src/weapon-randomness.ts` and
+`on-chain/lib/weapon_randomness.ak`, with a shared test vector. Both fields must
+be exactly 32 bytes. Fairness depends on the future block and the trusted
+oracle's report. The request ID and reward ticket are not extra randomness. A
+participant able to create or abandon multiple eligible requests could shop for
+outcomes; the reward ticket must be consumed once, and the target fixed before
+the block exists. The minted shell NFT uses this 32-byte seed as its asset name,
+so its identity is bound to the future block report even before attributes are
+mapped.
 
-The current draft intentionally does not define weapon rarity, type, damage,
-speed, or effects tables; those are game-balance decisions and must be added
-with deterministic test vectors before implementation.
+## Provisional artifacts and rarity
 
-## On-chain state and transactions
+This initial design is provisional. Attributes are deterministic from the seed;
+the game/backend must not choose or alter them. Statistics and abilities do not
+affect combat yet, but may do so later.
 
-The request is represented by a unique state UTxO (or an equivalent on-chain
-single-use state) carrying the request fields, commitments, reveal status, and
-resolved/cancelled state. Each live transition consumes the prior state and
-must produce exactly one valid successor; finalization and cancellation produce
-none. Off-chain storage is not authoritative.
+| Artifact | Possible forms | Statistics | Ability |
+|---|---|---|---|
+| Weapon | Axe, sword, dual daggers, spear, bow, or hammer | Attack, speed, and range | One offensive ability |
+| Armor | Armor types to be defined | Defense and speed | One defensive ability |
+| Jewelry | Jewelry types to be defined | None | One offensive buff |
+| Wings/cape | Wings or cape | None | One defensive buff |
 
-1. **Request/commit:** player creates request and player commitment; platform
-   records its commitment before the commit deadline.
-2. **Reveal:** either or both participants reveal before reveal close; each
-   reveal is checked against its immutable commitment.
-3. **Finalize and mint:** after reveal close and availability of the signed
-   block report, a transaction consumes the request state, derives the agreed
-   inputs, and mints exactly one weapon token to the fixed player recipient.
-4. **Cancel:** if the platform commit is absent or the oracle report misses its
-   deadline, the request can be cancelled under the precommitted refund and
-   deposit rules. A cancelled request can never mint.
+Each statistic has its own level 0-III: 0 means absent, and I, II, and III are
+progressively stronger. Statistics are independent; there is no shared point
+budget. Weapon range increases the attack hitbox size. Each artifact has one
+ability at tier I, II, or III; tiers strengthen it without adding abilities.
 
-The minting policy must bind the weapon token name/policy to the unique request
-and reject minting unless the corresponding request is consumed in a valid
-finalization. A spent request cannot be reused, so it cannot authorize a second
-mint. The finalization must bind the minted token to the fixed recipient and to
-the deterministic attributes. The representation used to make attributes
-verifiable by wallets/clients (for example, an on-chain datum/reference output
-or a specified NFT metadata standard) remains an implementation decision; data
-served only by the game backend is not independently verifiable.
+Rarity is derived from the highest nonzero statistic or ability tier, with no
+separate rarity roll or extra rarity bonus: Common = I, Rare = II, Epic = III.
+Rarity should be reflected visually without silently changing gameplay values
+or weapon hitboxes. Probability tables, combat values, abilities, metadata, and
+the deterministic seed-to-attribute mapping remain open. Minting must not use
+attributes until they are specified, versioned, and tested.
 
-## Invariants
+## On-chain lifecycle and remaining work
 
-1. A request's ID, recipient, commitments, deadlines, target height, oracle
-   identity, and economic parameters cannot change after creation.
-2. Each commitment is bound to one request and one participant role.
-3. A reveal is accepted only if it matches that participant's commitment.
-4. Missing reveals use the specified commitment fallback; they cannot stall
-   finalization after the reveal deadline.
-5. The target block is after reveal close; the oracle cannot change the target
-   or identity for an existing request.
-6. The seed and attributes are deterministic for the specified inputs and
-   published algorithm version.
-7. A request can be finalized and mint at most one weapon NFT, only to its
-   fixed recipient; cancelled requests cannot mint.
-8. Oracle signature verification proves only that the configured key signed
-   the report. It does not prove the report is the canonical Cardano block hash.
+The lending reward policy accepts `ConsumeTicket(loan_id, role, beneficiary)` only
+for the role-specific reward token, only when that beneficiary's UTxO supplies
+the ticket, and only with their signature. The request policy burns that ticket,
+fixes the request datum, and mints a one-shot request marker. Finalization burns
+the marker and mints exactly one shell NFT named by the derived seed to the
+fixed beneficiary after checking the configured oracle signature and deadline. The
+beneficiary's signature is required. Timeout cancellation burns the marker and
+returns the ADA reserve to the beneficiary; it does not restore the ticket.
 
-## Required test vectors before implementation
+Off-chain `LendingContract` exposes `createWeaponRequest`, `finalizeWeaponRequest`,
+and `cancelWeaponRequest`; it needs `weaponOraclePublicKey` configured. The
+minted token is currently a unique shell NFT: no attributes or CIP-25/CIP-68
+metadata are attached, because the deterministic seed-to-attribute table and
+metadata format are still open. Do not present it as a finished game item yet.
 
-Publish vectors covering: both reveals valid; player missing reveal; platform
-missing reveal; both missing; invalid reveal; wrong request/role; wrong network,
-height, or oracle signature; report timeout/cancellation; duplicate finalization;
-wrong recipient; altered attributes; and identical seed/attributes across
-independent implementations.
-
-## Decisions required before implementation
-
-- Select and operate the initial oracle; decide key rotation and outage response.
-- Fix protocol deadlines, target-block safety margin, deposits, penalty amount,
-  and penalty/refund destinations.
-- Specify exact attribute tables, unbiased range mapping, token-name derivation,
-  and the on-chain representation clients will verify.
-- Confirm a validator-feasible way to verify the oracle signature and the chosen
-  transaction state transitions against the project's Aiken/Cardano versions.
-- Treat a trustless Cardano block proof or threshold-oracle design as a later
-  protocol upgrade, not as a property of this signed-oracle draft.
+A trustless Cardano block proof, multiple oracles, and the player/platform
+commitment-reveal fairness layer are explicitly deferred past the hackathon.
+The oracle service and key management, slot/time cross-check, production policy
+registration, deterministic attributes, metadata, and end-to-end devnet tests
+remain to be done.

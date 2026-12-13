@@ -53,7 +53,9 @@ jobs:
           file: ./web/Dockerfile
           push: true
           build-args: |
-            VITE_PLATFORM_TREASURY=addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn
+            VITE_PLATFORM_TREASURY=addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c
+            VITE_LENDING_SCRIPT_ADDRESS=${{ vars.VITE_LENDING_SCRIPT_ADDRESS }}
+            VITE_LENDING_STABLE_UNIT=${{ vars.VITE_LENDING_STABLE_UNIT }}
             VITE_CARDANO_NETWORK=preprod
             VITE_CARDANO_API_URL=/cardano-api/
             VITE_SETTLEMENT_KEY_HASH=${{ vars.SETTLEMENT_KEY_HASH }}

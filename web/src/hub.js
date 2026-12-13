@@ -77,14 +77,14 @@ export function saveMatchRecord(record, storage) {
   }
 }
 
-export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
+export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet, onConnectWallet }) {
   const nav = document.querySelector("#hub-nav");
   const panels = [...document.querySelectorAll("[data-view-panel]")];
   const wardrobe = document.querySelector("#wardrobe");
   const inventory = wardrobe.querySelector(".inventory-grid");
   const message = document.querySelector("#equipment-message");
   const activityList = document.querySelector("#activity-list");
-  createLendingUI(document.querySelector('[data-view-panel="lending"]'));
+  const lendingUI = createLendingUI(document.querySelector('[data-view-panel="lending"]'), { getWallet, onConnectWallet });
   let selectedItem = null;
   let locked = false;
   let activeView = "play";
@@ -121,7 +121,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
     }
     message.textContent = selectedItem
       ? `Objeto seleccionado. Elegí el slot resaltado de ${slotLabels[itemSlots[selectedItem]]}.`
-      : "Catálogo gratuito de prueba. La apariencia se comparte al entrar a una partida; no acredita propiedad NFT.";
+      : "Objetos cosméticos gratuitos. Tu apariencia se comparte al entrar a una partida; no acredita propiedad de NFT.";
   };
 
   const setView = (view) => {
@@ -141,7 +141,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
     if (!records.length) {
       const empty = document.createElement("p");
       empty.className = "activity-empty";
-      empty.textContent = "Todavía no hay partidas terminadas guardadas en este dispositivo.";
+      empty.textContent = "No hay partidas finalizadas en el historial de este dispositivo.";
       activityList.append(empty);
       return;
     }
@@ -151,7 +151,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
       const title = document.createElement("h2");
       title.textContent = record.outcome === "win" ? "Victoria" : record.outcome === "loss" ? "Derrota" : "Empate";
       const meta = document.createElement("p");
-      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain local · reportado por la sala" : "Casual · reportado por la sala"}`;
+      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain · Yaci local · reportado por la sala" : "Casual · reportado por la sala"}`;
       const detail = document.createElement("p");
       detail.textContent = `Duración aprox. ${Math.floor(record.duration / 60)}:${String(record.duration % 60).padStart(2, "0")} · stocks: ${record.players.map((player) => player.stocks).join("–")} · daño: ${record.players.map((player) => `${player.damage}%`).join("–")}`;
       card.append(title, meta, detail);
@@ -240,6 +240,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
 
   return {
     setView,
+    syncWallet: lendingUI.syncWallet,
     enterMatch() { nav.hidden = true; panels.forEach((panel) => { panel.hidden = true; }); },
     returnToHub() { nav.hidden = false; setView("play"); },
     setLocked(value) { locked = value; renderEquipment(); },

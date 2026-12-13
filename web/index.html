@@ -30,40 +30,40 @@
         <div class="start-copy">
           <span class="eyebrow">ENFRENTAMIENTOS 1 VS 1</span>
           <h1 id="start-title">TU PRÓXIMA PELEA<br /><em>EMPIEZA ACÁ</em></h1>
-          <p>Elegí una pelea casual o un combate on-chain local en Yaci. El modo on-chain exige wallet testnet y bloquea aportes de prueba; el servidor liquida el resultado y no hay tribunal. No uses wallets ni fondos reales.</p>
+          <p>Elegí una pelea casual o un combate on-chain en Yaci local. El modo on-chain requiere una wallet testnet y usa ADA de prueba; el servidor determina el resultado y no hay tribunal de apelación. No uses fondos reales.</p>
         </div>
         <div class="lobby-panel">
-          <div class="lobby-heading"><span class="eyebrow">ELEGÍ EL MODO</span><span class="prototype-tag">PROTOTIPO</span></div>
+          <div class="lobby-heading"><span class="eyebrow">ELEGÍ EL MODO</span></div>
           <div class="mode-list" role="group" aria-label="Modo de pelea">
             <button id="casual-mode" class="mode-card selected" type="button" aria-pressed="true">
               <span class="mode-icon" aria-hidden="true">◎</span>
-              <span class="mode-copy"><strong>PELEA CASUAL</strong><small>Invitados y wallets comparten cola</small></span>
+              <span class="mode-copy"><strong>PELEA CASUAL</strong><small>Jugadores invitados y con wallet comparten la cola</small></span>
               <span class="mode-status">DISPONIBLE</span>
             </button>
             <button id="onchain-mode" class="mode-card" type="button" aria-pressed="false">
               <span class="mode-icon wallet-icon" aria-hidden="true">◇</span>
-              <span class="mode-copy"><strong>ON-CHAIN DE PRUEBA</strong><small>Wallet testnet · escrow de prueba solo en Yaci local</small></span>
-              <span class="mode-status">BETA</span>
+              <span class="mode-copy"><strong>ON-CHAIN · YACI LOCAL</strong><small>Wallet testnet · escrow con ADA de prueba</small></span>
+              <span class="mode-status">TESTNET</span>
             </button>
           </div>
           <div class="wallet-controls">
             <button id="wallet-button" class="text-button" type="button">Conectar wallet</button>
           </div>
           <p id="wallet-status" class="wallet-status" role="status" aria-live="polite">En casual, la wallet es opcional y no se envía al servidor.</p>
-          <div class="region-row"><span>REGIÓN</span><strong><i class="region-dot"></i> PRUEBA · ÚNICA DISPONIBLE</strong></div>
+          <div class="region-row"><span>REGIÓN</span><strong><i class="region-dot"></i> ÚNICA DISPONIBLE</strong></div>
           <button id="search-button" class="primary-button" type="button">BUSCAR PARTIDA <span aria-hidden="true">→</span></button>
           <div id="queue-panel" class="queue-panel" hidden>
             <span class="queue-spinner" aria-hidden="true"></span>
             <div><strong id="queue-title">BUSCANDO RIVAL</strong><p id="queue-description">Te emparejamos con el siguiente jugador disponible.</p><small>Tiempo buscando: <time id="queue-time">00:00</time></small></div>
             <button id="cancel-button" class="text-button" type="button">Cancelar</button>
           </div>
-          <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">Modo on-chain solo con ADA de prueba en Yaci local; no uses fondos reales.</p>
+          <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">El modo on-chain opera en Yaci local con ADA de prueba. No uses fondos reales.</p>
         </div>
-        <div class="lobby-footnote"><span class="live-dot"></span> Casual y on-chain usan colas separadas · fondos en juego todavía no implementados</div>
+        <div class="lobby-footnote"><span class="live-dot"></span> Peleas casuales sin fondos · escrow disponible solo en Yaci local</div>
       </section>
 
       <section class="hub-page hub-view" data-view-panel="equipment" aria-labelledby="equipment-title" hidden>
-        <div class="page-heading"><div><span class="eyebrow">PERSONAJE · INVENTARIO</span><h1 id="equipment-title">Equipamiento</h1></div><span class="local-tag">CATÁLOGO DE PRUEBA · GUARDADO EN ESTE DISPOSITIVO</span></div>
+        <div class="page-heading"><div><span class="eyebrow">PERSONAJE · INVENTARIO</span><h1 id="equipment-title">Equipamiento</h1></div><span class="local-tag">CATÁLOGO COSMÉTICO · GUARDADO EN ESTE DISPOSITIVO</span></div>
         <p class="page-intro">Arrastrá una pieza a su espacio. También podés seleccionar un objeto y después el slot, con teclado o pantalla táctil.</p>
         <section id="wardrobe" class="wardrobe equipment-wardrobe" aria-labelledby="wardrobe-title">
           <div class="wardrobe-heading"><div><span class="eyebrow">VESTIDOR</span><h2 id="wardrobe-title">Tu luchador</h2></div><label class="presentation-control">Presentación<select data-wardrobe-slot="body"><option value="masculine">Masculino</option><option value="feminine">Femenino</option></select></label></div>
@@ -74,57 +74,66 @@
             </div>
             <figure id="wardrobe-preview" class="wardrobe-preview" role="img" aria-label="Vista previa 3D del personaje equipado; el aspecto no modifica el combate"></figure>
             <div class="equipment-side equipment-right">
-              <button class="equipment-slot" type="button" data-equipment-slot="weapon" aria-label="Slot Artefacto, arma. No disponible"><span class="slot-icon" aria-hidden="true">⚔</span><span><strong>Artefacto (arma)</strong><small data-equipped-label="weapon">No disponible todavía</small></span></button>
-              <button class="equipment-slot" type="button" data-equipment-slot="jewelry" aria-label="Slot Joyería. Vacío"><span class="slot-icon" aria-hidden="true">◈</span><span><strong>Joyería</strong><small data-equipped-label="jewelry">Sin objetos disponibles</small></span></button>
+              <button class="equipment-slot" type="button" data-equipment-slot="weapon" aria-label="Slot Artefacto, arma. Vacío"><span class="slot-icon" aria-hidden="true">⚔</span><span><strong>Artefacto (arma)</strong><small data-equipped-label="weapon">Vacío</small></span></button>
+              <button class="equipment-slot" type="button" data-equipment-slot="jewelry" aria-label="Slot Joyería. Vacío"><span class="slot-icon" aria-hidden="true">◈</span><span><strong>Joyería</strong><small data-equipped-label="jewelry">Vacío</small></span></button>
             </div>
           </div>
-          <div class="inventory-heading"><div><span class="eyebrow">OBJETOS LOCALES</span><h2>Inventario</h2></div><button class="wardrobe-reset" type="button" data-reset-loadout>Restablecer aspecto</button></div>
+          <div class="inventory-heading"><div><span class="eyebrow">INVENTARIO</span><h2>Inventario</h2></div><button class="wardrobe-reset" type="button" data-reset-loadout>Restablecer aspecto</button></div>
           <div class="inventory-grid" aria-label="Objetos cosméticos disponibles">
-            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-guardian" aria-label="Armadura del guardián. Arrastrá al slot Armadura completa"><span class="item-art armor-art" aria-hidden="true">▣</span><strong>Armadura del guardián</strong><small>Armadura completa · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-scout" aria-label="Armadura exploradora. Arrastrá al slot Armadura completa"><span class="item-art scout-art" aria-hidden="true">◈</span><strong>Armadura exploradora</strong><small>Armadura completa · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-vanguard" aria-label="Armadura de vanguardia. Arrastrá al slot Armadura completa"><span class="item-art armor-art" aria-hidden="true">▣</span><strong>Armadura de vanguardia</strong><small>Armadura completa · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="cape" aria-label="Capa del guardián. Arrastrá al slot Capa o alas"><span class="item-art cape-art" aria-hidden="true">◇</span><strong>Capa del guardián</strong><small>Capa · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="wings" aria-label="Alas del vendaval. Arrastrá al slot Capa o alas"><span class="item-art wings-art" aria-hidden="true">✧</span><strong>Alas del vendaval</strong><small>Alas · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="sunblade" aria-label="Espada solar cosmética. Arrastrá al slot Artefacto, arma"><span class="item-art weapon-art" aria-hidden="true">⚔</span><strong>Espada solar</strong><small>Artefacto cosmético · Prueba</small><small data-item-state>Disponible</small></button>
-            <button class="inventory-item" type="button" draggable="true" data-item-id="moon-pendant" aria-label="Colgante lunar. Arrastrá al slot Joyería"><span class="item-art jewelry-art" aria-hidden="true">◈</span><strong>Colgante lunar</strong><small>Joyería · Prueba</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-guardian" aria-label="Armadura del guardián. Arrastrá al slot Armadura completa"><span class="item-art armor-art" aria-hidden="true">▣</span><strong>Armadura del guardián</strong><small>Armadura completa</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-scout" aria-label="Armadura exploradora. Arrastrá al slot Armadura completa"><span class="item-art scout-art" aria-hidden="true">◈</span><strong>Armadura exploradora</strong><small>Armadura completa</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-vanguard" aria-label="Armadura de vanguardia. Arrastrá al slot Armadura completa"><span class="item-art armor-art" aria-hidden="true">▣</span><strong>Armadura de vanguardia</strong><small>Armadura completa</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="cape" aria-label="Capa del guardián. Arrastrá al slot Capa o alas"><span class="item-art cape-art" aria-hidden="true">◇</span><strong>Capa del guardián</strong><small>Capa</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="wings" aria-label="Alas del vendaval. Arrastrá al slot Capa o alas"><span class="item-art wings-art" aria-hidden="true">✧</span><strong>Alas del vendaval</strong><small>Alas</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="sunblade" aria-label="Espada solar cosmética. Arrastrá al slot Artefacto, arma"><span class="item-art weapon-art" aria-hidden="true">⚔</span><strong>Espada solar</strong><small>Artefacto cosmético</small><small data-item-state>Disponible</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="moon-pendant" aria-label="Colgante lunar. Arrastrá al slot Joyería"><span class="item-art jewelry-art" aria-hidden="true">◈</span><strong>Colgante lunar</strong><small>Joyería</small><small data-item-state>Disponible</small></button>
           </div>
-          <p id="equipment-message" class="equipment-message" role="status" aria-live="polite">Catálogo gratuito de prueba. La apariencia se comparte al entrar a una partida; no acredita propiedad NFT.</p>
+          <p id="equipment-message" class="equipment-message" role="status" aria-live="polite">Objetos cosméticos gratuitos. Tu apariencia se comparte al entrar a una partida; no acredita propiedad de NFT.</p>
         </section>
       </section>
 
       <section class="hub-page hub-view coming-soon" data-view-panel="market" aria-labelledby="market-title" hidden>
-        <span class="eyebrow">MERCADO</span><h1 id="market-title">Próximamente</h1><p>Estamos definiendo el catálogo y cómo mostrar los objetos con claridad. No hay listados, precios ni compras disponibles.</p><button class="text-button" type="button" data-go-view="equipment">Volver a Equipamiento</button>
+        <span class="eyebrow">MERCADO</span><h1 id="market-title">Mercado no habilitado</h1><p>El mercado no está habilitado. No hay listados ni se procesan compras.</p><button class="text-button" type="button" data-go-view="equipment">Volver a Equipamiento</button>
       </section>
       <section class="hub-page hub-view lending-page" data-view-panel="lending" aria-labelledby="lending-title" hidden>
-        <div class="page-heading"><div><span class="eyebrow">ADA COMO COLATERAL · STABLECOIN PRESTADA</span><h1 id="lending-title">Préstamos</h1></div><span class="prototype-tag">SIMULACIÓN LOCAL</span></div>
-        <p class="page-intro">Probá un préstamo individual con ADA en garantía y deuda en stablecoin. El precio, los fondos y los resultados son ficticios y solo existen en esta pestaña; no conectamos wallet ni enviamos transacciones.</p>
-        <p class="activity-chain-note">Laboratorio: LTV inicial máximo 40% (incluye interés); liquidación parcial desde 60%, total desde 75% o tras 24 h de gracia; incentivo de liquidación 10%. Parámetros de prueba, no una oferta financiera.</p>
+        <div class="page-heading"><div><span class="eyebrow">ADA COMO COLATERAL · OFERTAS P2P</span><h1 id="lending-title">Préstamos</h1></div><span class="environment-tag">PREPROD · SOLO LECTURA</span></div>
+        <p class="page-intro">Consultá ofertas financiadas en Cardano Preprod. Se reutiliza la wallet conectada al juego; CIP-30 no permite distinguir entre redes testnet. Esta vista solo consulta datos y no envía transacciones.</p>
+        <section class="lending-card loan-market" aria-labelledby="loan-market-title">
+          <div class="loan-market-heading"><div><h2 id="loan-market-title">Ofertas financiadas · stablecoin</h2><p>Los términos se leen del datum on-chain; el vencimiento usa la hora de cadena.</p></div><button id="loan-refresh-offers" class="text-button" type="button">Actualizar ofertas</button></div>
+          <div class="loan-wallet-row"><button id="loan-wallet-connect" class="text-button" type="button">Conectar wallet existente</button><p id="loan-wallet-status" role="status" aria-live="polite">La lista es pública; la conexión reutiliza la wallet CIP-30 del juego.</p></div>
+          <p id="loan-offers-status" class="equipment-message" role="status" aria-live="polite">Consultá las ofertas disponibles en Cardano Preprod.</p>
+          <div id="loan-offers" class="loan-offers" aria-live="polite"></div>
+          <p class="activity-chain-note">La aceptación está deshabilitada: el validator requiere la firma del publisher y no verifica en cadena el UTxO del precio. No firmes ni transfieras fondos basándote en estas ofertas.</p>
+        </section>
+        <details class="loan-simulator"><summary>Simulador · valores ilustrativos, sin transacciones</summary>
+          <p class="activity-chain-note">Parámetros de simulación: LTV inicial máximo 40% (incluye interés); liquidación parcial desde 60%, total desde 75% o tras 24 h de gracia; incentivo de liquidación 10%. Valores ilustrativos, no son una oferta financiera.</p>
         <div class="lending-grid">
           <form id="loan-open-form" class="lending-card">
-            <h2>Abrir préstamo de prueba</h2>
+            <h2>Configurar préstamo</h2>
             <label>Colateral ADA<input name="collateral" type="number" min="0.000001" step="0.000001" value="100" required /></label>
             <label>Stablecoin solicitada<input name="principal" type="number" min="0.000001" step="0.000001" value="50" required /></label>
             <label>Interés total del plazo (%)<input name="interest" type="number" min="0" max="100" step="0.01" value="5" required /></label>
             <label>Plazo (días)<input name="duration" type="number" min="1" max="365" step="1" value="30" required /></label>
-            <button class="primary-button" type="submit">ABRIR PRÉSTAMO LOCAL</button>
+            <button class="primary-button" type="submit">SIMULAR PRÉSTAMO</button>
           </form>
-          <section class="lending-card" aria-labelledby="loan-market-title">
-            <h2 id="loan-market-title">Cotización de laboratorio</h2>
+          <section class="lending-card" aria-labelledby="loan-quote-title">
+            <h2 id="loan-quote-title">Parámetros de simulación</h2>
             <label>Precio de 1 ADA (stablecoin)<input id="loan-price" type="number" min="0.000001" step="0.000001" value="1" required /></label>
             <label>Antigüedad del precio (minutos)<input id="loan-price-age" type="number" min="0" max="1440" step="1" value="0" required /></label>
             <p>La cotización es editable para probar LTV, umbrales de liquidación y rechazo de precios vencidos. No viene de un oráculo.</p>
-            <div class="lending-stats" aria-live="polite"><div><span>Estado</span><strong id="loan-state">Sin préstamo</strong></div><div><span>Deuda estimada</span><strong id="loan-debt">—</strong></div><div><span>Colateral bloqueado</span><strong id="loan-collateral">—</strong></div><div><span>LTV de prueba</span><strong id="loan-ltv">—</strong></div></div>
+            <div class="lending-stats" aria-live="polite"><div><span>Estado</span><strong id="loan-state">Sin préstamo</strong></div><div><span>Deuda estimada</span><strong id="loan-debt">—</strong></div><div><span>Colateral bloqueado</span><strong id="loan-collateral">—</strong></div><div><span>LTV estimado</span><strong id="loan-ltv">—</strong></div></div>
           </section>
           <section class="lending-card" aria-labelledby="loan-actions-title">
             <h2 id="loan-actions-title">Acciones del préstamo</h2>
             <label>Importe a pagar (stablecoin)<input id="loan-repayment" type="number" min="0.000001" step="0.000001" value="1" /></label>
             <div class="lending-actions"><button id="loan-repay" class="text-button" type="button" disabled>Pagar importe</button><button id="loan-repay-all" class="text-button" type="button" disabled>Pagar saldo</button><button id="loan-liquidate" class="text-button" type="button" disabled>Probar liquidación</button></div>
-            <p id="loan-message" class="equipment-message" role="status" aria-live="polite">Todavía no hay préstamo. Ninguna acción usa una wallet o mueve activos.</p>
+            <p id="loan-message" class="equipment-message" role="status" aria-live="polite">No hay una simulación activa. Estas acciones no usan una wallet ni mueven activos.</p>
           </section>
         </div>
+        </details>
       </section>
       <section class="hub-page hub-view coming-soon" data-view-panel="forge" aria-labelledby="forge-title" hidden>
-        <span class="eyebrow">CREACIÓN</span><h1 id="forge-title">Crear artefacto · Próximamente</h1><p>Diseñar un artefacto y acuñarlo como NFT son procesos distintos. Todavía no hay formularios, acuñación ni publicación disponibles.</p><button class="text-button" type="button" data-go-view="play">Volver a Jugar</button>
+        <span class="eyebrow">CREACIÓN</span><h1 id="forge-title">Creación de artefactos no habilitada</h1><p>El diseño y la acuñación de un NFT son procesos distintos. No hay formularios ni acuñación disponibles.</p><button class="text-button" type="button" data-go-view="play">Volver a Jugar</button>
       </section>
       <section class="hub-page hub-view" data-view-panel="activity" aria-labelledby="activity-title" hidden>
         <div class="page-heading"><div><span class="eyebrow">REGISTRO DEL DISPOSITIVO</span><h1 id="activity-title">Actividad</h1></div><button id="clear-activity" class="text-button" type="button">Borrar historial</button></div>
@@ -136,7 +145,7 @@
         <span class="eyebrow">GUÍA DE COMBATE</span><h1 id="help-title">Ayuda y controles</h1>
         <div class="help-grid">
           <section><h2>Controles</h2><dl><div><dt>Mover</dt><dd><kbd>A</kbd> <kbd>D</kbd> o <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Saltar</dt><dd><kbd>W</kbd> o <kbd>Espacio</kbd></dd></div><div><dt>Agacharse / acelerar caída</dt><dd><kbd>S</kbd> o <kbd>↓</kbd></dd></div><div><dt>Defensa / evasión</dt><dd><kbd>Shift</kbd></dd></div><div><dt>Ataque ligero</dt><dd><kbd>J</kbd></dd></div><div><dt>Ataque pesado</dt><dd>Mantené <kbd>K</kbd> para cargar y soltá para ejecutar</dd></div></dl></section>
-          <section><h2>Sobre el juego</h2><p>El daño acumulado no es vida; los stocks son las vidas restantes. El reloj y el resultado corresponden a las reglas del prototipo activo.</p><p>Las partidas casuales son off-chain y no requieren wallet. La wallet tampoco demuestra propiedad de cosméticos. El modo on-chain es una prueba local en Yaci con ADA de prueba; no uses fondos reales.</p><p>El equipamiento actual es cosmético y local. No cambia hitboxes, daño ni ventajas de combate. El juego requiere teclado durante la pelea.</p></section>
+          <section><h2>Sobre el juego</h2><p>El daño acumulado no es vida; los stocks son las vidas restantes. El reloj y el resultado siguen las reglas de combate vigentes.</p><p>Las partidas casuales son off-chain y no requieren wallet. La wallet tampoco demuestra propiedad de cosméticos. El modo on-chain solo está disponible en Yaci local y usa ADA de testnet, sin valor real.</p><p>El equipamiento actual es cosmético y local. No cambia hitboxes, daño ni ventajas de combate. El juego requiere teclado durante la pelea.</p></section>
         </div>
       </section>
 
@@ -145,7 +154,7 @@
           <ol id="stage-progress" class="stage-progress" aria-label="Etapas de la partida">
             <li data-stage-step="funding">Fondos</li><li data-stage-step="preparation">Preparación</li><li data-stage-step="combat">Combate</li><li data-stage-step="result">Resultado</li>
           </ol>
-          <div class="phase-heading"><div><span class="eyebrow">SALA DE PRUEBA · YACI LOCAL</span><h2 id="phase-title" aria-live="polite">DEPÓSITOS</h2></div><time id="phase-time">02:00</time></div>
+          <div class="phase-heading"><div><span class="eyebrow">SALA · YACI LOCAL</span><h2 id="phase-title" aria-live="polite">DEPÓSITOS</h2></div><time id="phase-time">02:00</time></div>
           <p id="phase-description"></p>
           <div id="funding-terms" class="funding-terms" hidden><strong>Antes de aprobar</strong><p>Cada jugador aporta 3 ADA (1 ADA en juego + 2 ADA de garantía). Quien inicializa el escrow aporta además una reserva de 0,3 ADA. Los fees de red se pagan aparte.</p></div>
           <section id="funding-controls" class="funding-controls" aria-live="polite" hidden><p id="funding-status"></p><div class="deposit-status"><span>Jugador 1 <strong id="deposit-status-0">Pendiente de observación</strong></span><span>Jugador 2 <strong id="deposit-status-1">Pendiente de observación</strong></span></div><button id="fund-match" class="text-button" type="button" hidden>Crear escrow · aportar 3,3 ADA + fee</button><button id="refund-funding" class="text-button" type="button" hidden>Recuperar depósito expirado</button></section>
@@ -185,8 +194,8 @@
           <span class="control-group"><kbd>K</kbd><span>PESADO · MANTENER / SOLTAR</span></span>
         </section>
         <section id="onchain-operations" class="onchain-operations" aria-labelledby="operations-title" hidden>
-          <div class="page-heading"><div><span class="eyebrow">ACCIONES DE WALLET · RED LOCAL DE PRUEBA</span><h2 id="operations-title">Operaciones de la partida</h2></div></div>
-          <p class="operations-note">El servidor determina el resultado y firma la liquidación con una wallet operativa dedicada. El contrato limita los pagos a las direcciones fijadas por los jugadores. Este MVP confía en el operador y no tiene tribunal.</p>
+          <div class="page-heading"><div><span class="eyebrow">ACCIONES DE WALLET · YACI LOCAL</span><h2 id="operations-title">Operaciones de la partida</h2></div></div>
+          <p class="operations-note">El servidor determina el resultado y firma la liquidación con una wallet operativa dedicada. El contrato limita los pagos a las direcciones fijadas por los jugadores. El sistema confía en el operador y no cuenta con un tribunal.</p>
           <div class="operation-grid">
             <article class="operation-card"><span class="eyebrow">SETTLEMENT · SERVIDOR</span><h3>Resultado oficial</h3><p>El servidor paga 2 ADA al ganador (o 1 ADA a cada uno en empate) y devuelve íntegramente las garantías de 2 ADA. Su wallet paga el fee aparte.</p><p>Si no liquida antes del plazo, conectá una wallet para devolver el depósito completo a ambos jugadores.</p><button id="refund-timeout" class="text-button" type="button" hidden>Devolver fondos tras el plazo</button></article>
           </div>
@@ -196,12 +205,12 @@
       </section>
       <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-dialog-title">
         <div class="wallet-dialog-heading"><div><span class="eyebrow">CIP-30</span><h2 id="wallet-dialog-title">Conectar una wallet</h2></div><button id="wallet-dialog-close" class="text-button" type="button" aria-label="Cerrar">×</button></div>
-        <p>Elegí una wallet detectada en este navegador. Para la devnet local usá Yano con Yaci DevKit; Lace en Preview no es la red local.</p>
+        <p>Elegí una wallet detectada en este navegador. Para conectarte a Yaci DevKit local, usá Yano; Lace en Preview se conecta a otra red.</p>
         <div id="wallet-list" class="wallet-list"></div>
         <p id="wallet-dialog-message" class="wallet-status" role="status" aria-live="polite"></p>
-        <small>En una cola on-chain de prueba se firma un desafío de acceso sin fee; publicar la declaración requiere confirmar y pagar el fee en la wallet.</small>
+        <small>Al entrar a la cola on-chain, firmás un desafío de acceso sin comisión. Crear el escrow requiere confirmar una transacción y pagar el fee desde la wallet.</small>
       </dialog>
-      <footer><span class="live-dot"></span> Prototipo · servidor autoritativo <span class="footer-divider">/</span> balance de combate en desarrollo</footer>
+      <footer><span class="live-dot"></span> Combate 1 vs 1 <span class="footer-divider">/</span> servidor autoritativo</footer>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>

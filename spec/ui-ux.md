@@ -1,153 +1,155 @@
-# UI y experiencia de usuario
+# User interface and experience
 
-## Estado y alcance
+## Status and scope
 
-Este documento define la organización del hub del juego y sus vistas. La vista **Préstamos** es una demostración local conectada al modelo de laboratorio; no cambia reglas de combate, matchmaking, mensajes de sala, contratos, wallet ni operaciones on-chain.
+This document defines the game hub and its views. The **Loans** view is a local demonstration connected to the lab model; it does not change combat, matchmaking, room messages, contracts, wallet behavior, or on-chain operations.
 
-La aplicación actual ya tiene lobby, vestidor local, combate y pantallas de resultado. El vestidor implementado todavía usa los slots heredados de cabeza, torso, piernas y accesorio. La propuesta de Equipamiento de este documento los reemplaza en la interfaz por los cuatro slots definidos abajo. La migración del loadout sincronizado durante la preparación debe coordinarse con quien trabaja en salas/on-chain antes de tocar ese contrato.
+The application already has a lobby, local wardrobe, combat, and result screens. The implemented wardrobe still uses the legacy head, torso, legs, and accessory slots. This document proposes replacing those in the UI with the four slots below. Migration of the loadout synchronized during preparation must be coordinated with the room/on-chain work before changing that contract.
 
-No se agrega una landing promocional: **Jugar** es la entrada al lobby del juego. La landing de marketing queda para después de terminar el protocolo.
+No promotional landing page is added: **Play** is the entry to the game lobby. A marketing landing page can come after the protocol is complete.
 
-## Navegación principal
+## Main navigation
 
-En escritorio, el hub muestra una navegación persistente con estas vistas, en este orden:
+On desktop, the hub has persistent navigation with these views, in order:
 
-1. **Jugar** — vista principal; contiene el lobby actual y permite elegir modo, wallet cuando corresponda y buscar partida.
-2. **Equipamiento** — personaje, slots e inventario en una sola vista.
-3. **Mercado** — vista informativa marcada **Próximamente**.
-4. **Préstamos** — simulador local de laboratorio con ADA como colateral y stablecoin ficticia prestada.
-5. **Crear artefacto** — vista informativa marcada **Próximamente**.
-6. **Actividad** — historial local de partidas y, cuando haya datos comprobables, actividad on-chain relacionada.
-7. **Ayuda** — controles, reglas esenciales, estados del prototipo y preguntas frecuentes.
+1. **Play** — main view; contains the current lobby and mode choice, wallet when required, and matchmaking.
+2. **Equipment** — character, slots, and inventory in one view.
+3. **Market** — informational view marked **Coming soon**.
+4. **Loans** — read-only list of Preprod offers and a local simulator with fictional assets.
+5. **Create artefact** — informational view marked **Coming soon**.
+6. **Activity** — local match history and, when verifiable data exists, related on-chain activity.
+7. **Help** — controls, essential rules, prototype status, and FAQs.
 
-La conexión/estado de wallet y red se mantienen visibles en el encabezado como estado y acción contextual; no son una vista principal. En pantallas angostas la navegación se adapta a menú compacto, conserva el acceso a **Jugar** y expone la vista activa con texto/semántica, no solo color.
+Wallet/network connection state remains visible in the header as contextual state/action, not as a main view. On narrow screens, navigation adapts to a compact menu, retains access to **Play**, and exposes the active view with text/semantics, not color alone.
 
-El cambio de sección no debe cerrar una búsqueda activa, abandonar una sala, cancelar una transacción ni perder una selección local. Si abandonar la vista pudiera interrumpir una operación en curso, se mantiene el estado y se muestra un aviso contextual; nunca se cancela silenciosamente.
+Changing sections must not close an active search, leave a room, cancel a transaction, or lose a local selection. If leaving a view could interrupt an operation, preserve state and show a contextual notice; never cancel silently.
 
-## Jugar
+## Play
 
-- Es la vista inicial y conserva el lobby existente: modos realmente disponibles, estado de conexión, búsqueda/cola, cancelar y errores.
-- El CTA principal es **Buscar partida** cuando se cumplen las condiciones del modo elegido.
-- La wallet sigue siendo opcional para casual. El acceso on-chain solo se describe según lo que el cliente y servidor implementan hoy; no prometer fondos, verificaciones o liquidaciones no disponibles.
-- Durante preparación de una sala se reutiliza Equipamiento, no se crea un segundo vestidor. La selección se bloquea o habilita de acuerdo con el estado autoritativo actual de la sala.
+- This is the initial view and retains the current lobby: modes actually available, connection state, search/queue, cancel, and errors.
+- The primary CTA is **Find match** when the selected mode's conditions are met.
+- Wallet remains optional for casual play. Describe on-chain access only as the client/server currently implement it; do not promise unavailable funds, verification, or settlement.
+- During room preparation, reuse Equipment instead of creating a second wardrobe. Selection is locked/enabled according to the room's current authoritative state.
 
-## Etapas de una sala on-chain de prueba
+## Test on-chain room phases
 
-La sala muestra una etapa enfocada a la vez, con un indicador persistente **Fondos → Preparación → Combate → Resultado**. El servidor determina la fase; el reloj de cliente solo presenta el deadline recibido, nunca autoriza el avance.
+Show one stage at a time, with a persistent **Funds → Preparation → Combat → Result** indicator. The server determines the phase; the client clock only displays the received deadline and never authorizes phase progression.
 
-- **Fondos:** mostrar el estado observado en Preprod para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
-- **Preparación:** mostrar Equipamiento reutilizado, apariencia de ambos jugadores y tiempo restante; la UI refleja el bloqueo que comunica la sala.
-- **Cuenta regresiva:** vista de transición limpia; loadout bloqueado y sin acciones de wallet.
-- **Combate:** arena, HUD y controles sin paneles de depósito o equipamiento encima.
-- **Resultado:** mostrar resultado oficial calculado por el servidor y el estado de settlement. No mostrar acciones de declaración ni claims de jugador. Si el servidor no liquida antes del timeout, permitir que cualquier wallet solicite el refund completo; una transacción enviada no se presenta como confirmada hasta observar la cadena.
+- **Funds:** show each player's state observed on Preprod and the shared deadline. Before opening the wallet, disclose 3 ADA per player (1 ADA in play + 2 ADA guarantee), an additional 0.3 ADA reserve for the initializer, and separate network fees. A signature or submission is not a confirmed deposit. If the deadline expires, explain that combat will not start and offer a refund only after the player's own deposit is observed.
+- **Preparation:** reuse Equipment, show both appearances and remaining time, and reflect the room's reported lock state.
+- **Countdown:** clean transition view; loadout locked and no wallet actions.
+- **Combat:** arena, HUD, and controls without deposit/equipment panels overlaid.
+- **Result:** show the server-calculated result and settlement state. Do not offer player declarations/claims. If the server does not settle before timeout, allow any wallet to request the full refund; a submitted transaction is not shown as confirmed until observed on-chain.
 
-Las salas canceladas por vencimiento se muestran como estado terminal de Fondos, no como combate. El settlement lo envía el servidor; el único paso manual de fondos tras la partida es el refund permissionless cuando vence el plazo. La interfaz muestra pendiente hasta observar confirmación en Preprod y explica que el operador decide el resultado porque no hay tribunal.
+Funding-timeout cancellations are terminal Funds states, not combat. The server submits settlement; the only manual post-match funds action is the permissionless refund after timeout. Show pending until Preprod confirmation is observed and explain that the operator decides the result because there is no tribunal.
 
-## Equipamiento: personaje e inventario
+## Equipment: character and inventory
 
-### Composición
+### Composition
 
-La vista es un vestidor, inspirado en la interacción de juegos de combate y no en una pantalla de selección de prendas:
+The view is a wardrobe inspired by fighting-game interactions, not a clothing-selection screen:
 
-- El luchador en vista previa ocupa el centro.
-- Alrededor se muestran exactamente cuatro slots: **Armadura completa**, **Capa o alas**, **Artefacto (arma)** y **Joyería**.
-- El inventario aparece en una grilla dentro de la misma vista. Al arrastrar un objeto, se resaltan solo los slots compatibles.
-- Al equipar un objeto en un slot ocupado, el nuevo objeto reemplaza al anterior y el anterior vuelve al inventario. Arrastrar un objeto equipado al inventario lo desequipa.
-- Un objeto incompatible, no disponible o no verificado no se equipa; se explica el motivo y se conserva el loadout previo.
-- Los objetos gratuitos/locales y los activos cuya propiedad haya sido verificada se distinguen con etiquetas explícitas. Ver un NFT en una consulta de cliente no basta para llamarlo propiedad verificada.
+- Fighter preview in the center.
+- Exactly four surrounding slots: **Full armor**, **Cape or wings**, **Artefact (weapon)**, and **Jewelry**.
+- Inventory grid in the same view. Dragging an item highlights only compatible slots.
+- Equipping an item in an occupied slot replaces it and returns the previous one to inventory. Dragging an equipped item back to inventory unequips it.
+- An incompatible, unavailable, or unverified item cannot be equipped; explain why and preserve the previous loadout.
+- Explicitly label free/local items and assets whose ownership has been verified. Seeing an NFT in a client query is not enough to call it verified ownership.
 
-### Slots y restricciones
+### Slots and restrictions
 
-- **Armadura completa:** una pieza que cubre el cuerpo como conjunto; no hay slots separados de cabeza, torso o piernas en esta UI.
-- **Capa o alas:** un objeto a la vez; capa y alas son alternativas para el mismo slot.
-- **Artefacto (arma):** un objeto a la vez. No se muestran estadísticas o ventajas de combate que las reglas y el servidor no soporten.
-- **Joyería:** un objeto a la vez, compatible con anillo, collar u otra joya catalogada. No se combinan varias joyas.
-- Los presets visuales **Masculino** y **Femenino** siguen siendo una elección de presentación del avatar, no una identidad del jugador ni una diferencia de combate.
-- El equipamiento visual nunca cambia tamaño, hitboxes, velocidad, controles, daño o legibilidad de ataques. Un arma con efecto de combate solo se habilita después de definir e implementar esas reglas, no por aparecer en el inventario.
-- Los ataques muestran un arco de espada y una pose que distinguen ligero/pesado, dirección y suelo/aire usando el estado autoritativo; la carga del pesado intensifica la señal visual, sin alterar las reglas de combate. Con movimiento reducido, el golpe sigue siendo legible sin pulsos ni oscilaciones.
+- **Full armor:** one piece covering the body; this UI has no separate head/torso/legs slots.
+- **Cape or wings:** one item at a time; cape and wings are alternatives for the same slot.
+- **Artefact (weapon):** one item at a time. Do not show combat stats/advantages unsupported by rules and server.
+- **Jewelry:** one item at a time, compatible with a ring, necklace, or other catalogued piece. No stacking multiple jewelry items.
+- Visual **Masculino** and **Femenino** body presets are presentation choices, not player identity or combat differences.
+- Visual equipment never changes size, hitboxes, speed, controls, damage, or attack readability. A weapon with combat effects is enabled only after those rules are defined and implemented, not merely because it appears in inventory.
+- Attacks show a sword arc and pose distinguishing light/heavy, direction, and ground/air using authoritative state. Heavy charge strengthens the visual cue without changing rules. With reduced motion, the hit remains clear without pulses or oscillations.
 
-### Interacción accesible y estados
+### Accessible interaction and states
 
-- Drag-and-drop es la interacción principal con mouse. Cada objeto también ofrece una acción por teclado/tacto: enfocarlo y elegir **Equipar en…** con slots compatibles; tocar objeto y luego slot en pantallas táctiles.
-- Los slots anuncian su nombre, objeto equipado y compatibilidad. El foco es visible; el estado no depende solo del color. El drop rechazado conserva el objeto y explica cómo corregirlo.
-- Vista previa, carga, error, inventario vacío, objeto equipado, reemplazo y requisito de wallet tienen estados visibles y anunciados sin mover el foco de forma inesperada.
-- En partida, solo se permite editar durante la fase de preparación autorizada. Al bloquearse, la UI refleja el estado del servidor; no optimiza localmente un cambio que el servidor haya rechazado.
+- Drag-and-drop is the primary mouse interaction. Each item also has a keyboard/touch alternative: focus it and choose **Equip in…** with compatible slots, or tap item then slot on touchscreens.
+- Slots expose name, equipped item, and compatibility. Focus is visible; state does not depend on color alone. Rejected drops preserve the item and explain how to correct them.
+- Preview, loading, error, empty inventory, equipped item, replacement, and wallet requirement have visible and announced states without unexpected focus movement.
+- During a match, edits are allowed only during the authorized preparation phase. When locked, the UI reflects server state; do not optimistically display a change the server rejected.
 
-### Catálogo y propiedad
+### Catalog and ownership
 
-La primera iteración de esta UI puede mostrar solo objetos gratuitos del catálogo allowlisted. El inventario no debe inventar cantidades, precios, colecciones o NFTs. Un cosmético exclusivo requerirá verificación server-side de un activo permitido en una red acordada; conectar wallet no equivale a poseerlo. Sin servicio/protocolo de verificación, esos objetos no se habilitan como exclusivos.
+The first iteration may show only free items from the allowlisted catalog. Inventory must not invent quantities, prices, collections, or NFTs. An exclusive cosmetic requires server-side verification of an allowed asset on an agreed network; connecting a wallet is not proof of ownership. Without a verification service/protocol, exclusive items remain unavailable.
 
-## Mercado — Próximamente
+## Market — Coming soon
 
-La entrada del menú lleva a una vista propia, no a una página vacía ni a un mercado simulado. Por ahora muestra una tarjeta **Próximamente**, una explicación breve de que se está definiendo el catálogo y un enlace de regreso a Equipamiento/Jugar. No muestra precios, listados, saldos, botones de compra activos ni mensajes que impliquen transacciones disponibles.
+The menu entry opens its own view, not a blank page or simulated market. For now, show a **Coming soon** card, briefly explain that the catalog is being defined, and link back to Equipment/Play. Do not show prices, listings, balances, active purchase buttons, or messages implying transactions are available.
 
-## Préstamos — simulación local
+## Loans — Preprod offers and local simulation
 
-La vista conecta el formulario del hub con `simulation/loans.mjs`; los saldos viven solo en memoria de la pestaña y se descartan al recargar. Permite probar apertura con máximo de 40% LTV proyectado (incluye interés del plazo), repago parcial o total y liquidación con cotización ADA/stablecoin editable. La liquidación parcial se habilita desde 60% LTV, apunta a 50% y cubre como máximo la mitad de la deuda por operación; la total, desde 75% o tras 24 horas de gracia. El incentivo de laboratorio es 10% en ADA. Expone deuda estimada, colateral y LTV; los errores (incluidos exceso de LTV, umbral no alcanzado o precio vencido) se muestran en un estado accesible.
+The view reads funded offers from the configured Preprod lending address and only displays unexpired UTxOs containing at least the principal in the configured stable unit. Show abbreviated lender, principal, total repayment, due date, and transaction reference; the list is public and requires `VITE_LENDING_SCRIPT_ADDRESS` and `VITE_LENDING_STABLE_UNIT`. Optional connection reuses the game's CIP-30 dialog. CIP-30 returns a generic testnet identifier and does not prove the wallet is on Preprod. **Taking an offer remains disabled**: no loan transaction is built, signed, or submitted.
 
-El interés ingresado es una tasa simple para el plazo completo (máximo 100%); el plazo de la demo es de 1–365 días. El precio y su antigüedad son simulados. No hay wallet, financiación, pago real, oráculo conectado, Yaci integrado ni NFTs. La vista y sus cantidades no constituyen oferta financiera y no deben presentarse como fondos o transacciones verificadas.
+A separate local simulator connects its form to `simulation/loans.mjs`; balances exist only in memory and are discarded on reload. It allows testing an opening capped at 40% projected LTV (including term interest), partial/full repayment, and liquidation with editable ADA/stablecoin price. Partial liquidation is available from 60% LTV, aims for 50%, and covers at most half the debt per operation; full liquidation is available from 75% or after a 24-hour grace period. Lab incentive is 10% in ADA. Show estimated debt, collateral, and LTV; accessible error states explain excess LTV, an unreached threshold, or stale price.
 
-## Crear artefacto — Próximamente
+Entered interest is simple interest for the full term (maximum 100%); demo term is 1–365 days. Price and age are simulated. The simulator uses no wallet, funding, real payment, oracle, Yaci, or NFTs. The Preprod list is read-only; neither view is a financial offer, and balances/transactions must not be presented as verified unless observed on-chain.
 
-La entrada lleva a una vista propia **Próximamente** que distingue crear/diseñar un artefacto de acuñarlo como NFT. No presenta formularios, previews de acuñación, tarifas, mint, publicación ni resultados ficticios hasta que se definan sus reglas. Ofrece volver a Equipamiento/Jugar.
+## Create artefact — Coming soon
 
-## Actividad
+The entry opens a dedicated **Coming soon** view distinguishing artefact design from minting as an NFT. Do not show forms, mint previews, fees, minting, publication, or fictional outcomes until rules are defined. Provide a way back to Equipment/Play.
 
-### Contenido previsto
+## Activity
 
-La vista agrupa, con filtros claramente rotulados:
+### Intended content
 
-- **Partidas:** fecha/hora local, modo, resultado reportado, duración y resumen de stocks/daño cuando el estado final los provea. El identificador de sala se puede mostrar como referencia, no como prueba criptográfica.
-- **Actividad on-chain:** mostrar solo operaciones con respuesta real de red (hash y estado observado); distinguir settlement enviado por servidor de refund solicitado por wallet y de su confirmación efectiva.
+Group and clearly label with filters:
 
-### Transparencia y persistencia
+- **Matches:** local date/time, mode, reported result, duration, and stocks/damage summary when provided by final state. A room ID may be shown as a reference, not cryptographic proof.
+- **On-chain activity:** show only operations with an actual network response (hash and observed state); distinguish server-submitted settlement from wallet-requested refund and from its actual confirmation.
 
-- Mientras no haya historial persistente consultable, la primera versión puede guardar en este navegador un registro compacto de partidas terminadas. La vista debe decir **Historial local de este dispositivo**, aclarar que puede borrarse y no sincroniza entre dispositivos, y permitir borrar los registros con confirmación.
-- Un resultado guardado localmente es informativo y modificable; etiquetarlo como **reportado por la sala**, nunca como verificado on-chain. No guardar frases semilla, claves, pruebas de firma ni dirección completa de wallet en este historial.
-- La actividad on-chain solo aparece si la operación ocurrió y se obtuvo su identificador/estado de una fuente real. Sin índice o consulta confiable, mostrar estado no disponible o lista vacía; no fabricar eventos ni derivarlos de un botón pulsado.
-- Errores de lectura no borran registros locales. Si se habilita una fuente persistente en el futuro, su contrato de datos y tratamiento de privacidad requieren una decisión aparte.
+### Transparency and persistence
 
-## Ayuda
+- Until persistent history is queryable, the first version may store a compact record of completed matches in this browser. Label it **Local history on this device**, explain it can be deleted and does not sync across devices, and confirm before deletion.
+- Locally stored results are informational and editable; label them **Reported by room**, never on-chain verified. Do not store seed phrases, keys, signature proofs, or full wallet addresses in this history.
+- On-chain activity appears only if the operation occurred and its identifier/state came from a real source. Without a reliable index/query, show unavailable or an empty list; do not fabricate events or infer them from a button click.
+- Read errors do not delete local records. A future persistent source needs a separate data/privacy decision.
 
-La vista reúne controles, reglas básicas y límites del producto. Los controles de teclado mostrados deben coincidir con la entrada implementada:
+## Help
 
-| Acción | Teclas |
+Collect controls, basic rules, and product limits. Displayed keyboard controls must match implemented input:
+
+| Action | Keys |
 |---|---|
-| Mover | `A` / `D` o `←` / `→` |
-| Saltar | `W` o `Espacio` |
-| Agacharse / acelerar caída | `S` o `↓` |
-| Defensa / evasión | `Shift` |
-| Ataque ligero | `J` |
-| Ataque pesado | Mantener `K` para cargar y soltar para ejecutar |
+| Move | `A` / `D` or `←` / `→` |
+| Jump | `W` or `Space` |
+| Crouch / fast-fall | `S` or `↓` |
+| Defense / evasion | `Shift` |
+| Light attack | `J` |
+| Heavy attack | Hold `K` to charge and release to execute |
 
-Ayuda explica brevemente: daño acumulado no equivale a vida; stocks son vidas; el reloj, el resultado y las reglas visibles corresponden al modo/protocolo activo. Si las reglas continúan en desarrollo, se etiquetan como prototipo y no se presentan como normativa final.
+Help briefly explains: accumulated damage is not health; stocks are lives; clock, result, and visible rules correspond to the active mode/protocol. If rules are still under development, label them as a prototype, not final rules.
 
-También informa de forma directa que casual es off-chain; la wallet es opcional en casual; conectar wallet no prueba por sí solo propiedad de cosméticos; y el modo on-chain de prueba tiene límites de red/operación descritos por el producto. La ayuda no recomienda conectar una wallet con fondos reales a flujos de prueba.
+Also state directly that casual play is off-chain; wallet is optional for casual; wallet connection alone does not prove cosmetic ownership; and test on-chain mode has the network/operational limits described by the product. Do not recommend connecting a wallet with real funds to test flows.
 
-El combate actual requiere teclado; la navegación del hub sí debe funcionar con teclado, mouse y tacto. No presentar soporte de controles táctiles de combate hasta diseñarlo e implementarlo. La ayuda debe ser legible, operable por teclado, compatible con lector de pantalla y respetar `prefers-reduced-motion`.
+Current combat requires a keyboard; hub navigation must work with keyboard, mouse, and touch. Do not claim touch combat support until designed and implemented. Help must be readable, keyboard-operable, screen-reader compatible, and respect `prefers-reduced-motion`.
 
-## Dirección visual y comportamiento común
+## Visual direction and shared behavior
 
-- Conservar el lenguaje visual oscuro existente y acentos cian/naranja para los dos puestos, con jerarquía tipográfica legible y contraste suficiente.
-- Mantener visibles estados de conexión, red, matchmaking, preparación, error y transacción; distinguir claramente lo local, lo reportado por servidor y lo confirmado por red.
-- No usar solo color para indicar estado/equipo. Foco de teclado y nombres accesibles visibles o anunciados.
-- Reflujo móvil sin scroll horizontal, botones táctiles cómodos y sin ocultar CTA/estado importante. No reducir la UI a texto minúsculo.
-- Animaciones decorativas respetan movimiento reducido; ningún cambio visual altera simulación de combate.
+- Keep the existing dark visual language and cyan/orange player accents, with legible hierarchy and sufficient contrast.
+- Keep connection, network, matchmaking, preparation, error, and transaction states visible; distinguish local, server-reported, and network-confirmed data.
+- Do not use color alone for state/equipment. Provide visible keyboard focus and accessible names.
+- Responsive mobile reflow without horizontal scrolling, comfortable touch targets, and no hidden CTA/important state. Do not shrink text excessively.
+- Decorative animation respects reduced-motion preferences; visuals never change combat simulation.
 
-## Fuera de alcance
+## Out of scope
 
-- Cambios a protocolo de salas, asignación, autenticación, on-chain, contratos, liquidación o reglas del combate.
-- Implementar Mercado, compra/venta, mint/acuñación, inventario NFT real, staking o rendimiento.
-- Modificar balance de armas o habilitar ventajas de combate basadas en NFTs.
-- Landing de marketing, rankings, amistades, chat, temporadas o perfiles/cuentas persistentes.
+- Changes to room protocol, assignment, authentication, on-chain contracts/transactions, settlement, or combat rules.
+- Implementing Market, buying/selling, minting, real NFT inventory, staking, or yield.
+- Changing weapon balance or enabling NFT-based combat advantages.
+- Marketing landing page, rankings, friends, chat, seasons, or persistent profiles/accounts.
 
-## Criterios de aceptación para una futura implementación
+## Acceptance criteria for future implementation
 
-1. La navegación contiene Jugar, Equipamiento, Mercado, Préstamos, Crear artefacto, Actividad y Ayuda; Mercado/Crear artefacto se muestran honestamente como Próximamente.
-2. Equipamiento presenta al personaje, los cuatro slots exactos y la grilla de inventario en una vista reutilizable en preparación.
-3. Se puede equipar, reemplazar y desequipar con arrastre; hay alternativa accesible equivalente por teclado y tacto y rechazo claro de objetos incompatibles.
-4. La apariencia no altera hitboxes ni comportamiento; no se atribuye propiedad ni efecto de combate no verificado.
-5. Ayuda documenta las teclas implementadas y describe correctamente límites y estado del juego.
-6. Actividad distingue registros locales/reportados de operaciones confirmadas; no inventa transacciones, resultados ni sincronización.
-7. La navegación conserva estados activos y pasa revisión de teclado, lector de pantalla, móvil y movimiento reducido.
-8. Préstamos está etiquetado como simulación local, ejecuta apertura/repago/liquidación con el simulador existente y no inicia conexiones de wallet ni transacciones.
+1. Navigation contains Play, Equipment, Market, Loans, Create artefact, Activity, and Help; Market/Create artefact honestly show Coming soon.
+2. Equipment shows character, exactly four slots, and inventory grid in a reusable view for preparation.
+3. Equip/replace/unequip works via drag; equivalent accessible keyboard/touch path and clear rejection of incompatible items exist.
+4. Appearance does not change hitboxes or behavior; no unverified ownership/combat effect is claimed.
+5. Help documents implemented keys and accurately describes game limits/status.
+6. Activity distinguishes local/reported records from confirmed operations; no transaction/result/sync is fabricated.
+7. Navigation preserves active state and passes keyboard, screen-reader, mobile, and reduced-motion review.
+8. Loans shows funded Preprod offers read-only, reuses game CIP-30 dialog, and keeps local simulation separate; it does not submit transactions or enable offer acceptance while price authentication and publisher-signature requirements remain unresolved.

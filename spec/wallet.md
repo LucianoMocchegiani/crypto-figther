@@ -1,29 +1,29 @@
 # Wallet access and match-result declarations
 
-> Estado: CIP-30 autentica el acceso a salas de prueba; el escrow paga según el resultado decidido por el servidor. El flujo apunta a Preprod y conserva Yaci local para desarrollo, pero Preprod end-to-end no está verificado. No es trustless ni hay tribunal.
+> Status: CIP-30 authenticates access to test rooms; escrow pays according to a server-decided result. The flow targets Preprod and retains local Yaci for development, but Preprod end-to-end behavior is unverified. It is not trustless and has no tribunal.
 
-## Partidas casuales
+## Casual matches
 
-- Las partidas casuales siguen siendo off-chain; invitados y usuarios con wallet conectada comparten cola. Conectar una wallet es opcional y no cambia el modo.
-- El navegador descubre proveedores inyectados en `window.cardano`; MeshJS `BrowserWallet` solicita permiso CIP-30 solo cuando el jugador elige una wallet.
-- En casual no se transmite dirección ni prueba de control al servidor, y la sala rechaza declaraciones.
-- Desconectar en el juego solo borra la referencia local; no revoca el permiso de la extensión.
+- Casual matches remain off-chain; guests and wallet-connected users share a queue. Connecting a wallet is optional and does not change the mode.
+- The browser discovers injected providers through `window.cardano`; MeshJS `BrowserWallet` requests CIP-30 permission only when the player selects a wallet.
+- In casual mode, neither the address nor proof of control is sent to the server, and the room rejects declarations.
+- Disconnecting in the game only clears the local reference; it does not revoke the extension's permission.
 
-## Salas on-chain de prueba
+## Test on-chain rooms
 
-- Para entrar en la cola on-chain, el cliente debe conectar una wallet con network ID CIP-30 `0` (testnet). El servidor emite un desafío aleatorio, válido para una única conexión y con un plazo de 30 segundos.
-- La wallet firma `crypto-fighter/queue/v1|onchain|<challenge>` mediante CIP-30 `signData`, sin fee ni transacción. Antes de crear/asignar una sala, el servidor verifica la firma, dirección embebida, credencial de pago y red testnet; solo conserva el hash de la clave de pago.
-- El modo on-chain tiene salas/colas separadas de casual. El servidor no empareja la misma clave de pago consigo misma y conserva la clave al promover una conexión desde la cola.
-- La conexión CIP-30 no distingue Preview/Preprod/Yaci por network ID; el navegador fija el proveedor a Preprod y exige que sus UTxOs coincidan con los del indexer Preprod, mientras el servidor solo valida que la wallet sea testnet.
+- To enter the on-chain queue, the client must connect a CIP-30 wallet with network ID `0` (testnet). The server issues a random, single-use challenge with a 30-second deadline.
+- The wallet signs `crypto-fighter/queue/v1|onchain|<challenge>` using CIP-30 `signData`, with no fee or transaction. Before creating/assigning a room, the server verifies the signature, embedded address, payment credential, and testnet network; it retains only the payment-key hash.
+- On-chain rooms/queues are separate from casual ones. The server does not match a payment key against itself and preserves the key when promoting a queued connection.
+- CIP-30 does not distinguish Preview/Preprod/Yaci by network ID; the browser fixes the provider to Preprod and requires its UTxOs to match the Preprod indexer, while the server checks only that the wallet is testnet.
 
-## Settlement del resultado
+## Result settlement
 
-- El juego servidor fija ganador o empate y manda construir/enviar una transacción desde un worker con una wallet operativa dedicada. Los jugadores no publican metadata ni claims.
-- La key hash de pago de esa wallet se fija como parámetro del validador. La transacción debe llevar su firma; el contrato determina los importes y paga solo a las direcciones de jugadores comprometidas en el datum.
-- La wallet del servidor paga el fee por fuera del escrow; sus fondos privados no se incluyen en el bundle web. El refund por timeout no requiere la clave del servidor y devuelve ambos depósitos completos.
-- La key hash es pública y debe coincidir entre worker y frontend. La mnemonic solo se almacena como secreto en el entorno del servidor; nunca se comitea ni se añade a variables `VITE_*`.
-- El operador sigue siendo árbitro de confianza: el contrato no verifica el combate. No hay tribunal ni recuperación del resultado tras reinicio; solo Preprod y Yaci local están configurados.
+- The game server fixes win/draw and asks a worker to build and submit a transaction using a dedicated operational wallet. Players do not publish metadata or claims.
+- The wallet's payment-key hash is fixed as a validator parameter. The transaction must carry its signature; the contract determines amounts and pays only the player addresses committed in the datum.
+- The server wallet pays the fee separately from escrow; its private funds are not included in the web bundle. Timeout refund does not require the server key and returns both full deposits.
+- The key hash is public and must match between worker and frontend. The mnemonic is stored only as a server environment secret; never commit it or add it to `VITE_*` variables.
+- The operator remains a trusted arbiter: the contract does not verify combat. There is no tribunal or result recovery after restart; only Preprod and local Yaci are configured.
 
-## Límites de confianza
+## Trust boundaries
 
-La firma CIP-30 del desafío prueba control de una clave para entrar a una cola; no demuestra que sean personas distintas, que el combate ocurrió ni que el resultado sea correcto. El settlement del servidor concentra confianza en el operador. Usar únicamente tADA en Preprod o fondos descartables de Yaci local; no usar ADA real.
+A CIP-30 challenge signature proves control of a key for joining a queue; it does not prove distinct human identity, that combat happened, or that the result is correct. Server settlement concentrates trust in the operator. Use only tADA on Preprod or disposable funds on local Yaci; do not use real ADA.

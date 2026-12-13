@@ -11,6 +11,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./lending": {
+      "types": "./dist/lending.d.ts",
+      "import": "./dist/lending.js"
+    },
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
@@ -41,6 +45,7 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
+    "blakejs": "^1.2.1",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

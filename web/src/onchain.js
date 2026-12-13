@@ -1,3 +1,7 @@
+import { decodeLoanDatum } from "crypto-fighter-off-chain/lending";
+import { signMessage } from "./wallet.js";
+
+export const RESULT_METADATA_LABEL = 674;
 const CONFIG = import.meta.env ?? {};
 const SETTLEMENT_KEY_HASH = CONFIG.VITE_SETTLEMENT_KEY_HASH || "";
 export function chainConfig(config = CONFIG) {
@@ -7,9 +11,54 @@ export function chainConfig(config = CONFIG) {
 const CHAIN = chainConfig();
 export const chainLabel = CHAIN.localYaci ? "Yaci local" : "Preprod";
 const cardanoApiUrl = () => new URL(CHAIN.apiUrl, window.location.origin).toString();
+const preprodApiUrl = () => new URL("/cardano-api/", window.location.origin).toString();
+
+export function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
+  return utxos.flatMap((utxo) => {
+    if (utxo?.output?.address !== scriptAddress || !utxo.output.plutusData) return [];
+    try {
+      const datum = decodeLoanDatum(utxo.output.plutusData);
+      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
+      return datum.kind === "offer" && datum.dueAt > now && funded ? [{ utxo, ...datum }] : [];
+    } catch { return []; }
+  });
+}
+
+export async function fetchPreprodLoanOffers() {
+  const address = CONFIG.VITE_LENDING_SCRIPT_ADDRESS;
+  const stableUnit = CONFIG.VITE_LENDING_STABLE_UNIT;
+  if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Faltan VITE_LENDING_SCRIPT_ADDRESS y VITE_LENDING_STABLE_UNIT para mostrar ofertas de Preprod.");
+  const { BlockfrostProvider } = await import("@meshsdk/core");
+  const provider = new BlockfrostProvider(preprodApiUrl());
+  const [block, utxos] = await Promise.all([provider.get("blocks/latest"), provider.fetchAddressUTxOs(address)]);
+  const now = Number(block.time) * 1000;
+  if (!Number.isSafeInteger(now) || now <= 0) throw new Error("Preprod no devolvió una hora de cadena válida.");
+  return activeLoanOffers(utxos, address, stableUnit, now);
+}
+
+function resultClaim(match) {
+  if (!match?.done || !/^[0-9a-f]{64}$/.test(match.matchId ?? "")) throw new Error("La partida no tiene un identificador final válido.");
+  const winner = match.result?.winner;
+  if (winner !== null && winner !== 0 && winner !== 1) throw new Error("El resultado de la partida no es válido.");
+  return winner === null ? "draw" : `winner-${winner}`;
+}
+
+export function resultClaimMessage(match, playerId) {
+  const result = resultClaim(match);
+  if (playerId !== 0 && playerId !== 1) throw new Error("El puesto del jugador no es válido.");
+  return `crypto-fighter/claim/v1|${match.matchId}|player-${playerId}|${result}`;
+}
+
+export function signResultClaim(wallet, match, playerId) {
+  return signMessage(wallet, resultClaimMessage(match, playerId));
+}
+
+export function matchClaimOutcome(match) {
+  return resultClaim(match) === "draw" ? { type: "draw" } : { type: "winner", seat: match.result.winner };
+}
 
 async function matchEscrowForWallet(wallet) {
-  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba solo permite wallets en una red testnet.");
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets en una red testnet.");
   const [{ MatchEscrow, PLATFORM_TREASURY, resolveYaciNetwork, YaciDevnetProvider }, { BlockfrostProvider }] = await Promise.all([
     import("crypto-fighter-off-chain/escrow"),
     import("@meshsdk/core"),
