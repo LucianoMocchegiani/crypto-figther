@@ -169,7 +169,7 @@ body::before {
 .arena { overflow: hidden; border: 1px solid #3b4c6b; border-radius: 16px; background: #0b1222; box-shadow: 0 28px 90px #0008, 0 0 0 5px #ffffff03, inset 0 0 42px #182a4b44; }
 .arena[data-stage="funding"] .hud, .arena[data-stage="funding"] #viewport, .arena[data-stage="funding"] .controls,
 .arena[data-stage="cancelled"] .hud, .arena[data-stage="cancelled"] #viewport, .arena[data-stage="cancelled"] .controls,
-.arena[data-stage="preparation"] .hud, .arena[data-stage="preparation"] .controls,
+.arena[data-stage="preparation"] .hud, .arena[data-stage="preparation"] #viewport, .arena[data-stage="preparation"] .controls,
 .arena[data-stage="countdown"] .hud, .arena[data-stage="countdown"] .controls,
 .arena[data-state="done"] .hud, .arena[data-state="done"] #viewport, .arena[data-state="done"] .controls { display: none; }
 .phase-panel { padding: 20px clamp(16px, 4vw, 42px); border-bottom: 1px solid #3b4c6b; background: linear-gradient(145deg, #18243bf2, #0e1729f5 85%); }
@@ -178,7 +178,18 @@ body::before {
 .phase-heading h2 { margin: 5px 0 0; color: var(--cyan); font: 800 clamp(22px, 4vw, 32px)/1 Inter, sans-serif; letter-spacing: .04em; }
 .phase-heading time { color: #f3f6ff; font: 700 clamp(24px, 5vw, 36px)/1 Inter, sans-serif; font-variant-numeric: tabular-nums; }
 #phase-description { margin: 10px 0 0; color: #c0cce0; font-size: 13px; line-height: 1.5; }
-#phase-wardrobe .wardrobe { margin: 14px 0 0; }
+#phase-wardrobe .wardrobe { margin: 0; }
+.preparation-inventories { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 16px; margin-top: 18px; }
+.preparation-inventories[hidden] { display: none; }
+.preparation-inventories .wardrobe-preview { display: none; }
+.preparation-inventories .equipment-layout { grid-template-columns: minmax(0, 1fr); }
+.preparation-inventories .equipment-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preparation-inventory { min-width: 0; padding: 13px; border: 1px solid #3b4b68; border-radius: 9px; background: #0b1425a8; }
+.preparation-inventory .wardrobe-heading h2 { font-size: 17px; }
+.opponent-equipment-list { display: grid; gap: 8px; margin: 12px 0 0; }
+.opponent-equipment-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid #344362; border-radius: 6px; }
+.opponent-equipment-list dt { color: #a9b8d1; font-size: 11px; }
+.opponent-equipment-list dd { margin: 0; color: #f0f4ff; font-size: 11px; text-align: right; }
 .wardrobe-controls select:disabled, .wardrobe-reset:disabled { cursor: not-allowed; opacity: .6; }
 .results-screen { display: grid; justify-items: center; gap: 14px; min-height: 430px; padding: clamp(36px, 7vw, 76px) 24px; background: radial-gradient(ellipse at 50% 10%, #26385c 0, #111c32 53%, #0b1222 100%); text-align: center; }
 .results-screen[hidden] { display: none; }
@@ -397,6 +408,7 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
   .hub-page { min-height: 0; padding: 20px 16px; }
   .lending-grid { grid-template-columns: 1fr; }
   .equipment-layout { grid-template-columns: minmax(0, 1fr) minmax(180px, 1.1fr); }
+  .preparation-inventories { grid-template-columns: 1fr; }
   .equipment-wardrobe .wardrobe-preview { grid-column: 2; grid-row: 1 / span 2; min-height: 300px; }
   .equipment-wardrobe .wardrobe-preview canvas { min-height: 300px; }
   .equipment-side { gap: 10px; }

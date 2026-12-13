@@ -1,6 +1,6 @@
 const stageDetails = {
   funding: { title: "DEPÓSITOS", step: 0, timed: true, description: "Revisá los aportes y esperá la confirmación de ambos en Yaci local. La aprobación de wallet no confirma un depósito." },
-  preparation: { title: "PREPARACIÓN", step: 1, timed: true, description: "Elegí tu apariencia y observá en vivo la del rival. El equipamiento es cosmético y se bloquea al salir de esta etapa." },
+  preparation: { title: "PREPARACIÓN", step: 1, timed: true, description: "Revisá el equipamiento de ambos jugadores. Podés cambiar el tuyo antes de que termine esta etapa." },
   countdown: { title: "CUENTA REGRESIVA", step: 2, timed: true, description: "La preparación terminó. El combate comienza cuando el contador llegue a cero." },
   combat: { title: "COMBATE", step: 2, timed: false, description: "Combate activo. Usá el HUD y los controles de la arena." },
   result: { title: "RESULTADO", step: 3, timed: false, description: "La partida terminó. Revisá el resultado antes de realizar operaciones on-chain." },
