@@ -137,10 +137,16 @@
       </section>
 
       <section id="arena-screen" class="arena" aria-label="Partida de Crypto Fighter" hidden>
-        <section id="phase-panel" class="phase-panel" aria-live="polite" hidden>
-          <div class="phase-heading"><div><span class="eyebrow">ESCROW DE PRUEBA · YACI LOCAL</span><h2 id="phase-title">PREPARACIÓN</h2></div><time id="phase-time">02:00</time></div>
-          <p id="phase-description">Elegí tu apariencia y observá en vivo la del rival.</p>
-          <section id="funding-controls" aria-live="polite" hidden><p id="funding-status"></p><button id="fund-match" class="text-button" type="button" hidden>Crear escrow y aportar 3 ADA</button><button id="refund-funding" class="text-button" type="button" hidden>Recuperar depósito expirado</button></section>
+        <section id="phase-panel" class="phase-panel" hidden>
+          <ol id="stage-progress" class="stage-progress" aria-label="Etapas de la partida">
+            <li data-stage-step="funding">Fondos</li><li data-stage-step="preparation">Preparación</li><li data-stage-step="combat">Combate</li><li data-stage-step="result">Resultado</li>
+          </ol>
+          <div class="phase-heading"><div><span class="eyebrow">SALA DE PRUEBA · YACI LOCAL</span><h2 id="phase-title" aria-live="polite">DEPÓSITOS</h2></div><time id="phase-time">02:00</time></div>
+          <p id="phase-description"></p>
+          <div id="funding-terms" class="funding-terms" hidden><strong>Antes de aprobar</strong><p>Cada jugador aporta 3 ADA (1 ADA en juego + 2 ADA de garantía). Quien inicializa el escrow aporta además una reserva de 0,3 ADA. Los fees de red se pagan aparte.</p></div>
+          <section id="funding-controls" class="funding-controls" aria-live="polite" hidden><p id="funding-status"></p><div class="deposit-status"><span>Jugador 1 <strong id="deposit-status-0">Pendiente de observación</strong></span><span>Jugador 2 <strong id="deposit-status-1">Pendiente de observación</strong></span></div><button id="fund-match" class="text-button" type="button" hidden>Crear escrow · aportar 3,3 ADA + fee</button><button id="refund-funding" class="text-button" type="button" hidden>Recuperar depósito expirado</button></section>
+          <p id="cancelled-notice" class="stage-note" hidden>El plazo venció. No se iniciará el combate; el reembolso solo estará disponible si hay un depósito confirmado.</p>
+          <p id="countdown-notice" class="stage-note" hidden>Equipamiento bloqueado. Al terminar la cuenta regresiva comienza el combate.</p>
           <div id="phase-wardrobe"></div>
         </section>
         <div class="hud">
@@ -172,7 +178,16 @@
           <span class="control-group"><kbd>J</kbd><span>LIGERO</span></span>
           <span class="control-group"><kbd>K</kbd><span>PESADO · MANTENER / SOLTAR</span></span>
         </section>
-        <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="arena-wallet-button" class="text-button" type="button" hidden>Conectar wallet</button><button id="publish-result" class="text-button" type="button" hidden>Publicar declaración</button><button id="claim-result" class="text-button" type="button" hidden>Registrar claim en escrow</button><button id="settle-match" class="text-button" type="button" hidden>Liquidar escrow</button><button id="request-tribunal" class="text-button" type="button" disabled hidden>Tribunal · próximamente</button><button id="return-button" class="text-button" type="button" hidden>Volver al lobby</button></div>
+        <section id="onchain-operations" class="onchain-operations" aria-labelledby="operations-title" hidden>
+          <div class="page-heading"><div><span class="eyebrow">ACCIONES DE WALLET · RED LOCAL DE PRUEBA</span><h2 id="operations-title">Operaciones de la partida</h2></div></div>
+          <p class="operations-note">Son operaciones distintas y no validan por sí solas que el combate haya sido justo. La disponibilidad del claim y la liquidación depende del escrow y de sus plazos en Yaci.</p>
+          <div class="operation-grid">
+            <article class="operation-card"><span class="eyebrow">METADATA · OPCIONAL</span><h3>Declarar resultado</h3><p>Publica una declaración firmada. No valida el combate ni reemplaza un claim del escrow.</p><button id="publish-result" class="text-button" type="button">Publicar declaración</button></article>
+            <article class="operation-card"><span class="eyebrow">ESCROW · JUZGAMIENTO</span><h3>Registrar claim</h3><p>Requiere un escrow financiado y que el plazo de juzgamiento esté abierto en la cadena.</p><button id="claim-result" class="text-button" type="button">Registrar claim en escrow</button></article>
+            <article class="operation-card"><span class="eyebrow">ESCROW · CIERRE</span><h3>Liquidar</h3><p>El validador comprueba los claims, los plazos y las condiciones antes de liberar los fondos.</p><button id="settle-match" class="text-button" type="button">Liquidar escrow</button><button id="request-tribunal" class="text-button" type="button" disabled>Tribunal · próximamente</button></article>
+          </div>
+        </section>
+        <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="arena-wallet-button" class="text-button" type="button" hidden>Conectar wallet</button><button id="return-button" class="text-button" type="button" hidden>Volver al lobby</button></div>
         <p id="chain-status" class="chain-status" role="status" aria-live="polite" hidden></p>
       </section>
       <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-dialog-title">
