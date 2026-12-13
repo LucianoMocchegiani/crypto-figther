@@ -6,7 +6,7 @@ export const LAB = Object.freeze({
   mainPlatform: { minX: -6_000, maxX: 6_000, y: 0 },
   upperPlatform: { minX: -1_000, maxX: 1_000, y: 2_000 },
   blastX: 10_000,
-  blastY: -5_000,
+  blastY: -10_000,
   runSpeed: 225,
   gravity: 12,
   fastFallGravity: 24,
@@ -25,7 +25,9 @@ export const LAB = Object.freeze({
   damagePerHit: 10,
   hitstunTicks: 6,
   lightComboWindow: 5,
-  knockback: 120,
+  lightKnockback: 20,
+  heavyKnockback: 300,
+  heavyChargeKnockback: 8,
   knockbackPerDamage: 5,
   respawnInvulnerability: 30,
 });
@@ -202,8 +204,10 @@ function resolveHits(players, tick) {
     target.charge = 0;
     target.heavyChargeAt = null;
     target.hitstunUntil = tick + 1 + LAB.hitstunTicks;
-    const push = LAB.knockback + target.damage * LAB.knockbackPerDamage
-      + (attacker.attack === "heavy" ? attacker.charge : 0);
+    const baseKnockback = attacker.attack === "heavy"
+      ? LAB.heavyKnockback + attacker.charge * LAB.heavyChargeKnockback
+      : LAB.lightKnockback;
+    const push = baseKnockback + target.damage * LAB.knockbackPerDamage;
     target.vx = attacker.attackFacing * push;
     target.vy = attacker.attack === "light" && attacker.comboStep === 2
       ? LAB.jumpSpeed

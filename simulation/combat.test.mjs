@@ -152,7 +152,7 @@ test("heavy charges on press, executes on release, and scales damage and push", 
   assert.equal(match.players[0].charge, 24);
   for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
   assert.equal(match.players[1].damage, LAB.heavyBaseDamage + 2);
-  assert.equal(match.players[1].vx, LAB.knockback + match.players[1].damage * LAB.knockbackPerDamage + 24);
+  assert.equal(match.players[1].vx, LAB.heavyKnockback + match.players[1].damage * LAB.knockbackPerDamage + 24 * LAB.heavyChargeKnockback);
 });
 
 test("charged heavy knockback scales with charge", () => {
@@ -165,7 +165,15 @@ test("charged heavy knockback scales with charge", () => {
     for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
     return match.players[1].vx;
   };
-  assert.equal(knockbackAtCharge(24) - knockbackAtCharge(0), 24 / 12 * LAB.knockbackPerDamage + 24);
+  assert.equal(knockbackAtCharge(24) - knockbackAtCharge(0), 24 / 12 * LAB.knockbackPerDamage + 24 * LAB.heavyChargeKnockback);
+  assert.equal(knockbackAtCharge(LAB.maxCharge) - knockbackAtCharge(0), Math.floor(LAB.maxCharge / 12) * LAB.knockbackPerDamage + LAB.maxCharge * LAB.heavyChargeKnockback);
+
+  const light = createMatch();
+  Object.assign(light.players[0], { x: 0 });
+  Object.assign(light.players[1], { x: 300 });
+  step(light, [{ light: true }, {}]);
+  for (let tick = 0; tick <= LAB.startup; tick++) step(light, empty());
+  assert.ok(knockbackAtCharge(LAB.maxCharge) > light.players[1].vx * 5, "full charge should push far more than a light");
 });
 
 test("more accumulated damage makes the target more vulnerable to knockback", () => {
@@ -207,6 +215,17 @@ test("a KO consumes one stock and respawns in the assigned zone", () => {
   assert.equal(match.players[1].damage, 0);
   assert.equal(match.players[1].x, -3_000);
   assert.ok(match.players[1].invulnerableUntil > match.tick);
+});
+
+test("the lower blast zone allows recovery until the player falls below -10,000", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { y: LAB.blastY, grounded: true });
+  step(match);
+  assert.equal(match.players[0].stocks, 3);
+
+  match.players[0].y = LAB.blastY - 1;
+  step(match);
+  assert.equal(match.players[0].stocks, 2);
 });
 
 test("simultaneous loss of the final stock is a draw", () => {

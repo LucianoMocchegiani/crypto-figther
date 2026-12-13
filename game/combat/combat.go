@@ -2,36 +2,38 @@ package combat
 
 // Package combat contains the deterministic, transport-independent combat rules.
 const (
-	TicksPerSecond      = 60
-	MatchTicks          = 10_800
-	mainMinX            = -6_000
-	mainMaxX            = 6_000
-	upperMinX           = -1_000
-	upperMaxX           = 1_000
-	upperY              = 2_000
-	blastX              = 10_000
-	blastY              = -5_000
-	runSpeed            = 225
-	gravity             = 12
-	fastFallGravity     = 24
-	jumpSpeed           = 300
-	defenseSpeed        = 300
-	defenseTicks        = 4
-	defenseCooldown     = 30
-	startup             = 3
-	active              = 2
-	recovery            = 5
-	heavyStartup        = 6
-	heavyActive         = 2
-	heavyRecovery       = 10
-	maxCharge           = 60
-	heavyBaseDamage     = 14
-	damagePerHit        = 10
-	hitstunTicks        = 6
-	lightComboWindow    = 5
-	knockback           = 120
-	knockbackPerDamage  = 5
-	respawnInvulnerable = 30
+	TicksPerSecond       = 60
+	MatchTicks           = 10_800
+	mainMinX             = -6_000
+	mainMaxX             = 6_000
+	upperMinX            = -1_000
+	upperMaxX            = 1_000
+	upperY               = 2_000
+	blastX               = 10_000
+	blastY               = -10_000
+	runSpeed             = 225
+	gravity              = 12
+	fastFallGravity      = 24
+	jumpSpeed            = 300
+	defenseSpeed         = 300
+	defenseTicks         = 4
+	defenseCooldown      = 30
+	startup              = 3
+	active               = 2
+	recovery             = 5
+	heavyStartup         = 6
+	heavyActive          = 2
+	heavyRecovery        = 10
+	maxCharge            = 60
+	heavyBaseDamage      = 14
+	damagePerHit         = 10
+	hitstunTicks         = 6
+	lightComboWindow     = 5
+	lightKnockback       = 20
+	heavyKnockback       = 300
+	heavyChargeKnockback = 8
+	knockbackPerDamage   = 5
+	respawnInvulnerable  = 30
 )
 
 type Input struct {
@@ -317,10 +319,11 @@ func (m *Match) resolveHits(t int) {
 		target.Charging, target.Charge, target.heavyChargeAt = false, 0, -1
 		target.comboStep, target.comboWindowUntil = 0, 0
 		target.hitstunUntil = t + 1 + hitstunTicks
-		push := knockback + target.Damage*knockbackPerDamage
+		baseKnockback := lightKnockback
 		if a.Attack == "heavy" {
-			push += a.Charge
+			baseKnockback = heavyKnockback + a.Charge*heavyChargeKnockback
 		}
+		push := baseKnockback + target.Damage*knockbackPerDamage
 		target.vx = a.attackFacing * push
 		launchSpeed := jumpSpeed / 2
 		if launchers[i] {
