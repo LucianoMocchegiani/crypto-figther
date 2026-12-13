@@ -44,24 +44,27 @@ type appearanceLoadout struct {
 }
 
 type room struct {
-	mu                sync.Mutex
-	match             *combat.Match
-	matchID           string
-	mode              string
-	clients           [2]*session
-	tokens            [2]string
-	walletKeyHashes   [2]string
-	walletAddresses   [2]string
-	disconnectedUntil [2]time.Time
-	lastFundingCheck  time.Time
-	fundingReady      bool
-	inputs            [2]combat.Input
-	appearances       [2]appearanceLoadout
-	appearanceSet     [2]bool
-	phase             string
-	phaseDeadline     time.Time
-	started           bool
-	closed            bool
+	mu                 sync.Mutex
+	match              *combat.Match
+	matchID            string
+	mode               string
+	clients            [2]*session
+	tokens             [2]string
+	walletKeyHashes    [2]string
+	walletAddresses    [2]string
+	disconnectedUntil  [2]time.Time
+	lastFundingCheck   time.Time
+	fundingReady       bool
+	settlementInFlight bool
+	settlementDone     bool
+	lastSettlementTry  time.Time
+	inputs             [2]combat.Input
+	appearances        [2]appearanceLoadout
+	appearanceSet      [2]bool
+	phase              string
+	phaseDeadline      time.Time
+	started            bool
+	closed             bool
 }
 
 type roomAssignment struct {
@@ -78,12 +81,13 @@ type queuedClient struct {
 }
 
 type roomManager struct {
-	mu               sync.Mutex
-	rooms            map[*room]struct{}
-	queue            []*queuedClient
-	maxRooms         int
-	fundingVerifier  escrowFundingVerifier
-	platformTreasury string
+	mu                  sync.Mutex
+	rooms               map[*room]struct{}
+	queue               []*queuedClient
+	maxRooms            int
+	fundingVerifier     escrowFundingVerifier
+	settlementSubmitter settlementSubmitter
+	platformTreasury    string
 }
 
 const (
@@ -251,6 +255,7 @@ func (m *roomManager) advance() {
 			continue
 		}
 		r.advance()
+		r.trySettlement(m.settlementSubmitter, now)
 	}
 }
 

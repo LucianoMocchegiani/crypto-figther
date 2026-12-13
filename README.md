@@ -43,19 +43,27 @@ When a component provisions a local devnet, its `dev` writes the connection deta
 
 The production Compose stack uses Demeter's Blockfrost-compatible Preprod API for both the browser's chain requests (proxied by Nginx so the key is not bundled into JavaScript) and the escrow observer. Yaci remains available only as the local development stack.
 
-On the VPS, create an ignored secret file from the template and enter the Demeter Preprod key:
+The production stack and server-authorized match settlement target Cardano Preprod; local Yaci remains an opt-in development/test environment. The server signs settlements with a dedicated Preprod wallet. Never use a wallet that holds valuable funds.
+
+On the VPS, create an ignored secret file from the template and fill in the Demeter key, the dedicated wallet's 24-word mnemonic, its payment-key hash, and a random 32+ character service token:
 
 ```sh
 cp .env.example .env.local
-# Edit .env.local; never commit it or paste the key into VITE_* settings.
 chmod 600 .env.local
+# Edit .env.local locally; never commit it or paste the mnemonic/key into VITE_* settings.
 docker compose --env-file .env.local pull web escrow-observer
 docker compose --env-file .env.local up -d web escrow-observer
 ```
 
-Push the image changes to `develop` first so the image-publishing workflow has refreshed the `:develop` tags. Verify the observer starts with `docker compose --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. The CIP-30 wallet must also be set to Preprod and funded with test ADA. Do not use a mainnet wallet or a real seed phrase.
+Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `.env.local` for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
-The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed. Confirm with hackathon organizers that Demeter is accepted where the rule says Blockfrost or Koios.
+```sh
+node --input-type=module -e "import { config } from 'dotenv'; import { MeshWallet, deserializeAddress } from '@meshsdk/core'; config({ path: '../.env.local' }); const wallet = new MeshWallet({ networkId: 0, key: { type: 'mnemonic', words: process.env.SETTLEMENT_MNEMONIC.trim().split(/\s+/) } }); await wallet.init(); console.log(deserializeAddress(await wallet.getChangeAddress()).pubKeyHash);"
+```
+
+The worker checks that the mnemonic derives the configured hash at startup and needs Preprod tADA separately for transaction fees. The CIP-30 player wallets must also be on Preprod and funded with test ADA. Create a dedicated throwaway wallet; do not use a mainnet wallet or a phrase protecting real funds, and never paste the phrase into chat, logs, shell history, `VITE_*`, or Git.
+
+Push image changes to `develop` only after reviewing and testing them; the image-publishing workflow refreshes the `:develop` tags. Verify the observer starts with `docker compose --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed. Confirm with hackathon organizers that Demeter is accepted where the rule says Blockfrost or Koios.
 
 The lending UI's read-only offer list requires the public GitHub Actions variables `VITE_LENDING_SCRIPT_ADDRESS` (parameterized validator address) and `VITE_LENDING_STABLE_UNIT` (policy id + hex asset name) for Preprod before the web image is built. These are public chain identifiers, not secrets. The UI checks that each listed UTxO holds at least the principal in that asset. Until a trusted price feed is authenticated on-chain, offer acceptance remains disabled; the local simulator is separate and does not submit transactions.
 
@@ -107,9 +115,4 @@ just test-integration
 
 ## Network
 
-The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
-
-```bash
-CARDANO_NETWORK=preview
-```
-To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also require a [Demeter](https://demeter.run) API key for that network (`DEMETER_API_KEY`) — set it alongside `CARDANO_NETWORK` in `.env`.
+The deployed on-chain game targets **Preprod** via Demeter; the settlement worker rejects other public networks. Local Yaci remains available through the opt-in `devnet` Compose profile or `devnet/` tools. CIP-30 reports only a generic testnet network ID, so the browser also checks the wallet's UTxOs against the configured Preprod provider. Do not configure Preview or Mainnet for match escrow settlement.

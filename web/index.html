@@ -30,7 +30,7 @@
         <div class="start-copy">
           <span class="eyebrow">ENFRENTAMIENTOS 1 VS 1</span>
           <h1 id="start-title">TU PRÓXIMA PELEA<br /><em>EMPIEZA ACÁ</em></h1>
-          <p>Elegí una pelea casual o un combate on-chain local en Yaci. El modo on-chain exige wallet testnet, bloquea aportes de prueba y permite registrar claims; no uses wallets ni fondos reales.</p>
+          <p>Elegí una pelea casual o un combate on-chain local en Yaci. El modo on-chain exige wallet testnet y bloquea aportes de prueba; el servidor liquida el resultado y no hay tribunal. No uses wallets ni fondos reales.</p>
         </div>
         <div class="lobby-panel">
           <div class="lobby-heading"><span class="eyebrow">ELEGÍ EL MODO</span><span class="prototype-tag">PROTOTIPO</span></div>
@@ -195,11 +195,9 @@
         </section>
         <section id="onchain-operations" class="onchain-operations" aria-labelledby="operations-title" hidden>
           <div class="page-heading"><div><span class="eyebrow">ACCIONES DE WALLET · RED LOCAL DE PRUEBA</span><h2 id="operations-title">Operaciones de la partida</h2></div></div>
-          <p class="operations-note">Son operaciones distintas y no validan por sí solas que el combate haya sido justo. La disponibilidad del claim y la liquidación depende del escrow y de sus plazos en Yaci.</p>
+          <p class="operations-note">El servidor determina el resultado y firma la liquidación con una wallet operativa dedicada. El contrato limita los pagos a las direcciones fijadas por los jugadores. Este MVP confía en el operador y no tiene tribunal.</p>
           <div class="operation-grid">
-            <article class="operation-card"><span class="eyebrow">METADATA · OPCIONAL</span><h3>Declarar resultado</h3><p>Publica una declaración firmada. No valida el combate ni reemplaza un claim del escrow.</p><button id="publish-result" class="text-button" type="button">Publicar declaración</button></article>
-            <article class="operation-card"><span class="eyebrow">ESCROW · JUZGAMIENTO</span><h3>Registrar claim</h3><p>Requiere un escrow financiado y que el plazo de juzgamiento esté abierto en la cadena.</p><button id="claim-result" class="text-button" type="button">Registrar claim en escrow</button></article>
-            <article class="operation-card"><span class="eyebrow">ESCROW · CIERRE</span><h3>Liquidar</h3><p>El validador comprueba los claims, los plazos y las condiciones antes de liberar los fondos.</p><button id="settle-match" class="text-button" type="button">Liquidar escrow</button><button id="request-tribunal" class="text-button" type="button" disabled>Tribunal · próximamente</button></article>
+            <article class="operation-card"><span class="eyebrow">SETTLEMENT · SERVIDOR</span><h3>Resultado oficial</h3><p>El servidor paga 2 ADA al ganador (o 1 ADA a cada uno en empate) y devuelve íntegramente las garantías de 2 ADA. Su wallet paga el fee aparte.</p><p>Si no liquida antes del plazo, conectá una wallet para devolver el depósito completo a ambos jugadores.</p><button id="refund-timeout" class="text-button" type="button" hidden>Devolver fondos tras el plazo</button></article>
           </div>
         </section>
         <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="arena-wallet-button" class="text-button" type="button" hidden>Conectar wallet</button><button id="return-button" class="text-button" type="button" hidden>Volver al lobby</button></div>

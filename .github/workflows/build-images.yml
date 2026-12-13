@@ -25,6 +25,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compilar validadores y blueprint
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://github.com/aiken-lang/aiken/releases/download/v1.1.24/aiken-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C "$HOME/.local/bin" aiken-x86_64-unknown-linux-musl/aiken
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          cd on-chain
+          aiken check
+          aiken build
+          cp plutus.json ../blueprint/plutus.json
+
       - name: Construir y publicar game-server
         uses: docker/build-push-action@v6
         with:
@@ -45,6 +56,9 @@ jobs:
             VITE_PLATFORM_TREASURY=addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn
             VITE_LENDING_SCRIPT_ADDRESS=${{ vars.VITE_LENDING_SCRIPT_ADDRESS }}
             VITE_LENDING_STABLE_UNIT=${{ vars.VITE_LENDING_STABLE_UNIT }}
+            VITE_CARDANO_NETWORK=preprod
+            VITE_CARDANO_API_URL=/cardano-api/
+            VITE_SETTLEMENT_KEY_HASH=${{ vars.SETTLEMENT_KEY_HASH }}
           tags: |
             ghcr.io/lucianomocchegiani/payment-authorization-web:develop
             ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}

@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { MeshWallet, output, TxBuilder } from "@meshsdk/core";
+import { deserializeAddress, MeshWallet, output, TxBuilder } from "@meshsdk/core";
 import { YaciDevnetProvider } from "./yaci-provider.js";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./contract.js";
-import { MatchEscrowClaims, matchClaimDatumData, PLATFORM_TREASURY } from "./match-escrow.js";
+import { bundledBlueprint } from "./contract.js";
+import { MatchEscrow, matchDatumData, PLATFORM_TREASURY } from "./match-escrow.js";
 import { chainTime } from "./settings.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 
@@ -17,7 +17,12 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
-const canRun = indexerUrl !== "" && hasBundledBlueprint();
+const localYaci = (() => {
+  try { return ["localhost", "127.0.0.1", "::1", "yaci"].includes(new URL(indexerUrl).hostname); }
+  catch { return false; }
+})();
+const hasMatchEscrow = bundledBlueprint?.validators.some(({ title, parameters }) => title.endsWith(".match_escrow.spend") && Array.isArray(parameters) && parameters.length === 1) ?? false;
+const canRun = localYaci && hasMatchEscrow;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeoutMs = 60_000): Promise<T> {
@@ -31,9 +36,9 @@ async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeo
 }
 
 (canRun ? describe : describe.skip)("match escrow on local Yaci", () => {
-  it("initializes, funds, refunds, records agreed claims and settles", async () => {
+  it("funds, settles a server result, refunds on timeout, and keeps fees outside the escrow", async () => {
     const provider = new YaciDevnetProvider(indexerUrl, adminUrl);
-    const brewed = [MeshWallet.brew(), MeshWallet.brew()].map((key) => Array.isArray(key) ? key : String(key).split(" "));
+    const brewed = [MeshWallet.brew(), MeshWallet.brew(), MeshWallet.brew()].map((key) => Array.isArray(key) ? key : String(key).split(" "));
     const wallets = brewed.map((words) => new MeshWallet({ networkId: 0, fetcher: provider, submitter: provider, key: { type: "mnemonic", words } }));
     await Promise.all(wallets.map((wallet) => wallet.init()));
     const addresses = await Promise.all(wallets.map((wallet) => wallet.getChangeAddress()));
@@ -44,8 +49,9 @@ async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeo
     }
 
     const network = await resolveNetwork({ network: "preview", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: brewed[0] }, provider);
-    const contract0 = new MatchEscrowClaims({ provider, network, wallet: wallets[0] });
-    const contract1 = new MatchEscrowClaims({ provider, network, wallet: wallets[1] });
+    const settlementKeyHash = deserializeAddress(addresses[2]).pubKeyHash!;
+    const contracts = wallets.map((wallet) => new MatchEscrow({ provider, network, wallet, settlementKeyHash }));
+    const [contract0, contract1, settlementContract] = contracts;
     const matchId = randomBytes(32).toString("hex");
     const fundingDeadline = await chainTime(provider) + 110_000;
     const terms = { player0: addresses[0], player1: addresses[1], treasury: PLATFORM_TREASURY, fundingDeadline };
@@ -53,10 +59,7 @@ async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeo
     await init.sign();
     await init.submit();
     await waitForTx(provider, init.txHash, contract0.address);
-    const initialized = await contract0.findMatch(matchId);
-    expect(initialized?.datum).toMatchObject({ reserveOwner: 0, deposited0: true, deposited1: false });
-    expect(initialized?.utxo.output.plutusData).toBeTruthy();
-    expect(BigInt(initialized!.utxo.output.amount[0].quantity)).toBe(3_300_000n);
+    expect(BigInt((await contract0.findMatch(matchId))!.utxo.output.amount[0].quantity)).toBe(3_300_000n);
 
     const deposit = await contract1.deposit(matchId, 1, terms);
     await deposit.sign();
@@ -67,7 +70,7 @@ async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeo
     expect(BigInt(funded!.utxo.output.amount[0].quantity)).toBe(6_300_000n);
 
     const cancel = await contract0.cancelByAgreement(matchId);
-    await cancel.sign({ signers: wallets });
+    await cancel.sign({ signers: wallets.slice(0, 2) });
     await cancel.submit();
     await waitForTx(provider, cancel.txHash);
     expect(await contract0.findMatch(matchId)).toBeUndefined();
@@ -85,77 +88,61 @@ async function poll<T>(fn: () => Promise<T>, ready: (value: T) => boolean, timeo
     await waitForTx(provider, refund.txHash);
     expect(await contract0.findMatch(expiryId)).toBeUndefined();
 
-    const claimId = randomBytes(32).toString("hex");
-    const claimDeadline = await chainTime(provider) - 300_000;
-    const claimDatum = {
-      matchId: claimId,
-      player0: addresses[0],
-      player1: addresses[1],
-      treasury: PLATFORM_TREASURY,
-      reserveOwner: 0,
-      deposited0: true,
-      deposited1: true,
-      fundingDeadline: claimDeadline,
-      judgingStart: claimDeadline + 360_000,
-      judgingDeadline: claimDeadline + 960_000,
-      claim0: null,
-      claim1: null,
+    const reserveFor = (owner: number, seat: number) => owner === seat ? 300_000n : 0n;
+    const amountAt = async (txHash: string, address: string) => (await provider.fetchUTxOs(txHash))
+      .filter((utxo) => utxo.output.address === address)
+      .reduce((sum, utxo) => sum + BigInt(utxo.output.amount.find((asset) => asset.unit === "lovelace")?.quantity ?? "0"), 0n);
+    const seed = async (reserveOwner: 0 | 1, age = 300_000) => {
+      const matchId = randomBytes(32).toString("hex");
+      const fundingDeadline = await chainTime(provider) - age;
+      const datum = {
+        matchId,
+        player0: addresses[0],
+        player1: addresses[1],
+        treasury: PLATFORM_TREASURY,
+        reserveOwner,
+        deposited0: true,
+        deposited1: true,
+        fundingDeadline,
+        judgingStart: fundingDeadline + 360_000,
+        judgingDeadline: fundingDeadline + 960_000,
+      };
+      const tx = await new TxBuilder({ network, provider }).build([
+        output({ address: contract0.address, value: [{ unit: "lovelace", quantity: "6300000" }], datum: { type: "inline", data: matchDatumData(datum) }, label: "testOnlyEscrow" }),
+      ], { payer: wallets[0] });
+      await tx.sign();
+      await tx.submit();
+      await waitForTx(provider, tx.txHash, contract0.address);
+      return { matchId, datum };
     };
-    const claimSeed = await new TxBuilder({ network, provider }).build([
-      output({ address: contract0.address, value: [{ unit: "lovelace", quantity: "6300000" }], datum: { type: "inline", data: matchClaimDatumData(claimDatum) }, label: "testOnlyClaimEscrow" }),
-    ], { payer: wallets[0] });
-    await claimSeed.sign();
-    await claimSeed.submit();
-    await waitForTx(provider, claimSeed.txHash, contract0.address);
-    await waitUntil(provider, claimDatum.judgingStart + 1_000);
 
-    const claim0 = await contract0.claim(claimId, 0, { type: "winner", seat: 0 });
-    await claim0.sign();
-    await claim0.submit();
-    await waitForTx(provider, claim0.txHash, contract0.address);
-    const claim1 = await contract1.claim(claimId, 1, { type: "winner", seat: 0 });
-    await claim1.sign();
-    await claim1.submit();
-    await waitForTx(provider, claim1.txHash, contract0.address);
-    expect((await contract0.findMatch(claimId))?.datum).toMatchObject({
-      claim0: { type: "winner", seat: 0 },
-      claim1: { type: "winner", seat: 0 },
-    });
-    const agreedSettlement = await contract0.settle(claimId);
-    await agreedSettlement.sign();
-    await agreedSettlement.submit();
-    await waitForTx(provider, agreedSettlement.txHash);
-    expect(await contract0.findMatch(claimId)).toBeUndefined();
-
-    const settleId = randomBytes(32).toString("hex");
-    const pastDeadline = await chainTime(provider) - 1_000_000;
-    const settleDatum = {
-      matchId: settleId,
-      player0: addresses[0],
-      player1: addresses[1],
-      treasury: PLATFORM_TREASURY,
-      reserveOwner: 0,
-      deposited0: true,
-      deposited1: true,
-      fundingDeadline: pastDeadline,
-      judgingStart: pastDeadline + 360_000,
-      judgingDeadline: pastDeadline + 960_000,
-      claim0: null,
-      claim1: null,
-    };
-    const seed = await new TxBuilder({ network, provider }).build([
-      output({ address: contract0.address, value: [{ unit: "lovelace", quantity: "6300000" }], datum: { type: "inline", data: matchClaimDatumData(settleDatum) }, label: "testOnlySettledEscrow" }),
-    ], { payer: wallets[0] });
-    await seed.sign();
-    await seed.submit();
-    await waitForTx(provider, seed.txHash, contract0.address);
-
-    const settlement = await contract0.settle(settleId);
+    const winnerEscrow = await seed(0);
+    await waitUntil(provider, winnerEscrow.datum.judgingStart + 1_000);
+    const settlement = await settlementContract.settleServer(winnerEscrow.matchId, { type: "winner", seat: 0 });
     await settlement.sign();
     await settlement.submit();
     await waitForTx(provider, settlement.txHash);
-    const outputs = await provider.fetchUTxOs(settlement.txHash);
-    expect(outputs.some((utxo) => utxo.output.address === PLATFORM_TREASURY && BigInt(utxo.output.amount.find((asset) => asset.unit === "lovelace")?.quantity ?? "0") >= 1_000_000n)).toBe(true);
-    expect(await contract0.findMatch(settleId)).toBeUndefined();
+    expect(await amountAt(settlement.txHash, addresses[0])).toBe(4_000_000n + reserveFor(0, 0));
+    expect(await amountAt(settlement.txHash, addresses[1])).toBe(2_000_000n);
+    expect(await settlementContract.findMatch(winnerEscrow.matchId)).toBeUndefined();
+
+    const drawEscrow = await seed(1);
+    await waitUntil(provider, drawEscrow.datum.judgingStart + 1_000);
+    const draw = await settlementContract.settleServer(drawEscrow.matchId, { type: "draw" });
+    await draw.sign();
+    await draw.submit();
+    await waitForTx(provider, draw.txHash);
+    expect(await amountAt(draw.txHash, addresses[0])).toBe(3_000_000n);
+    expect(await amountAt(draw.txHash, addresses[1])).toBe(3_000_000n + reserveFor(1, 1));
+
+    const timeout = await seed(0, 1_000_000);
+    await waitUntil(provider, timeout.datum.judgingDeadline + 1_000);
+    const timedOut = await contract1.refundAfterTimeout(timeout.matchId);
+    await timedOut.sign();
+    await timedOut.submit();
+    await waitForTx(provider, timedOut.txHash);
+    expect(await amountAt(timedOut.txHash, addresses[0])).toBe(3_000_000n + reserveFor(0, 0));
+    expect(await amountAt(timedOut.txHash, addresses[1])).toBe(3_000_000n);
+    expect(await settlementContract.findMatch(timeout.matchId)).toBeUndefined();
   }, 600_000);
 });

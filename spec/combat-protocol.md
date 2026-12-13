@@ -1,26 +1,26 @@
 # Registro de resultados y posible validación por lote
 
-> Las peleas casuales son off-chain y no ofrecen declaraciones. Ya existe un modo on-chain de prueba con wallet obligatoria y salas separadas; no mueve fondos ni valida combate. Hay un validador Aiken para transición de claims y un builder off-chain para actualizar el datum de un escrow existente; ninguno está conectado al flujo activo. El diseño de fondos está en [funds-in-play.md](funds-in-play.md); creación/depósitos, plazos, refunds, liquidación y tribunal siguen sin implementar.
+> El combate continúa ejecutándose off-chain. El modo on-chain configura funding y settlement decidido por el servidor para Preprod y conserva Yaci local para desarrollo; la Preprod end-to-end aún no está verificada. El contrato fija los destinos en los jugadores y permite refund completo tras timeout. No hay claims de jugadores ni tribunal. Es un prototipo no auditado: solo tADA, nunca ADA real ni Mainnet.
 
 ## Objetivo
 
 Mantener las peleas casuales fuera de la cadena y diseñar un modo separado de peleas on-chain con fondos en juego. La conexión CIP-30 y sus límites están en [wallet.md](wallet.md).
 
-El modo de prueba actual autentica wallets y registra declaraciones. En el futuro modo con fondos en juego, los jugadores deberán aceptar bilateralmente el resultado o solicitar tribunal; la validación determinista del combate debe diseñarse y medirse antes de liquidar fondos. Una firma de wallet no prueba que el resultado sea válido.
+El servidor calcula el resultado de combate y, para el MVP, es la autoridad para decidir el ganador; luego su worker firma y envía la transacción de settlement. El contrato garantiza los importes y destinos, no la justicia del resultado. La clave del operador puede usarse indebidamente para favorecer a un jugador y se acepta ese riesgo de confianza mientras no exista un tribunal.
 
 ## Actores y componentes
 
 - **Jugadores:** invitados y wallets comparten el matchmaking casual; la cola on-chain de prueba exige una wallet testnet autenticada.
-- **Frontend:** separa modos, firma un desafío CIP-30 para entrar a salas on-chain y reserva publicación/tribunal para esas salas.
+- **Frontend:** separa modos, firma el desafío CIP-30 para entrar a salas on-chain, presenta el resultado del servidor y permite pedir refund al vencer el plazo.
 - **Servidor de partida:** valida el modo, autentica la clave de pago antes del matchmaking, separa salas y rechaza que una clave ocupe ambos puestos.
-- **Cardano:** no participa en la simulación. La declaración puede registrarse con metadata; todavía no hay gestión de fondos ni revisión contractual del combate.
-- **Aiken/off-chain:** `on-chain/validators/match_escrow.ak` valida claims inmutables por puesto y `off-chain/src/match-escrow.ts` puede construir esa transición para un UTxO escrow ya existente. No hay creación o depósito de escrow y el builder aún no se usa desde la aplicación; no valida plazos, reembolsos ni liquidación.
+- **Cardano:** no participa en la simulación. Mantiene el escrow y valida settlement/refund; no verifica las acciones ni la justicia del combate.
+- **Aiken/off-chain:** `on-chain/validators/match_escrow.ak` parametriza una clave autorizada de settlement y valida plazos/payouts; `off-chain/src/match-escrow.ts` construye funding, settlement del servidor y refund permissionless.
 
-## Modo on-chain de prueba y declaración
+## Modo on-chain Preprod y settlement
 
-El lobby ofrece salas `onchain` separadas y solo permite entrar tras conectar wallet testnet y firmar el desafío de acceso descrito en [wallet.md](wallet.md). La firma autentica la clave de pago antes de crear sala o cola; no es transacción ni tiene fee. Casual no transmite identidad ni ofrece declaraciones.
+El lobby ofrece salas `onchain` separadas y solo permite entrar tras conectar wallet testnet y firmar el desafío descrito en [wallet.md](wallet.md). Los jugadores depositan 3 ADA cada uno; el combate no empieza hasta que el servidor comprueba ambos depósitos confirmados. Casual no transmite identidad ni comparte ese flujo económico.
 
-Al final, el flujo activo todavía publica `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` como metadata CIP-20 (label `674`) con MeshJS/Yaci. El servidor comprueba la clave autenticada del puesto y rechaza que la misma clave ocupe ambos puestos. El prototipo Aiken no está conectado a esa transacción: su claim requiere gastar y recrear un UTxO con datum inline. Ninguna de estas declaraciones prueba que la pelea ocurrió ni que el resultado sea correcto. No hay depósitos ni liquidación; tribunal sigue deshabilitado.
+Al terminar el combate, el servidor intenta enviar el settlement desde el worker con su wallet dedicada. El validator requiere la firma de esa clave fijada en el script, paga solo a los dos destinos del datum y devuelve íntegramente las garantías; cualquiera puede devolver ambos depósitos después del plazo si el servidor no liquida. La key hash es pública y debe coincidir entre el worker y el build del frontend; la mnemonic permanece solo como secreto del servidor. No hay tribunal: el operador decide el ganador y el contrato no puede verificar que el combate fue justo.
 
 ## Validación completa propuesta (etapa futura)
 
@@ -28,7 +28,7 @@ Al final, el flujo activo todavía publica `crypto-fighter/claim/v1|<matchId>|pl
 2. Jugar en el servidor por WebSocket; Cardano no participa en cada frame ni movimiento.
 3. Presentar un registro compacto de intenciones.
 4. Un validator reproduce las reglas y deriva el resultado. Esto solo se implementará si el replay cabe en límites de tamaño y ejecución y se resuelve cómo detectar omisiones o alteraciones del servidor.
-5. El diseño de fases y liquidación de fondos en juego está registrado en [funds-in-play.md](funds-in-play.md); sus decisiones abiertas deben cerrarse antes de implementar escrow o liquidación.
+5. El diseño de fases y liquidación de fondos en juego está registrado en [funds-in-play.md](funds-in-play.md); sus decisiones abiertas deben cerrarse antes de habilitar depósitos en Preprod.
 
 ## Modelo de combate
 
@@ -61,7 +61,7 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 - Garantía de resistencia total a trampas sin protocolo de autenticidad/disputa.
 - NFTs con propiedades dinámicas o metadatos externos usados como fuente de verdad.
 - Matchmaking competitivo/persistente, ranking y economía de tokens. El matchmaking casual local está implementado y documentado en [matchmaking.md](matchmaking.md); queda fuera de este protocolo.
-- Fondos en juego, garantía, liquidación y tribunal: su diseño inicial está en [funds-in-play.md](funds-in-play.md), pero aún no está completo ni implementado.
+- Tribunal o validación trustless del resultado: el escrow y settlement MVP Preprod/Yaci están descritos en [funds-in-play.md](funds-in-play.md), pero dependen de la decisión del servidor y no prueban la justicia del combate.
 
 ## Pendientes para una validación completa
 
@@ -76,7 +76,7 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 
 ## Plan de laboratorio
 
-1. Especificar cómo se comprometen los fondos y la garantía, cómo se confirma bilateralmente el resultado y qué ocurre ante timeout o tribunal.
+1. Si se requiere reducir la confianza en el servidor, diseñar autenticidad de acciones y disputa aparte del settlement MVP descrito en `funds-in-play.md`.
 2. Alinear una simulación de referencia con el combate real y añadir tests deterministas antes de trasladar reglas a Aiken.
-3. Medir tamaño y costo de replay con registros crecientes en Yaci; confirmar cualquier soporte de red pública en preprod.
+3. Medir tamaño y costo de replay con registros crecientes en Yaci; medir también fees y confirmación en Preprod.
 4. Con esos resultados, decidir si validar el resultado completo es viable y cerrar reglas de autenticidad, fallos y disputa.
