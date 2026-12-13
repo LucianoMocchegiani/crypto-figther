@@ -157,11 +157,10 @@ function movePlayer(player, input, tick) {
     player.vx = 0;
   }
 
-  if (player.grounded && (player.x < LAB.mainPlatform.minX || player.x > LAB.mainPlatform.maxX)) {
-    player.grounded = false;
-  }
   const oldY = player.y;
   player.x += player.vx;
+  const { minX, maxX } = player.y === LAB.upperPlatform.y ? LAB.upperPlatform : LAB.mainPlatform;
+  if (player.grounded && (player.x < minX || player.x > maxX)) player.grounded = false;
   if (!player.grounded) {
     player.vy -= input.down ? LAB.fastFallGravity : LAB.gravity;
     player.y += player.vy;

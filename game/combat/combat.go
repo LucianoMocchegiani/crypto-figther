@@ -246,11 +246,15 @@ func (m *Match) movePlayer(p *Player, in Input, t int) {
 	} else if t >= p.hitstunUntil && !defending {
 		p.vx = 0
 	}
-	if p.Grounded && (p.X < mainMinX || p.X > mainMaxX) {
-		p.Grounded = false
-	}
 	oldY := p.Y
 	p.X += p.vx
+	minX, maxX := mainMinX, mainMaxX
+	if p.Y == upperY {
+		minX, maxX = upperMinX, upperMaxX
+	}
+	if p.Grounded && (p.X < minX || p.X > maxX) {
+		p.Grounded = false
+	}
 	if !p.Grounded {
 		if in.Down {
 			p.vy -= fastFallGravity
