@@ -1,3 +1,4 @@
+import { deserializeDatum, pubKeyAddress, serializeAddressObj, serializeData } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +8,7 @@ import {
   type SettingsRef,
 } from "./contract.js";
 import { settingsRefFor } from "./settings.js";
+import { decodeMatchClaimDatum, matchClaimDatumData } from "./match-escrow.js";
 
 // The blueprint is bundled before tests run (the npm "pretest" hook calls
 // scripts/bundle-blueprint.mjs), so these run only once the on-chain component
@@ -70,4 +72,28 @@ describe("GiftCard off-chain", () => {
     expect(b.policyId).toBe(a.policyId);
     expect(b.redeemAddress).not.toBe(a.redeemAddress);
   });
+});
+
+it("round-trips MatchDatum claims in the validator's seat/outcome encoding", () => {
+  const datum = {
+    matchId: "a".repeat(64),
+    player0: serializeAddressObj(pubKeyAddress("0".repeat(56)), 0),
+    player1: serializeAddressObj(pubKeyAddress("1".repeat(56)), 0),
+    treasury: serializeAddressObj(pubKeyAddress("2".repeat(56)), 0),
+    reserveOwner: 0 as const,
+    deposited0: true,
+    deposited1: true,
+    fundingDeadline: 1_000_000,
+    judgingStart: 1_360_000,
+    judgingDeadline: 1_960_000,
+    claim0: { type: "winner" as const, seat: 1 as const },
+    claim1: { type: "draw" as const },
+  };
+  const encoded = serializeData(matchClaimDatumData(datum));
+  expect(decodeMatchClaimDatum(encoded)).toEqual(datum);
+  const data = deserializeDatum<{ fields: { constructor: number }[] }>(encoded);
+  expect(data.fields[5].constructor).toBe(1n);
+  expect(data.fields[6].constructor).toBe(1n);
+  expect(() => matchClaimDatumData({ ...datum, player1: datum.player0 })).toThrow(/distintas/);
+  expect(() => matchClaimDatumData({ ...datum, claim0: { type: "winner", seat: 2 } as never })).toThrow(/resultado/);
 });

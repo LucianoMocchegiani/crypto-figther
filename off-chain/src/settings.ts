@@ -3,7 +3,6 @@ import {
   type Data,
   deserializeAddress,
   deserializeDatum,
-  type IFetcher,
   mConStr0,
   mConStr1,
   networkConfig,
@@ -27,6 +26,8 @@ import {
 } from "@contracts-library/meshjs";
 
 import { findSettingsUtxo, type GiftCardProvider, type SettingsRef } from "./contract.js";
+import { chainTime } from "./chain.js";
+export { chainTime, resolveYaciNetwork } from "./chain.js";
 
 // Version note: @contracts-library/meshjs (package.json) ships the Settings
 // validator that the on-chain code reads through contracts-library-aiken
@@ -53,10 +54,6 @@ export const PROPOSE_TTL_MS = 180_000;
  * from it never start ahead of the slot the node checks them against, as the
  * local clock can while the next block is pending.
  */
-export async function chainTime(fetcher: IFetcher): Promise<number> {
-  const block = await fetcher.get("blocks/latest");
-  return Number(block.time) * 1000;
-}
 
 /**
  * Everything needed to re-derive a Settings instance: its one-shot seed UTxO,

@@ -19,13 +19,13 @@ A phase deadline is not itself an on-chain action: Cardano contracts do not wake
 
 ## Step 1 design: terms, funds-in-play, and guarantee
 
-The 2-minute limit is the current proposed maximum; it starts only when both players have been assigned to the on-chain room, not while either player is waiting in matchmaking.
+The 2-minute limit starts only when both players have been assigned to an on-chain room, not while either player is waiting for a rival. The first implementation is restricted to the local Yaci devnet; it must reject Preview, Preprod, and Mainnet configuration. Each player locks exactly 1 ADA of funds-in-play plus a 2 ADA guarantee (3 ADA total), in addition to paying their own transaction fees from wallet inputs. The player who initializes the inline-datum escrow also funds a 300,000-lovelace minimum-UTxO reserve (3.3 ADA total at initialization); this reserve is returned to that player when the escrow closes and is not a platform fee. It is based on the current local Yaci estimate of 2.25844 ADA and must be revalidated against actual network parameters before any other network is supported.
 
 ### Required flow
 
-1. The room publishes one canonical set of terms: network, match ID, terms version, each player's funds-in-play amount, each player's guarantee, and the funding deadline. Amounts are denominated in lovelace and must be identical for both seats.
-2. Both players review and accept the same terms. A different amount, network, version, or deadline means the terms do not match and funding cannot proceed. Each player's own on-chain deposit transaction is their acceptance and funding; a client-side flag or server message alone is not consent.
-3. Each wallet submits its own deposit transaction to the match escrow. Deposits may arrive in either order, but each transaction must bind the deposit to this match, seat, participant payment credential, and exact agreed amounts. Neither player nor the game server may redirect the other player's refund.
+1. The room publishes one canonical set of terms: local Yaci network, match ID, terms version, 1,000,000 lovelace funds-in-play per player, 2,000,000 lovelace guarantee per player, 3,000,000 lovelace economic deposit per player, a 300,000-lovelace inline-datum reserve paid by the initializer, and the funding deadline.
+2. Both players review and accept the same terms. A different amount, network, version, or deadline means the terms do not match and funding cannot proceed. Each player's own on-chain deposit transaction is their acceptance; a browser flag or server message alone is not consent.
+3. The initializer creates the inline-datum escrow and funds the additional 300,000-lovelace reserve; the second wallet submits its 3,000,000-lovelace economic deposit. The reserve owner is fixed in the datum and receives it back on every terminal path. Each deposit binds this match, seat, participant payment credential, and exact agreed amounts; neither player nor the game server may redirect the other player's refund.
 4. A deposit is `pending` until observed on-chain; wallet approval or transaction submission alone does not count as funded. The UI must show per-player states (`not started`, `pending`, `confirmed`) and the shared deadline.
 5. Preparation begins only after both exact deposits are confirmed and the escrow state matches the accepted terms. The contract, not a browser timer or server-side flag, must enforce this gate.
 
@@ -39,7 +39,7 @@ The 2-minute limit is the current proposed maximum; it starts only when both pla
 
 ### Still open for this phase
 
-- Exact funds-in-play and guarantee values, and whether players select from fixed presets or a match is created with one fixed preset.
+- The current Yaci prototype uses fixed amounts of 1 ADA funds-in-play and 2 ADA guarantee per player; configurable presets are not part of this design. The guarantee supports silence settlement only while the actual settlement fee is at most 500,000 lovelace (4 × F ≤ 2 ADA).
 - The Cardano-specific acceptance/deposit transaction and datum/redeemer format, network confirmation policy, and maximum time allowance suitable for public-network block timing.
 - Whether the initial 2-minute timeout remains sufficient once wallet prompts, transaction fees, and network confirmation are measured. Do not extend or shorten it without testing and updating the terms.
 
@@ -70,24 +70,29 @@ The future funded mode's 2-minute preparation phase starts only after the contra
 
 ## Agreed outcome intent
 
-- **Both players confirm the same result:** pay the winner the funds-in-play amount according to the final contract terms and return both guarantees. Exact amounts and settlement fees remain open.
-- **Cheating is established by a future tribunal:** use the cheater's guarantee to reimburse the reporting player for the tribunal cost, add compensation for that player's transaction fees, and send the remainder of that guarantee to the platform's future raffle/prize pool. This is an intended policy, not an implemented payout. The tribunal outcome, fee source, and behavior when the guarantee is insufficient remain open.
-- **Neither player responds during judging:** declare a draw, deduct only the applicable fees from the guarantees, return the funds-in-play to each player, and return the remaining guarantees. Fee amounts, recipient, and execution cost are not yet defined.
-- **A tribunal is requested:** keep escrow locked until a future tribunal process resolves it. The current tribunal button remains disabled; no tribunal request or real-fund deposit is enabled by this design.
+The following rules are approved for a local-Yaci-only implementation; they do not authorize Preview, Preprod, or Mainnet deposits.
+
+- **Both players confirm the same result:** pay the winner both 1 ADA funds-in-play amounts (2 ADA total), and deduct `2 × F` from each player's 2 ADA guarantee (`4 × F` total). The actual settlement transaction fee `F` is paid from that total; the remaining `3 × F` is platform revenue. The winner still pays their own deposit fee.
+- **Exactly one player responds, or the players confirm conflicting results:** refund each player's 1 ADA funds-in-play and 2 ADA guarantee in full. Tribunal remains disabled and there is no penalty or platform charge in this case; the settlement transaction fee is paid by its submitter outside the escrow.
+- **Neither player responds during the 10-minute judging period:** declare a draw and return each player's 1 ADA funds-in-play. Deduct `4 × F` from each player's 2 ADA guarantee (`8 × F` total); the actual timeout-settlement transaction fee `F` is paid from that total, and the remaining `7 × F` is platform revenue. Return the remaining guarantees. The validator must reject settlement if the charge exceeds either player's guarantee. Any revenue too small for a valid output must go through a pre-seeded accumulator and be forwarded to the configured platform-revenue address once minimum-UTxO requirements are met.
+- **Cheating is established by a future tribunal:** use the cheater's guarantee to reimburse the reporting player for the tribunal cost, add compensation for that player's transaction fees, and send any remainder to the platform-revenue address. This remains unimplemented; raffle allocations are deferred.
+- **A tribunal is requested:** the current tribunal button remains disabled. Until a dispute-resolution path exists, the implementation must not accept funds for a flow where a tribunal can be invoked.
+
+`F` means the fee field of the single final settlement transaction. For the two chargeable outcomes above, the escrow funds that transaction fee from its inputs; it is not also paid separately by the submitter. Charges are per player, while the actual fee is paid only once: therefore revenue is the combined per-player charges minus the actual fee. The builder must calculate the final fee and charge together, and the validator must verify the fee, deductions, and outputs. The charge is based on the final transaction's actual fee, not an estimate or a claim to reimburse historical fees that the validator cannot discover trustlessly. Reject settlement if the per-player charge exceeds that player's remaining guarantee (so normal settlement requires `2 × F ≤ 2 ADA` and bilateral silence requires `4 × F ≤ 2 ADA`).
+
+For this Yaci-only version, configure one explicit platform-treasury address and commit it immutably to each escrow instance. Use the address already provided (`addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem`) as the sole destination for platform revenue and any future tribunal remainder. Do not split or route funds to a raffle pool yet; revisit prize-pool allocation separately. Revenue below minimum UTxO must be added to a pre-seeded accumulator; the accumulator's seed and any ADA reserved to maintain its minimum are not fees or revenue.
 
 ## Equipment in the first presentation
 
 The preparation design above reuses the existing visual wardrobe and its server-validated, frozen loadout. This is not owned inventory or combat-stat equipment; gameplay-affecting equipment remains out of scope until separately defined.
 
-## Decisions still required before implementation with real funds
+## Implementation and release boundaries
 
-1. The funds-in-play and guarantee amounts; whether they are fixed or selected from a bounded set; and the exact terms both wallets accept/sign.
-2. The timeout policy is drafted above (cancel, no combat, refund confirmed deposits to their original players, submitter pays the refund fee); validate its contract implementation and decide confirmation depth/reorganization handling before real funds.
-3. Confirm the proposed full 2-minute preparation window (without early-ready advance), and define disconnect/leave behavior in every funded phase.
-4. The unilateral judging timeout: what happens if exactly one player responds, and whether the earlier 15-minute non-response rule is replaced by the 10-minute judging limit.
-5. Tribunal fee, who initially pays it, exact transaction-fee compensation, the raffle-pool destination, and insufficient-guarantee handling.
-6. Tribunal outcomes when no cheating is established, the evidence is inconclusive, players report conflicting results, or the fight ends in a draw.
-7. How a tribunal can establish cheating from verifiable match evidence. A Cardano validator cannot inspect an off-chain fight by itself; the evidence format, validator, and trust model must be designed and tested before escrow can safely settle.
-8. Handling of chain reorganizations, late/invalid deposits, server outage, and submission of each refund or settlement transaction.
+1. The first implementation is Yaci-local only and must fail closed unless it can prove the wallet's UTxOs are on the configured local Yaci chain. CIP-30's testnet network ID by itself cannot distinguish Yaci from Preview or Preprod.
+2. The 2-minute preparation, 1-minute countdown, 3-minute combat, and 10-minute judging windows are fixed. Settlement must be contract-validated; a server timeout or client assertion cannot release funds.
+3. The provided platform-treasury address must be configured and validated for local Yaci before a match can accept deposits; it is committed in the escrow terms. All current revenue routes there; no raffle-pool address or split is used. No default/operator key is embedded in the app.
+4. Funding timeout refunds confirmed deposits only to their original wallet credentials. Late deposits cannot restart a match. Exact chain confirmation/reorganization behavior and reliable recovery after server outage must pass local integration tests before any public testnet use.
+5. This initial implementation has no functional tribunal. Conflicting results and unilateral response refund both players fully. If cheating is suspected, funds cannot be moved by an unavailable tribunal action; do not describe it as resolved.
+6. The cheating-reimbursement policy is future scope and still needs tribunal fee, compensation calculation, insufficient-guarantee handling, and resolution for inconclusive/no-cheating outcomes.
 
-Until these are specified, this document records intent only. Do not describe the test mode as a real-money game or accept real funds.
+Even after local Yaci tests pass, this prototype must not be described as a real-money game or enabled on Preview, Preprod, or Mainnet. A public deployment requires a separate security review/audit and explicit network-configuration changes.

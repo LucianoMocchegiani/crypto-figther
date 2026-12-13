@@ -18,9 +18,9 @@
 
 ## Declaraciones de resultado
 
-- Al finalizar una sala on-chain, la declaración firma `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` y puede publicarse como metadata CIP-20 (label `674`) usando MeshJS y Yaci.
+- El flujo activo al finalizar una sala on-chain firma `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` y lo publica como metadata CIP-20 (label `674`) con MeshJS/Yaci.
 - La declaración debe usar la misma clave que autenticó la entrada a la sala. El server rechaza una clave distinta o la misma clave de pago en ambos puestos.
-- La transacción registra metadata y devuelve el cambio a la wallet; no bloquea fondos, no paga al ganador y no valida la pelea. Tribunal está visible pero deshabilitado.
+- El validador Aiken y el builder off-chain registran un claim inmutable en el datum de un UTxO escrow existente. La pantalla de resultado ofrece `Registrar claim en escrow`, pero exige que un escrow ya esté creado y financiado en Yaci local; esta UI aún no inicia depósitos. La publicación de metadata sigue disponible aparte y no equivale a un claim ni liquida fondos. Tribunal sigue deshabilitado.
 
 ## Límites de confianza
 

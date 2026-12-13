@@ -8,4 +8,6 @@
 // "crypto-fighter-off-chain/node" subpath so they never reach a browser
 // bundle.
 export * from "./contract.js";
+export * from "./match-escrow.js";
 export * from "./settings.js";
+export * from "./yaci-provider.js";

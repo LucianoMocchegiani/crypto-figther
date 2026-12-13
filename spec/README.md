@@ -25,10 +25,11 @@ against: if the code and the spec disagree, one of them is wrong.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project; it is still the implementation currently in the repository.
 - [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
-- [`funds-in-play.md`](funds-in-play.md): proposed match phases, escrow intent, and unresolved settlement rules; not implemented.
+- [`funds-in-play.md`](funds-in-play.md): approved local-Yaci economic rules and escrow design; escrow and settlement are not implemented.
 - [`combat-rules.md`](combat-rules.md): extracted draft for the proposed combat
   rules, arena, attacks, and tick resolution; not a claim about current runtime behavior.
-- [`character-appearance.md`](character-appearance.md): proposed body presets, wardrobe, match presentation, and wallet trust boundaries.
+- [`character-appearance.md`](character-appearance.md): body presets, equipment appearance, match presentation, and wallet trust boundaries.
+- [`ui-ux.md`](ui-ux.md): proposed game hub navigation, equipment/inventory, upcoming views, help, activity, and accessibility.
 - [`matchmaking.md`](matchmaking.md): implemented in-memory off-chain room allocation,
   shared by guest and locally connected wallet clients.
 - [`wallet.md`](wallet.md): CIP-30 connection, on-chain-only declaration prototype, and trust boundaries.

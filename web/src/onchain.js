@@ -1,8 +1,8 @@
 import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
-// shortcut: targets only local Yaci Compose, make configurable when supporting other environments.
-const YACI_INDEXER_URL = "http://localhost:18080/api/v1/";
+const CONFIG = import.meta.env ?? {};
+const YACI_INDEXER_URL = CONFIG.VITE_YACI_INDEXER_URL || "http://localhost:18080/api/v1/";
 
 function resultClaim(match) {
   if (!match?.done || !/^[0-9a-f]{64}$/.test(match.matchId ?? "")) throw new Error("La partida no tiene un identificador final válido.");
@@ -19,6 +19,86 @@ export function resultClaimMessage(match, playerId) {
 
 export function signResultClaim(wallet, match, playerId) {
   return signMessage(wallet, resultClaimMessage(match, playerId));
+}
+
+export function matchClaimOutcome(match) {
+  return resultClaim(match) === "draw" ? { type: "draw" } : { type: "winner", seat: match.result.winner };
+}
+
+async function matchEscrowForWallet(wallet) {
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba solo permite wallets en una red testnet.");
+  const { MatchEscrowClaims, PLATFORM_TREASURY, resolveYaciNetwork, YaciDevnetProvider } = await import("crypto-fighter-off-chain/escrow");
+  const provider = new YaciDevnetProvider(YACI_INDEXER_URL);
+  const address = await wallet.getChangeAddress();
+  if (!hasSharedWalletUtxo(await wallet.getUtxos(), await provider.fetchAddressUTxOs(address))) {
+    throw new Error("No se pudo confirmar que la wallet esté conectada a Yaci local.");
+  }
+  const treasury = CONFIG.VITE_PLATFORM_TREASURY || PLATFORM_TREASURY;
+  const escrow = new MatchEscrowClaims({ provider, network: await resolveYaciNetwork(provider), wallet, treasury });
+  return { provider, escrow };
+}
+
+export async function matchFundingStatus(wallet, matchId) {
+  const { escrow } = await matchEscrowForWallet(wallet);
+  const found = await escrow.findMatch(matchId);
+  if (!found) return null;
+  const lovelace = found.utxo.output.amount.find(({ unit }) => unit === "lovelace")?.quantity ?? "0";
+  return { ...found.datum, lovelace };
+}
+
+export async function submitMatchFunding(wallet, match, playerId) {
+  const { escrow } = await matchEscrowForWallet(wallet);
+  const found = await escrow.findMatch(match.matchId);
+  let transaction;
+  if (!found) {
+    if (!match.walletAddresses?.every(Boolean)) throw new Error("Faltan las direcciones autenticadas de ambos puestos.");
+    transaction = await escrow.initialize({
+      matchId: match.matchId,
+      player0: match.walletAddresses[0],
+      player1: match.walletAddresses[1],
+      treasury: escrow.treasury,
+      seat: playerId,
+      fundingDeadline: match.deadline,
+    });
+  } else {
+    const terms = {
+      player0: found.datum.player0,
+      player1: found.datum.player1,
+      treasury: found.datum.treasury,
+      fundingDeadline: found.datum.fundingDeadline,
+    };
+    transaction = await escrow.deposit(match.matchId, playerId, terms);
+  }
+  await transaction.sign();
+  return transaction.submit();
+}
+
+export async function refundMatchFunding(wallet, matchId) {
+  const { escrow } = await matchEscrowForWallet(wallet);
+  const transaction = await escrow.refundFunding(matchId);
+  await transaction.sign();
+  return transaction.submit();
+}
+
+export async function settleMatch(wallet, matchId) {
+  const { escrow } = await matchEscrowForWallet(wallet);
+  const transaction = await escrow.settle(matchId);
+  await transaction.sign();
+  return transaction.submit();
+}
+
+export async function submitMatchClaim(wallet, match, playerId) {
+  const { provider, escrow } = await matchEscrowForWallet(wallet);
+  const { chainTime } = await import("crypto-fighter-off-chain/escrow");
+  const found = await escrow.findMatch(match.matchId);
+  if (!found) throw new Error("No existe un escrow financiado para esta partida en Yaci local.");
+  const claim = playerId === 0 ? found.datum.claim0 : found.datum.claim1;
+  if (claim !== null) throw new Error("Este puesto ya registró su claim.");
+  const now = await chainTime(provider);
+  if (now <= found.datum.judgingStart || now >= found.datum.judgingDeadline) throw new Error("El período para registrar claims no está abierto.");
+  const transaction = await escrow.claim(match.matchId, playerId, matchClaimOutcome(match));
+  await transaction.sign();
+  return transaction.submit();
 }
 
 export function resultDeclarationMetadata(match, playerId, proof) {

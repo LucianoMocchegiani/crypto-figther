@@ -1,29 +1,44 @@
 services:
   game-server:
-    build:
-      context: .
-      dockerfile: game/server/Dockerfile
+    image: ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
     environment:
       PORT: "8080"
       MAX_ROOMS: "32"
-      ALLOWED_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
+      ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem}"
     ports:
       - "8080:8080"
+    depends_on:
+      - escrow-observer
+    restart: unless-stopped
 
   web:
-    build:
-      context: .
-      dockerfile: web/Dockerfile
+    image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
     depends_on:
       - game-server
     ports:
       - "5173:80"
+    restart: unless-stopped
+
+  escrow-observer:
+    image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+    depends_on:
+      - yaci
+    environment:
+      INDEXER_URL: "http://yaci:8080/api/v1/"
+      ESCROW_OBSERVER_PORT: "8090"
+    restart: unless-stopped
 
   yaci:
     image: bloxbean/yaci-cli:0.10.6
-    profiles: [devnet]
-    entrypoint: ["bash", "/app/yaci-cli.sh"]
-    command: ["create-node", "-o", "--start"]
+    entrypoint:
+      - bash
+      - /app/yaci-cli.sh
+    command:
+      - create-node
+      - -o
+      - --start
     environment:
       yaci_store_enabled: "true"
       ogmios_enabled: "true"
@@ -37,21 +52,25 @@ services:
       - "127.0.0.1:1337:1337"
     volumes:
       - yaci-data:/clusters
+    restart: unless-stopped
 
   yaci-viewer:
     image: node:22-slim
-    profiles: [devnet]
     depends_on:
       - yaci
-    command: ["sh", "-c", "npx --yes --package @bloxbean/yaci-viewer yaci-viewer"]
+    command:
+      - sh
+      - -c
+      - npx --yes --package @bloxbean/yaci-viewer yaci-viewer
     environment:
-      PUBLIC_INDEXER_BASE_URL: http://yaci:8080/api/v1
-      PUBLIC_INDEXER_CLIENT_BASE_URL: http://localhost:18080/api/v1
-      PUBLIC_INDEXER_WS_URL: ws://localhost:18080/ws/liveblocks
+      PUBLIC_INDEXER_BASE_URL: "http://yaci:8080/api/v1"
+      PUBLIC_INDEXER_CLIENT_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_WS_URL: "ws://localhost:18080/ws/liveblocks"
       PORT: "3000"
-      HOST: 0.0.0.0
+      HOST: "0.0.0.0"
     ports:
       - "127.0.0.1:5174:3000"
+    restart: unless-stopped
 
 volumes:
   yaci-data:

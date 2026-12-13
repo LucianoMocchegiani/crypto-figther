@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { MeshWallet } from "@meshsdk/core";
+import { YaciDevnetProvider } from "./yaci-provider.js";
 import { describe, expect, it } from "vitest";
 
 import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
@@ -73,7 +74,7 @@ async function poll<T>(
 
 (canRun ? describe : describe.skip)("GiftCard + Settings on a Yaci devnet", () => {
   it("redeems only while the protocol is not paused", async () => {
-    const provider = new YaciProvider(indexerUrl, adminUrl);
+    const provider = new YaciDevnetProvider(indexerUrl, adminUrl);
 
     // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
     // it. (brew() returns the mnemonic words; tolerate string or string[].)
