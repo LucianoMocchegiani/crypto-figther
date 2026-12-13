@@ -48,13 +48,15 @@ See [funds-in-play design](spec/funds-in-play.md) and [ADA-collateral lending de
 ## Project docs
 
 - [Hackathon delivery checklist](consigna-entrega.md)
+- [Hackathon rules overview (English translation)](reglas-hackaton.md)
+- [System architecture](docs/architecture.md)
 - [Result declarations and future combat validation](spec/combat-protocol.md)
 - [Cardano wallet and local result flow](spec/wallet.md)
 - [Combat rules design draft](spec/combat-rules.md)
 - [Casual and on-chain test matchmaking](spec/matchmaking.md)
 - [Game architecture and local run](game/README.md)
 
-## Architecture
+## Repository layout
 
 ```
 crypto-fighter/
@@ -65,6 +67,7 @@ crypto-fighter/
 ├── devnet/                     # Yaci DevKit local development network
 ├── blueprint/                  # CIP-57 Plutus blueprint
 ├── spec/                       # Protocol and feature specifications
+├── docs/                       # System architecture and project documentation
 └── README.md
 ```
 
@@ -114,7 +117,7 @@ docker compose --env-file .env.local up -d web escrow-observer
 Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `.env.local` for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
 ```sh
-node --input-type=module -e "import { config } from 'dotenv'; import { MeshWallet, deserializeAddress } from '@meshsdk/core'; config({ path: '../.env.local' }); const wallet = new MeshWallet({ networkId: 0, key: { type: 'mnemonic', words: process.env.SETTLEMENT_MNEMONIC.trim().split(/\s+/) } }); await wallet.init(); console.log(deserializeAddress(await wallet.getChangeAddress()).pubKeyHash);"
+node --input-type=module -e "import { config } from 'dotenv'; import { MeshWallet, deserializeAddress } from '@meshsdk/core'; config({ path: '../.env.local' }); const wallet = new MeshWallet({ networkId: 0, key: { type: 'mnemonic', words: process.env.SETTLEMENT_MNEMONIC.trim().split(/\\s+/) } }); await wallet.init(); console.log(deserializeAddress(await wallet.getChangeAddress()).pubKeyHash);"
 ```
 
 The worker checks that the mnemonic derives the configured hash at startup and needs Preprod tADA separately for transaction fees. The CIP-30 player wallets must also be on Preprod and funded with test ADA. Create a dedicated throwaway wallet; do not use a mainnet wallet or a phrase protecting real funds, and never paste the phrase into chat, logs, shell history, `VITE_*`, or Git.
