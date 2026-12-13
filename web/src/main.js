@@ -327,7 +327,8 @@ function renderFundingControls() {
   const mayDeposit = match.phase === "funding" && datum && !ownDeposited;
   fundMatchButton.hidden = !(mayCreate || mayDeposit);
   fundMatchButton.disabled = fundingBusy;
-  fundMatchButton.textContent = mayCreate ? "Crear escrow · aportar 3,3 ADA + fee" : "Aportar 3 ADA + fee";
+  fundMatchButton.setAttribute("aria-busy", String(fundingBusy));
+  fundMatchButton.textContent = fundingBusy ? "Procesando depósito…" : mayCreate ? "Crear escrow · aportar 3,3 ADA + fee" : "Aportar 3 ADA + fee";
   refundFundingButton.hidden = match.phase !== "cancelled" || !datum || !ownDeposited;
   refundFundingButton.disabled = fundingBusy;
   if (Date.now() - lastFundingPoll > 2000) void refreshFundingStatus();
