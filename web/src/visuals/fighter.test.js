@@ -14,13 +14,15 @@ test("fighter renders, follows combat state, and disposes its scene objects", ()
   const crest = fighter.root.getObjectByName("fighter-crest");
   const clothes = fighter.root.getObjectByName("wardrobe-clothes");
   const rootScale = fighter.root.scale.clone();
-  fighter.setLoadout({ body: "feminine", head: "horns", torso: "jacket", legs: "greaves", accessory: "pauldron" });
+  fighter.setLoadout({ body: "feminine", head: "horns", torso: "jacket", legs: "greaves", accessory: "wings", weapon: "sunblade", jewelry: "moon-pendant" });
   assert.equal(horns.visible, true);
   assert.equal(crest.visible, false);
   assert.equal(clothes.getObjectByName("wardrobe-jacket").visible, true);
   assert.equal(clothes.getObjectByName("wardrobe-tunic").visible, false);
   assert.equal(clothes.getObjectByName("wardrobe-greaves").visible, true);
-  assert.equal(fighter.root.getObjectByName("wardrobe-pauldron").visible, true);
+  assert.equal(fighter.root.getObjectByName("wardrobe-wings").visible, true);
+  assert.equal(fighter.root.getObjectByName("wardrobe-sunblade").visible, true);
+  assert.equal(fighter.root.getObjectByName("wardrobe-moon-pendant").visible, true);
   assert.deepEqual(fighter.root.scale.toArray(), rootScale.toArray());
   fighter.setLoadout({ body: "masculine", head: "crest", torso: null, legs: null, accessory: null });
   assert.equal(horns.visible, false);
@@ -28,6 +30,9 @@ test("fighter renders, follows combat state, and disposes its scene objects", ()
   assert.equal(clothes.getObjectByName("wardrobe-jacket").visible, false);
   assert.equal(clothes.getObjectByName("wardrobe-pants").visible, false);
   assert.equal(fighter.root.getObjectByName("wardrobe-cape").visible, false);
+  assert.equal(fighter.root.getObjectByName("wardrobe-wings").visible, false);
+  assert.equal(fighter.root.getObjectByName("wardrobe-moon-pendant").visible, false);
+  assert.equal(fighter.root.getObjectByName("wardrobe-sunblade").visible, false);
 
   fighter.update({ id: 0, x: -2_000, y: 1_000, facing: -1, grounded: false, defending: true }, 0.05, 1);
   assert.ok(fighter.root.position.x < 0);

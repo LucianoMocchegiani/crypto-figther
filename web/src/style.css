@@ -366,6 +366,9 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
 .item-art { display: grid; width: 100%; min-height: 76px; place-items: center; border-radius: 5px; background: radial-gradient(ellipse, #315073, #121e34); color: var(--cyan); font-size: 34px; }
 .scout-art { background: radial-gradient(ellipse, #5b3e34, #211b2d); color: var(--orange); }
 .cape-art { background: radial-gradient(ellipse, #353b60, #15182d); color: #c7a5ff; }
+.wings-art { background: radial-gradient(ellipse, #3b5670, #15182d); color: #9fe9ff; }
+.weapon-art { background: radial-gradient(ellipse, #745c32, #211b2d); color: #ffdb75; }
+.jewelry-art { background: radial-gradient(ellipse, #4b3e70, #15182d); color: #d8b8ff; }
 .equipment-message { min-height: 20px; margin: 12px 0 0; color: #b5c4db; font-size: 12px; line-height: 1.5; }
 .coming-soon { display: grid; align-content: center; justify-items: start; min-height: 420px; }
 .coming-soon > .eyebrow { color: var(--orange); }

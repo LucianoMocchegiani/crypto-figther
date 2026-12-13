@@ -12,6 +12,12 @@ test("equipment only applies catalog items to compatible slots and preserves bod
     ...feminine, head: "horns", torso: "jacket", legs: "greaves",
   });
   assert.deepEqual(unequipSlot({ ...feminine, accessory: "cape" }, "cape"), { ...feminine, accessory: null });
+  assert.equal(equipItem(feminine, "cape", "wings").accessory, "wings");
+  assert.equal(equipItem(feminine, "weapon", "sunblade").weapon, "sunblade");
+  assert.equal(equipItem(feminine, "jewelry", "moon-pendant").jewelry, "moon-pendant");
+  assert.equal(equipItem(feminine, "jewelry", "sunblade"), null);
+  assert.equal(unequipSlot({ ...feminine, weapon: "sunblade" }, "weapon").weapon, null);
+  assert.equal(unequipSlot({ ...feminine, jewelry: "moon-pendant" }, "jewelry").jewelry, null);
 });
 
 test("completed match record stores only local result details and is capped to 50 entries", () => {
