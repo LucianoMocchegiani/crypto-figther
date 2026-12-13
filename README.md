@@ -39,6 +39,24 @@ just clean    # Remove build artifacts
 
 When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
 
+## Deploy the game against Cardano Preprod
+
+The production Compose stack uses Demeter's Blockfrost-compatible Preprod API for both the browser's chain requests (proxied by Nginx so the key is not bundled into JavaScript) and the escrow observer. Yaci remains available only as the local development stack.
+
+On the VPS, create an ignored secret file from the template and enter the Demeter Preprod key:
+
+```sh
+cp .env.example .env.local
+# Edit .env.local; never commit it or paste the key into VITE_* settings.
+chmod 600 .env.local
+docker compose --env-file .env.local pull web escrow-observer
+docker compose --env-file .env.local up -d web escrow-observer
+```
+
+Push the image changes to `develop` first so the image-publishing workflow has refreshed the `:develop` tags. Verify the observer starts with `docker compose --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. The CIP-30 wallet must also be set to Preprod and funded with test ADA. Do not use a mainnet wallet or a real seed phrase.
+
+The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed. Confirm with hackathon organizers that Demeter is accepted where the rule says Blockfrost or Koios.
+
 ## On-chain: Aiken
 
 The `on-chain/` directory contains the smart contract logic written in Aiken.

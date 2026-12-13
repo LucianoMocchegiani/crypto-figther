@@ -1,16 +1,11 @@
 import { createServer } from "node:http";
 import { config as loadDotenv } from "dotenv";
-import { YaciDevnetProvider } from "./yaci-provider.js";
-import { resolveYaciNetwork } from "./chain.js";
+import { observerConnection } from "./observer-provider.js";
 import { findMatchEscrow } from "./match-escrow.js";
 
 loadDotenv({ path: "../.env", override: false });
-const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
-if (!indexerUrl) throw new Error("INDEXER_URL is required; public providers are disabled.");
-const host = new URL(indexerUrl).hostname;
-if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host)) throw new Error("Only the local Yaci indexer is allowed.");
-const provider = new YaciDevnetProvider(indexerUrl);
-const network = await resolveYaciNetwork(provider);
+const { provider, resolveNetwork } = observerConnection();
+const network = await resolveNetwork(provider);
 const port = Number(process.env.ESCROW_OBSERVER_PORT ?? 8090);
 
 createServer(async (request, response) => {

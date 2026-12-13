@@ -21,6 +21,9 @@ services:
     image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
     depends_on:
       - game-server
+    environment:
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
+      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.game.rule=Host(`lucianomocchegiani.tech`)"
@@ -32,10 +35,9 @@ services:
 
   escrow-observer:
     image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
-    depends_on:
-      - yaci
     environment:
-      INDEXER_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
+      CARDANO_NETWORK: preprod
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
       ESCROW_OBSERVER_PORT: "8090"
     restart: unless-stopped
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasSharedWalletUtxo, matchClaimOutcome, publishResultDeclaration, resultClaimMessage, resultDeclarationMetadata, signResultClaim, submitMatchClaim, RESULT_METADATA_LABEL } from "./onchain.js";
+import { assertWalletUtxosOnChain, hasSharedWalletUtxo, matchClaimOutcome, publishResultDeclaration, resultClaimMessage, resultDeclarationMetadata, signResultClaim, submitMatchClaim, RESULT_METADATA_LABEL } from "./onchain.js";
 
 const match = { done: true, matchId: "a".repeat(64), result: { winner: 1 } };
 const proof = { key: "ab".repeat(40), signature: "cd".repeat(180) };
@@ -40,14 +40,17 @@ test("rejects unfinished or malformed matches, seats, results, and signatures", 
   assert.throws(() => resultDeclarationMetadata(match, 0, {}), /prueba CIP-30 válida/);
 });
 
-test("blocks mainnet wallet IDs before contacting Yaci or signing", async () => {
+test("blocks mainnet wallet IDs before contacting Preprod or signing", async () => {
   const mainnetWallet = { getNetworkId: async () => 1 };
-  await assert.rejects(publishResultDeclaration(mainnetWallet, match, 0, proof), /solo permite wallets en una red testnet/);
-  await assert.rejects(submitMatchClaim(mainnetWallet, match, 0), /solo permite wallets en una red testnet/);
+  await assert.rejects(publishResultDeclaration(mainnetWallet, match, 0, proof), /wallet testnet conectada a Cardano Preprod/);
+  await assert.rejects(submitMatchClaim(mainnetWallet, match, 0), /wallet testnet conectada a Cardano Preprod/);
 });
 
-test("requires a wallet UTxO to also exist on the configured Yaci chain", () => {
+test("distinguishes missing wallet funds, missing indexed funds, and a chain mismatch", () => {
   const walletUtxos = [{ input: { txHash: "abc", outputIndex: 0 } }];
-  assert.equal(hasSharedWalletUtxo(walletUtxos, [{ input: { txHash: "abc", outputIndex: 0 } }]), true);
-  assert.equal(hasSharedWalletUtxo(walletUtxos, [{ input: { txHash: "other", outputIndex: 0 } }]), false);
+  const chainUtxos = [{ input: { txHash: "abc", outputIndex: 0 } }];
+  assert.equal(hasSharedWalletUtxo(walletUtxos, chainUtxos), true);
+  assert.throws(() => assertWalletUtxosOnChain([], chainUtxos), /wallet conectada no tiene UTxOs/);
+  assert.throws(() => assertWalletUtxosOnChain(walletUtxos, []), /Preprod no encuentra UTxOs/);
+  assert.throws(() => assertWalletUtxosOnChain(walletUtxos, [{ input: { txHash: "other", outputIndex: 0 } }]), /UTxOs distintos/);
 });
