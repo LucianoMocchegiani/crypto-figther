@@ -101,7 +101,7 @@ body::before {
   box-shadow: 0 20px 55px #0005, inset 0 1px #ffffff0a;
 }
 .lobby-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.prototype-tag { padding: 6px 8px; border: 1px solid #ffbf6744; border-radius: 5px; color: var(--orange); font-size: 9px; letter-spacing: .1em; }
+.environment-tag { padding: 6px 8px; border: 1px solid #ffbf6744; border-radius: 5px; color: var(--orange); font-size: 9px; letter-spacing: .1em; }
 .mode-list { display: grid; gap: 9px; }
 .mode-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 70px; padding: 12px; border: 1px solid #3b4b68; border-radius: 9px; background: #111a2c; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .mode-card.selected { border-color: #59efff77; background: linear-gradient(100deg, #59efff12, #111a2c 70%); box-shadow: inset 3px 0 var(--cyan); }

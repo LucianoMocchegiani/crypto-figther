@@ -162,7 +162,7 @@ async function connectSelectedWallet(wallet) {
     syncWalletButtons();
     hubUI.syncWallet();
     if (match?.done && match.mode === "onchain") refundTimeoutButton.hidden = false;
-    walletStatus.textContent = `${networkName(networkId)}. Conexión local; identidad no verificada.`;
+    walletStatus.textContent = `${networkName(networkId)}. Wallet conectada; identidad no verificada.`;
     walletDialog.close();
   } catch (error) {
     walletDialogMessage.textContent = error?.code === 2 ? "Conexión rechazada en la wallet." : `No se pudo conectar: ${error?.message || "error CIP-30"}`;
@@ -451,7 +451,7 @@ function searchForMatch() {
       return;
     }
     if (connectedWallet.networkId !== 0) {
-      setLobbyMessage("La sala on-chain de prueba requiere una wallet testnet (red CIP-30 0).", "error");
+      setLobbyMessage("La sala on-chain de Yaci local requiere una wallet testnet (red CIP-30 0).", "error");
       return;
     }
   }
@@ -477,10 +477,10 @@ function searchForMatch() {
   searchButton.disabled = true;
   searchButton.hidden = true;
   queuePanel.hidden = resuming;
-  $("#queue-title").textContent = resuming ? "RECONECTANDO A LA PARTIDA" : "CONECTANDO A LA REGIÓN";
-  $("#queue-description").textContent = resuming ? "La partida está pausada mientras recuperamos la conexión…" : selectedMode === "onchain" ? "Firmá el desafío de acceso con tu wallet; no se enviará una transacción." : "Entrando a la cola casual de prueba…";
-  if (!resuming) setLobbyMessage(selectedMode === "onchain" ? "Autenticando wallet para buscar una sala on-chain de prueba." : "Buscando una partida casual. Podés cancelar cuando quieras.");
-  setConnection(resuming ? "Reconectando a la partida" : "Conectando · región de prueba", "waiting");
+  $("#queue-title").textContent = resuming ? "RECONECTANDO A LA PARTIDA" : "CONECTANDO AL SERVIDOR";
+  $("#queue-description").textContent = resuming ? "La partida está pausada mientras recuperamos la conexión…" : selectedMode === "onchain" ? "Firmá el desafío de acceso con tu wallet; no se enviará una transacción." : "Entrando a la cola casual…";
+  if (!resuming) setLobbyMessage(selectedMode === "onchain" ? "Autenticando wallet para buscar una sala on-chain." : "Buscando una partida casual. Podés cancelar cuando quieras.");
+  setConnection(resuming ? "Reconectando a la partida" : "Conectando con la región de juego", "waiting");
 
   const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
   const resume = resumeToken ? `?resume=${encodeURIComponent(resumeToken)}` : `?mode=${encodeURIComponent(selectedMode)}`;
@@ -494,7 +494,7 @@ function searchForMatch() {
     queuePanel.hidden = true;
     searchButton.hidden = false;
     searchButton.disabled = false;
-    setLobbyMessage("No se pudo iniciar la conexión con la región.", "error");
+    setLobbyMessage("No se pudo conectar con el servidor.", "error");
     setConnection("Sin conexión al servidor", "offline");
     return;
   }
@@ -539,12 +539,12 @@ function searchForMatch() {
     } else if (queuePanel.hidden === false) {
       queuePanel.hidden = true;
       searchButton.hidden = false;
-      setLobbyMessage("Se perdió la conexión con la región. Intentá de nuevo.", "error");
+      setLobbyMessage("Se perdió la conexión con el servidor. Intentá de nuevo.", "error");
       setConnection("Desconectado del servidor", "offline");
     }
   });
   connection.addEventListener("error", () => {
-    if (socket === connection) setConnection("No se pudo conectar a la región", "offline");
+    if (socket === connection) setConnection("No se pudo conectar al servidor", "offline");
   });
   connection.addEventListener("message", ({ data }) => {
     try {
@@ -630,8 +630,8 @@ function searchForMatch() {
         const stageLabel = match.phase === "funding" ? "Esperando depósitos confirmados" : match.phase === "cancelled" ? "Plazo de depósitos vencido" : match.phase === "preparation" ? "Preparación on-chain" : match.phase === "countdown" ? "Cuenta regresiva" : match.done ? "Partida finalizada" : `En partida · jugador ${playerId + 1}`;
         const connectionState = match.done ? "done" : ["funding", "cancelled", "preparation", "countdown"].includes(match.phase) ? "waiting" : "live";
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
-        const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet local · ${connectedWallet.name} · no verificada` : "Invitado";
-        $("#match-message").textContent = match.done ? (onchainMatch ? `Resultado oficial del servidor · settlement on-chain ${chainLabel}` : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
+        const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet conectada · ${connectedWallet.name} · no verificada` : "Invitado";
+        $("#match-message").textContent = match.done ? (onchainMatch ? `Resultado oficial del servidor · settlement on-chain ${chainLabel}` : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1}`;
         if (match.done && !wasDone) hubUI.recordMatch(match, playerId);
         updateHud(match);
       } else if (message.type === "opponent.disconnected") {
@@ -670,7 +670,7 @@ function searchForMatch() {
   });
 }
 
-function showLobby(message = "Elegí modo casual o escrow local de prueba; no uses fondos reales.") {
+function showLobby(message = "Elegí modo casual o escrow en Yaci local. No uses fondos reales.") {
   resumeToken = null;
   reconnectDeadline = 0;
   clearTimeout(reconnectTimer);
@@ -736,7 +736,7 @@ function updateHud(state) {
   }
   if (state.done) {
     const winner = state.result?.winner;
-    resultsMode.textContent = state.mode === "onchain" ? "ON-CHAIN LOCAL · ESCROW DE PRUEBA" : "PELEA CASUAL · RESULTADO OFF-CHAIN";
+    resultsMode.textContent = state.mode === "onchain" ? "ON-CHAIN · YACI LOCAL" : "PELEA CASUAL · RESULTADO OFF-CHAIN";
     resultsTitle.textContent = winner == null ? "EMPATE" : winner === playerId ? "¡VICTORIA!" : "DERROTA";
     resultsSummary.textContent = winner == null ? "La pelea termina igualada." : `Jugador ${winner + 1} gana el enfrentamiento.`;
     resultCards.forEach(({ card, status: label, stocks: remainingStocks, damage }, id) => {

@@ -43,7 +43,7 @@ test("hub lending UI opens a local loan and delegates liquidation to the simulat
   const { form, nodes, root } = lendingHarness();
   createLendingUI(root);
   form.handlers.submit({ preventDefault() {} });
-  assert.equal(nodes.get("#loan-state").textContent, "Abierto · local");
+  assert.equal(nodes.get("#loan-state").textContent, "Abierto · simulación");
   assert.match(nodes.get("#loan-debt").textContent, /^35 stablecoin/);
   nodes.get("#loan-price").value = "0.55";
   nodes.get("#loan-liquidate").handlers.click();
