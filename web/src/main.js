@@ -212,7 +212,9 @@ function verifyMatchWallet(connection, matchId, proof) {
 }
 
 function sendAppearance() {
-  if (match?.mode !== "onchain" || match.phase !== "preparation" || socket?.readyState !== WebSocket.OPEN) return;
+  if (!match || socket?.readyState !== WebSocket.OPEN) return;
+  if (match.mode === "onchain" && match.phase !== "preparation") return;
+  if (match.mode !== "casual" && match.mode !== "onchain") return;
   const loadout = appearanceSelector.getLoadout();
   const encoded = JSON.stringify(loadout);
   if (encoded === sentAppearance) return;
@@ -645,13 +647,13 @@ function searchForMatch() {
           publishResultButton.disabled = false;
           publishResultButton.textContent = "Publicar declaración";
           chainStatus.textContent = "";
-          if (reconnectingMatch && match.phase === "preparation" && match.appearance?.[playerId]) {
+          if (reconnectingMatch && match.appearance?.[playerId] && (match.mode === "casual" || match.phase === "preparation")) {
             appearanceSelector.setLoadout(match.appearance[playerId]);
             sentAppearance = JSON.stringify(match.appearance[playerId]);
           }
           reconnectingMatch = false;
         }
-        if (match.mode === "onchain" && match.phase === "preparation" && !sentAppearance) sendAppearance();
+        if (!sentAppearance && (match.mode === "casual" || match.phase === "preparation")) sendAppearance();
         const opponentAppearance = match.appearance?.[1 - playerId];
         const encodedOpponentAppearance = opponentAppearance ? JSON.stringify(opponentAppearance) : "";
         if (encodedOpponentAppearance && encodedOpponentAppearance !== renderedOpponentAppearance) {

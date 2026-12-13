@@ -14,6 +14,10 @@ test("loadout normalization allowlists each slot and falls back safely", () => {
     ...DEFAULT_LOADOUT, body: "feminine", torso: null,
   });
   assert.deepEqual(normalizeLoadout("ember"), { ...DEFAULT_LOADOUT, head: "horns" });
+  assert.deepEqual(normalizeLoadout({ ...DEFAULT_LOADOUT, accessory: "wings", weapon: "sunblade", jewelry: "moon-pendant" }), {
+    ...DEFAULT_LOADOUT, accessory: "wings", weapon: "sunblade", jewelry: "moon-pendant",
+  });
+  assert.deepEqual(normalizeLoadout({ ...DEFAULT_LOADOUT, weapon: "untrusted-model" }), DEFAULT_LOADOUT);
   assert.deepEqual(normalizeLoadout(null), DEFAULT_LOADOUT);
 });
 

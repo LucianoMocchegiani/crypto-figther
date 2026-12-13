@@ -38,6 +38,15 @@ export function createFighter(scene, palette) {
   cape.rotation.z = Math.PI;
   cape.name = "wardrobe-cape";
   model.add(cape);
+  const wings = new THREE.Group();
+  wings.name = "wardrobe-wings";
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 4), trim);
+    wing.position.set(side * 0.28, 0.72, -0.19);
+    wing.rotation.z = side * 0.58;
+    wings.add(wing);
+  }
+  model.add(wings);
 
   const clothes = new THREE.Group();
   clothes.name = "wardrobe-clothes";
@@ -107,6 +116,17 @@ export function createFighter(scene, palette) {
     model.add(pupil);
     headPieces.push(pupil);
   }
+  const jewelry = new THREE.Group();
+  jewelry.name = "wardrobe-moon-pendant";
+  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 12), trim);
+  chain.position.set(0, 1.03, 0.19);
+  chain.rotation.x = Math.PI / 2;
+  jewelry.add(chain);
+  const pendant = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), trim);
+  pendant.position.set(0, 0.94, 0.22);
+  jewelry.add(pendant);
+  jewelry.visible = false;
+  model.add(jewelry);
 
   const crest = new THREE.Group();
   crest.name = "fighter-crest";
@@ -139,7 +159,11 @@ export function createFighter(scene, palette) {
     clothes.getObjectByName("wardrobe-pants").visible = loadout.legs === "pants";
     clothes.getObjectByName("wardrobe-greaves").visible = loadout.legs === "greaves";
     cape.visible = loadout.accessory === "cape";
+    wings.visible = loadout.accessory === "wings";
     pauldron.visible = loadout.accessory === "pauldron";
+    jewelry.visible = loadout.jewelry === "moon-pendant";
+    blade.visible = loadout.weapon !== "sunblade";
+    relicBlade.visible = loadout.weapon === "sunblade";
   };
 
   const legs = [];
@@ -182,6 +206,12 @@ export function createFighter(scene, palette) {
   blade.position.set(0.16, 0.37, 0);
   blade.rotation.z = -0.42;
   weapon.add(blade);
+  const relicBlade = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), trim);
+  relicBlade.name = "wardrobe-sunblade";
+  relicBlade.position.set(0.16, 0.37, 0);
+  relicBlade.scale.set(0.6, 3.5, 0.42);
+  relicBlade.visible = false;
+  weapon.add(relicBlade);
   const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.12), dark);
   guard.position.set(0, 0.04, 0);
   weapon.add(guard);

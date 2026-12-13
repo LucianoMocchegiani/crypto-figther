@@ -2,7 +2,7 @@
 
 ## Status
 
-The local lobby wardrobe is implemented with two visual body presets and an allowlisted free catalog saved in this browser. Its current UI uses legacy head, torso, legs, and accessory slots. The on-chain test preparation phase synchronizes the current appearance IDs according to `matchmaking.md`; it does not verify cosmetic ownership. The target equipment UI is defined in `ui-ux.md` and uses full armor, cape/wings, weapon artifact, and one jewelry slot. Migrating the synchronized preparation loadout requires coordination with the room/on-chain work. The fighter still uses low-poly primitives.
+The lobby wardrobe stores an allowlisted free test catalog in this browser and presents four equipment slots: full armor, cape/wings, weapon artifact, and jewelry. Full armor maps to the existing head/torso/legs visual fields; the other slots use allowlisted appearance IDs. Casual rooms accept one server-validated appearance update at match start; on-chain rooms accept updates during preparation. Both clients render the room's accepted IDs. This does not verify NFT ownership. The fighter still uses low-poly primitives.
 
 ## Goal
 
@@ -25,7 +25,7 @@ Crypto Fighter should retain its own low-poly, readable 3D style, dark arena, an
 
 ## Appearance model
 
-A loadout is a versioned, allowlisted selection of stable IDs: one body preset and zero or one item ID for each of the four target slots. It must not accept client-provided geometry, arbitrary colors, image URLs, or model files. Item IDs resolve through a shared catalog to approved local visual definitions. The room's current synchronized schema uses the legacy slots; coordinate any schema migration with its owner before changing messages or server validation. Legacy local data must not be silently discarded; define and test a migration or a safe, explicit reset before implementation.
+A loadout is a versioned, allowlisted selection of stable IDs: one body preset and zero or one item ID for each visible equipment slot. The current wire format retains legacy head/torso/legs fields for full armor and adds allowlisted accessory, weapon, and jewelry IDs. It must not accept client-provided geometry, arbitrary colors, image URLs, or model files. Item IDs resolve through the shared catalog to approved local visual definitions. Legacy local data must not be silently discarded; new fields default safely when restoring older saved loadouts.
 
 The body preset and visual clothing do not change gameplay dimensions, movement parameters, attack timing, hitboxes, hurtboxes, collision behavior, or animation timing. Clothes and accessories must not obscure the weapon, shield, damage state, player color, or important attack telegraphs. A weapon artifact must not grant gameplay effects unless those effects are separately defined and enforced by the combat rules/server.
 
@@ -33,9 +33,9 @@ The renderer should compose clothing from modular visual parts attached to the e
 
 ## Match presentation and trust boundary
 
-Both clients in a match must render the same server-accepted appearance for each player. The server validates IDs against the catalog and fixes each player's accepted loadout for that match; clients render accepted IDs, not an untrusted arbitrary model payload. A loadout change applies only during the authorized preparation phase and is frozen when that phase ends; it cannot change midway through combat.
+Both clients in a match render the same server-accepted appearance for each player. The server validates IDs against the catalog and clients render those IDs, not an arbitrary model payload. Casual appearance is accepted once when the match starts; on-chain appearance can change during preparation and freezes when that phase ends. Appearance updates never affect combat rules.
 
-This document does not prescribe a room message schema or modify room/on-chain authentication. Coordinate the migration from legacy slot IDs to the target four-slot loadout with the room/on-chain work before implementation. Casual guests must remain supported. Opponents need appearance IDs, not a player's wallet address or inventory.
+Appearance is sent through the existing room connection for guests and wallet users; no wallet address or inventory is shared. This does not change room allocation or on-chain authentication. Opponents receive only equipped appearance IDs.
 
 ## Wallet and future ownership checks
 
@@ -53,7 +53,7 @@ The current project does not specify a cosmetic collection, policy ID, network, 
 ## Out of scope
 
 - Character stats, body size advantages, gameplay-affecting equipment, skins that hide combat cues, free-form color/model editing, user uploads, trading, marketplace transactions, progression, and new wallet/account systems.
-- Defining or implementing room protocol messages, server room allocation, on-chain validators, transactions, cosmetic NFTs, or asset ownership verification.
+- Changing room allocation, on-chain validators or transactions; implementing cosmetic NFTs, asset ownership verification, trading, or account-level inventory.
 - Replacing the current art direction or copying DDTank assets/design.
 
 ## Acceptance criteria
@@ -61,7 +61,7 @@ The current project does not specify a cosmetic collection, policy ID, network, 
 1. A player can choose either body preset and equip/remove items in the four target equipment slots in the preview, without a wallet.
 2. A reload restores the locally saved valid loadout; unknown or incompatible IDs fall back safely to defaults, and legacy stored data is not silently discarded.
 3. Both body presets use identical gameplay dimensions and combat behavior; wardrobe changes do not affect combat state or hitboxes.
-4. Match rendering consumes only catalog IDs and renders the same accepted appearance for both clients after the slot migration is coordinated and implemented.
+4. Match rendering consumes only catalog IDs and renders the same server-accepted appearance for both clients; casual loadout is accepted once and on-chain loadout freezes after preparation.
 5. Equipment remains accessible by keyboard and screen readers, provides a non-drag alternative, respects reduced motion, and does not reduce combat readability.
 6. No UI or documentation claims NFT ownership or on-chain verification before that capability exists.
 

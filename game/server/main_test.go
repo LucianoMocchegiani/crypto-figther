@@ -200,15 +200,16 @@ func TestOnchainAppearanceIsAllowlistedAndLockedAtDeadline(t *testing.T) {
 	_, _ = room.join(nil, "wallet-b")
 	room.phase = phasePreparation
 	room.phaseDeadline = time.Now().Add(time.Minute)
-	valid := []byte(`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":null}}`)
+	valid := []byte(`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":"wings","weapon":"sunblade","jewelry":"moon-pendant"}}`)
 	if err := room.handleClientMessage(first, valid); err != nil {
 		t.Fatal(err)
 	}
-	if room.appearances[0].Body != "feminine" || room.appearances[0].Head == nil || *room.appearances[0].Head != "horns" || room.appearances[0].Accessory != nil {
+	if room.appearances[0].Body != "feminine" || room.appearances[0].Head == nil || *room.appearances[0].Head != "horns" || room.appearances[0].Accessory == nil || *room.appearances[0].Accessory != "wings" || room.appearances[0].Weapon == nil || *room.appearances[0].Weapon != "sunblade" || room.appearances[0].Jewelry == nil || *room.appearances[0].Jewelry != "moon-pendant" {
 		t.Fatalf("valid appearance was not synchronized: %+v", room.appearances[0])
 	}
 	for _, raw := range []string{
 		`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"custom","torso":"jacket","legs":"greaves","accessory":null}}`,
+		`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":"wings","weapon":"arbitrary"}}`,
 		`{"type":"appearance.set","loadout":{"version":2,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":null}}`,
 		`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":null,"extra":true}}`,
 	} {
@@ -219,6 +220,30 @@ func TestOnchainAppearanceIsAllowlistedAndLockedAtDeadline(t *testing.T) {
 	room.phaseDeadline = time.Now().Add(-time.Second)
 	if err := room.handleClientMessage(first, valid); err == nil {
 		t.Fatal("accepted appearance update after preparation deadline")
+	}
+}
+
+func TestCasualAppearanceIsSharedOnceAndThenFrozen(t *testing.T) {
+	room := newRoomForMode("casual")
+	first, _ := room.join(nil, "")
+	_, _ = room.join(nil, "")
+	appearance := []byte(`{"type":"appearance.set","loadout":{"version":1,"body":"masculine","head":"crest","torso":"tunic","legs":"pants","accessory":"wings","weapon":"sunblade","jewelry":"moon-pendant"}}`)
+	if err := room.handleClientMessage(first, appearance); err != nil {
+		t.Fatal(err)
+	}
+	if room.appearances[0].Weapon == nil || *room.appearances[0].Weapon != "sunblade" {
+		t.Fatalf("casual appearance was not accepted by the room: %+v", room.appearances[0])
+	}
+	payload, err := json.Marshal(message{Type: "state", Appearance: &room.appearances})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state message
+	if err := json.Unmarshal(payload, &state); err != nil || state.Appearance == nil || (*state.Appearance)[0].Jewelry == nil || *(*state.Appearance)[0].Jewelry != "moon-pendant" {
+		t.Fatalf("accepted appearance is not in the room state: %s (%v)", payload, err)
+	}
+	if err := room.handleClientMessage(first, appearance); err == nil {
+		t.Fatal("accepted a second casual appearance update")
 	}
 }
 
