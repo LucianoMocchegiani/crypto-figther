@@ -1,3 +1,4 @@
+use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
 use aiken/interval
@@ -6,6 +7,7 @@ use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction, placeholder}
 use helpers.{mock_settings_input, test_settings_policy, test_settings_token_name}
 use loan_math
+use loan_rewards
 use protocol_settings
 
 const grace_ms = 86_400_000
@@ -22,6 +24,8 @@ pub type LoanDatum {
   Active {
     lender: Address,
     borrower: Address,
+    loan_id: ByteArray,
+    reward_policy: PolicyId,
     debt: Int,
     collateral: Int,
     due_at: Int,
@@ -117,8 +121,9 @@ fn offered_value(principal: Int, stable_policy: PolicyId, stable_name: AssetName
     |> assets.add(stable_policy, stable_name, principal)
 }
 
-fn active_value(collateral: Int) -> assets.Assets {
+fn active_value(collateral: Int, policy: PolicyId, loan_id: AssetName) -> assets.Assets {
   assets.from_lovelace(collateral + state_reserve)
+    |> assets.add(policy, loan_id, 1)
 }
 
 validator lending(
@@ -163,37 +168,50 @@ validator lending(
         let price = trusted_price(tx, oracle_publisher, settings_policy, settings_token_name)
         let loan_output = continuing_output(input.output, tx)
         expect InlineDatum(next) = loan_output.datum
-        expect Active { lender: next_lender, borrower: next_borrower, debt, collateral, due_at: next_due } = next
+        expect Active { lender: next_lender, borrower: next_borrower, loan_id: next_loan_id, reward_policy, debt, collateral, due_at: next_due } = next
+        let loan_id = loan_rewards.loan_id(own_ref)
         and {
           next_lender == lender,
           next_borrower == borrower,
+          next_loan_id == loan_id,
           debt == repayment,
           next_due == due_at,
           collateral > 0,
-          loan_output.value == active_value(collateral),
+          assets.quantity_of(tx.mint, reward_policy, loan_id) == 1,
+          loan_output.value == active_value(collateral, reward_policy, loan_id),
           token_to(borrower, tx, stable_policy, stable_name) >= principal,
           loan_math.ltv_at_most(repayment, collateral, price, loan_math.max_open_ltv_bps),
         }
       }
-      (Active { lender, borrower, debt, collateral, due_at }, Repay(amount)) -> {
+      (Active { lender, borrower, loan_id, reward_policy, debt, collateral, due_at }, Repay(amount)) -> {
+        expect input.output.value == active_value(collateral, reward_policy, loan_id)
         expect debt > 0 && collateral > 0
         expect amount > 0 && amount <= debt
         expect signed_by(borrower, tx.extra_signatories)
         expect token_to(lender, tx, stable_policy, stable_name) >= amount
         if amount == debt {
+          expect list.filter(tx.outputs, fn(o) { o.address == input.output.address }) == []
+          let borrower_reward = loan_rewards.reward_name(loan_id, #"00")
+          let lender_reward = loan_rewards.reward_name(loan_id, #"01")
           and {
             lovelace_to(borrower, tx) >= collateral,
             lovelace_to(lender, tx) >= state_reserve,
-            list.filter(tx.outputs, fn(o) { o.address == input.output.address }) == [],
+            assets.quantity_of(tx.mint, reward_policy, loan_id) == -1,
+            assets.quantity_of(tx.mint, reward_policy, borrower_reward) == 1,
+            assets.quantity_of(tx.mint, reward_policy, lender_reward) == 1,
+            token_to(borrower, tx, reward_policy, borrower_reward) == 1,
+            token_to(lender, tx, reward_policy, lender_reward) == 1,
           }
         } else {
+          expect [] = tx.mint |> assets.tokens(reward_policy) |> dict.to_pairs()
           let output = continuing_output(input.output, tx)
           expect InlineDatum(next) = output.datum
-          expect next == Active { lender, borrower, debt: debt - amount, collateral, due_at }
-          output.value == active_value(collateral)
+          expect next == Active { lender, borrower, loan_id, reward_policy, debt: debt - amount, collateral, due_at }
+          output.value == active_value(collateral, reward_policy, loan_id)
         }
       }
-      (Active { lender, borrower, debt, collateral, due_at }, Liquidate(liquidator)) -> {
+      (Active { lender, borrower, loan_id, reward_policy, debt, collateral, due_at }, Liquidate(liquidator)) -> {
+        expect input.output.value == active_value(collateral, reward_policy, loan_id)
         expect is_key_address(liquidator)
         expect liquidator != lender && liquidator != borrower
         expect signed_by(liquidator, tx.extra_signatories)
@@ -210,22 +228,40 @@ validator lending(
           } else {
             collateral
           }
-          and {
+          let payments_valid = and {
             token_to(lender, tx, stable_policy, stable_name) >= paid,
             lovelace_to(liquidator, tx) >= ada_reward,
             lovelace_to(borrower, tx) >= collateral - ada_reward,
             lovelace_to(lender, tx) >= state_reserve,
-            list.filter(tx.outputs, fn(o) { o.address == input.output.address }) == [],
+            assets.quantity_of(tx.mint, reward_policy, loan_id) == -1,
+          }
+          expect list.filter(tx.outputs, fn(o) { o.address == input.output.address }) == []
+          if paid == debt {
+            let lender_reward = loan_rewards.reward_name(loan_id, #"01")
+            and {
+              payments_valid,
+              assets.quantity_of(tx.mint, reward_policy, lender_reward) == 1,
+              token_to(lender, tx, reward_policy, lender_reward) == 1,
+            }
+          } else {
+            and {
+              payments_valid,
+              assets.quantity_of(tx.mint, reward_policy, loan_rewards.reward_name(loan_id, #"00")) == 0,
+              assets.quantity_of(tx.mint, reward_policy, loan_rewards.reward_name(loan_id, #"01")) == 0,
+            }
           }
         } else {
           let paid = loan_math.partial_payment(debt, collateral, price)
           let ada_reward = loan_math.ada_for_payment(paid, price)
           expect paid > 0 && paid < debt && ada_reward <= collateral
+          expect [] = tx.mint |> assets.tokens(reward_policy) |> dict.to_pairs()
           let output = continuing_output(input.output, tx)
           expect InlineDatum(next) = output.datum
           expect next == Active {
             lender,
             borrower,
+            loan_id,
+            reward_policy,
             debt: debt - paid,
             collateral: collateral - ada_reward,
             due_at,
@@ -233,7 +269,7 @@ validator lending(
           and {
             token_to(lender, tx, stable_policy, stable_name) >= paid,
             lovelace_to(liquidator, tx) >= ada_reward,
-            output.value == active_value(collateral - ada_reward),
+            output.value == active_value(collateral - ada_reward, reward_policy, loan_id),
           }
         }
       }
@@ -253,6 +289,7 @@ const borrower_test = #"22222222222222222222222222222222222222222222222222222222
 const liquidator_test = #"33333333333333333333333333333333333333333333333333333333"
 const oracle_test = #"44444444444444444444444444444444444444444444444444444444"
 const loan_script_test = #"55555555555555555555555555555555555555555555555555555555"
+const reward_policy_test = #"77777777777777777777777777777777777777777777777777777777"
 
 fn test_ref(index: Int) -> OutputReference {
   OutputReference {
@@ -300,12 +337,23 @@ fn test_offer_input(offer: LoanDatum) -> Input {
   }
 }
 
+fn test_loan_id(index: Int) -> ByteArray {
+  loan_rewards.loan_id(test_ref(index))
+}
+
+fn test_active_value(collateral: Int, loan_id: ByteArray) -> assets.Assets {
+  active_value(collateral, reward_policy_test, loan_id)
+}
+
 fn test_open_tx(collateral: Int, paused: Bool) -> Transaction {
   let offer = test_offer()
   let borrower = address.from_verification_key(borrower_test)
+  let loan_id = test_loan_id(0)
   let active = Active {
     lender: address.from_verification_key(lender_test),
     borrower,
+    loan_id,
+    reward_policy: reward_policy_test,
     debt: 525_000_000,
     collateral,
     due_at: 2_000_000,
@@ -313,11 +361,12 @@ fn test_open_tx(collateral: Int, paused: Bool) -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [test_offer_input(offer)],
+    mint: assets.from_asset(reward_policy_test, loan_id, 1),
     reference_inputs: [mock_settings_input(paused), test_price(1_000_000)],
     outputs: [
       Output {
         address: address.from_script(loan_script_test),
-        value: active_value(collateral),
+        value: test_active_value(collateral, loan_id),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -438,35 +487,37 @@ test reject_opening_above_40_percent_total_debt_ltv() fail {
 test borrower_can_fully_repay_without_price_reference() {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
-  let active = Active {
-    lender,
-    borrower,
-    debt: 525_000_000,
-    collateral: 1_000_000_000,
-    due_at: 2_000_000,
-  }
+  let loan_id = test_loan_id(10)
+  let borrower_reward = loan_rewards.reward_name(loan_id, #"00")
+  let lender_reward = loan_rewards.reward_name(loan_id, #"01")
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt: 525_000_000, collateral: 1_000_000_000, due_at: 2_000_000 }
   let tx = Transaction {
     ..placeholder,
     inputs: [Input {
       output_reference: test_ref(1),
       output: Output {
         address: address.from_script(loan_script_test),
-        value: active_value(1_000_000_000),
+        value: test_active_value(1_000_000_000, loan_id),
         datum: InlineDatum(active),
         reference_script: None,
       },
     }],
+    mint: assets.from_asset(reward_policy_test, loan_id, -1)
+      |> assets.add(reward_policy_test, borrower_reward, 1)
+      |> assets.add(reward_policy_test, lender_reward, 1),
     outputs: [
       Output {
         address: borrower,
-        value: assets.from_lovelace(1_000_000_000),
+        value: assets.from_lovelace(1_000_000_000)
+          |> assets.add(reward_policy_test, borrower_reward, 1),
         datum: transaction.NoDatum,
         reference_script: None,
       },
       Output {
         address: lender,
         value: assets.from_lovelace(state_reserve)
-          |> assets.add(stable_policy_test, stable_name_test, 525_000_000),
+          |> assets.add(stable_policy_test, stable_name_test, 525_000_000)
+          |> assets.add(reward_policy_test, lender_reward, 1),
         datum: transaction.NoDatum,
         reference_script: None,
       },
@@ -486,18 +537,100 @@ test borrower_can_fully_repay_without_price_reference() {
   )
 }
 
+test reject_forged_active_datum_without_loan_marker() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let lender = address.from_verification_key(lender_test)
+  let loan_id = test_loan_id(15)
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt: 525_000_000, collateral: 1_000_000_000, due_at: 2_000_000 }
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [Input {
+      output_reference: test_ref(15),
+      output: Output {
+        address: address.from_script(loan_script_test),
+        value: assets.from_lovelace(1_002_000_000),
+        datum: InlineDatum(active),
+        reference_script: None,
+      },
+    }],
+    outputs: [
+      Output { address: borrower, value: assets.from_lovelace(1_000_000_000), datum: transaction.NoDatum, reference_script: None },
+      Output {
+        address: lender,
+        value: assets.from_lovelace(state_reserve) |> assets.add(stable_policy_test, stable_name_test, 525_000_000),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+    extra_signatories: [borrower_test],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(active),
+    Repay(525_000_000),
+    test_ref(15),
+    tx,
+  )
+}
+
+test reject_full_repayment_without_reward_mints() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let lender = address.from_verification_key(lender_test)
+  let loan_id = test_loan_id(11)
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt: 525_000_000, collateral: 1_000_000_000, due_at: 2_000_000 }
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [Input {
+      output_reference: test_ref(5),
+      output: Output {
+        address: address.from_script(loan_script_test),
+        value: test_active_value(1_000_000_000, loan_id),
+        datum: InlineDatum(active),
+        reference_script: None,
+      },
+    }],
+    mint: assets.from_asset(reward_policy_test, loan_id, -1),
+    outputs: [
+      Output { address: borrower, value: assets.from_lovelace(1_000_000_000), datum: transaction.NoDatum, reference_script: None },
+      Output {
+        address: lender,
+        value: assets.from_lovelace(state_reserve) |> assets.add(stable_policy_test, stable_name_test, 525_000_000),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+    extra_signatories: [borrower_test],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(active),
+    Repay(525_000_000),
+    test_ref(5),
+    tx,
+  )
+}
+
 test reject_liquidation_below_60_percent_ltv() fail {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
   let liquidator = address.from_verification_key(liquidator_test)
-  let active = Active { lender, borrower, debt: 599_999_999, collateral: 1_000_000_000, due_at: 2_000_000 }
+  let loan_id = test_loan_id(12)
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt: 599_999_999, collateral: 1_000_000_000, due_at: 2_000_000 }
   let tx = Transaction {
     ..placeholder,
     inputs: [Input {
       output_reference: test_ref(2),
       output: Output {
         address: address.from_script(loan_script_test),
-        value: active_value(1_000_000_000),
+        value: test_active_value(1_000_000_000, loan_id),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -527,10 +660,13 @@ test liquidator_can_partially_liquidate_at_60_percent() {
   let collateral = 1_000_000_000
   let paid = loan_math.partial_payment(debt, collateral, 1_000_000)
   let ada_reward = loan_math.ada_for_payment(paid, 1_000_000)
-  let active = Active { lender, borrower, debt, collateral, due_at: 2_000_000 }
+  let loan_id = test_loan_id(13)
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt, collateral, due_at: 2_000_000 }
   let next = Active {
     lender,
     borrower,
+    loan_id,
+    reward_policy: reward_policy_test,
     debt: debt - paid,
     collateral: collateral - ada_reward,
     due_at: 2_000_000,
@@ -541,7 +677,7 @@ test liquidator_can_partially_liquidate_at_60_percent() {
       output_reference: test_ref(3),
       output: Output {
         address: address.from_script(loan_script_test),
-        value: active_value(collateral),
+        value: test_active_value(collateral, loan_id),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -550,7 +686,7 @@ test liquidator_can_partially_liquidate_at_60_percent() {
     outputs: [
       Output {
         address: address.from_script(loan_script_test),
-        value: active_value(collateral - ada_reward),
+        value: test_active_value(collateral - ada_reward, loan_id),
         datum: InlineDatum(next),
         reference_script: None,
       },
@@ -583,25 +719,76 @@ test liquidator_can_partially_liquidate_at_60_percent() {
   )
 }
 
+test full_liquidation_with_shortfall_does_not_mint_lender_reward() {
+  let borrower = address.from_verification_key(borrower_test)
+  let lender = address.from_verification_key(lender_test)
+  let liquidator = address.from_verification_key(liquidator_test)
+  let debt = 1_000_000_000
+  let collateral = 1_000_000_000
+  let loan_id = test_loan_id(16)
+  let paid = loan_math.max_payment_for_collateral(collateral, 1_000_000)
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt, collateral, due_at: 2_000_000 }
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [Input {
+      output_reference: test_ref(16),
+      output: Output {
+        address: address.from_script(loan_script_test),
+        value: test_active_value(collateral, loan_id),
+        datum: InlineDatum(active),
+        reference_script: None,
+      },
+    }],
+    mint: assets.from_asset(reward_policy_test, loan_id, -1),
+    reference_inputs: [test_price(1_000_000)],
+    outputs: [
+      Output {
+        address: lender,
+        value: assets.from_lovelace(state_reserve) |> assets.add(stable_policy_test, stable_name_test, paid),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+      Output { address: liquidator, value: assets.from_lovelace(collateral), datum: transaction.NoDatum, reference_script: None },
+    ],
+    extra_signatories: [liquidator_test, oracle_test],
+    validity_range: interval.between(1_000_001, 1_000_100),
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(active),
+    Liquidate(liquidator),
+    test_ref(16),
+    tx,
+  )
+}
+
 test liquidator_can_fully_liquidate_at_75_percent() {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
   let liquidator = address.from_verification_key(liquidator_test)
   let debt = 750_000_000
   let collateral = 1_000_000_000
+  let loan_id = test_loan_id(14)
+  let lender_reward = loan_rewards.reward_name(loan_id, #"01")
   let ada_reward = loan_math.ada_for_payment(debt, 1_000_000)
-  let active = Active { lender, borrower, debt, collateral, due_at: 2_000_000 }
+  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt, collateral, due_at: 2_000_000 }
   let tx = Transaction {
     ..placeholder,
     inputs: [Input {
       output_reference: test_ref(4),
       output: Output {
         address: address.from_script(loan_script_test),
-        value: active_value(collateral),
+        value: test_active_value(collateral, loan_id),
         datum: InlineDatum(active),
         reference_script: None,
       },
     }],
+    mint: assets.from_asset(reward_policy_test, loan_id, -1)
+      |> assets.add(reward_policy_test, lender_reward, 1),
     reference_inputs: [test_price(1_000_000)],
     outputs: [
       Output {
@@ -613,7 +800,8 @@ test liquidator_can_fully_liquidate_at_75_percent() {
       Output {
         address: lender,
         value: assets.from_lovelace(state_reserve)
-          |> assets.add(stable_policy_test, stable_name_test, debt),
+          |> assets.add(stable_policy_test, stable_name_test, debt)
+          |> assets.add(reward_policy_test, lender_reward, 1),
         datum: transaction.NoDatum,
         reference_script: None,
       },

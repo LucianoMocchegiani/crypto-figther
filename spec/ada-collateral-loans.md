@@ -64,13 +64,16 @@ The `lending` validator reads a Settings UTxO through `contracts-library-aiken`;
 
 The current validator does not yet satisfy these properties: `trusted_price` trusts the publisher key as a signer of every transaction and accepts the first reference input with inline datum that does not contain the Settings NFT, without authenticating the feed, pair, or source timestamp. It must be replaced with validation of an identified feed UTxO before enabling testnet loans. Pausing liquidation during a sharp move may leave debt exposed; this is a pending risk, not cost-free protection.
 
-## Reward NFTs
+## Weapon reward tickets
 
-- On loan close, the borrower may receive an NFT if principal and interest were fully paid without their position being liquidated; the lender may receive one only if principal and interest were fully recovered, including through liquidation. The rewards are distinct and cosmetic.
-- Borrower NFT recognizes repayment. Lender NFT is delivered only after full principal and interest recovery, even if achieved through liquidation. If there is a shortfall, this proposal grants no lender reward.
-- A borrower in default or whose position was liquidated receives no repayment NFT.
-- Rewards do not change debt, collateral price, liquidation incentive, or liquidation outcome. They have no combat effects.
-- If used as Crypto Fighter cosmetics, they must map to the allowlisted catalog's existing four slots, and ownership must be checked on the configured network/policy. Minting, collection, metadata, exact eligibility, and reward destination are not defined yet.
+- The lending policy derives `loan_id = BLAKE2b-256("crypto-fighter/loan-id/v1" || tx_id[32] || output_index[8, unsigned big-endian])` from the consumed offer UTxO and mints a unique loan marker. Partial repayments/liquidations preserve it; valid closure burns it.
+- Full repayment mints one unique reward ticket for the borrower and one for the lender. Liquidation mints only the lender ticket when the full debt is recovered; a shortfall grants no ticket. A liquidated borrower receives none.
+- Ticket names derive from BLAKE2b-256(`"crypto-fighter/loan-reward/v1" || loan_id || role`), with role `0x00` for borrower and `0x01` for lender. Tickets are not weapon NFTs; the weapon request must consume the ticket and require the eligible holder's signature.
+- The weapon request consumes and burns exactly one ticket under the configured official lending policy, fixes the holder as beneficiary, and mints one shell NFT after a signed oracle report. Timeout cancellation forfeits the ticket; it cannot be reused.
+- The shell NFT has no attributes or metadata yet. The ticket and weapon mint do not change loan debt, collateral, price, liquidation incentives, or outcomes.
+
+The configured lending reward policy ID must be verified by the consumer; do not trust a policy ID supplied only by a datum or caller.
+
 
 ## Local lab model
 
@@ -82,7 +85,7 @@ The local validator `on-chain/validators/lending.ak` supports funded offers in a
 
 The hub's **Loans** view reads live offers from the configured Preprod lending address (`VITE_LENDING_SCRIPT_ADDRESS`) and only displays them if the UTxO contains at least the configured stable-asset principal (`VITE_LENDING_STABLE_UNIT`). It reuses the game's CIP-30 dialog. CIP-30 only reports a generic testnet ID and cannot distinguish Preprod, Preview, or Yaci. Acceptance is disabled while the publisher co-signature is required and the price UTxO is unauthenticated. The separate local simulator is folded away by default; it uses editable quotes and fictional balances, submits no transactions, and loses state when reloading/closing the tab.
 
-Off-chain builders implement offer creation, cancellation, opening, repayment, and liquidation, and read datums to preserve validator terms; there are still no end-to-end loan tests on Yaci or a publisher that emits a test price UTxO. The on-chain prototype does not implement test stablecoin mint/control, an identified updatable feed NFT, fees, NFTs, deficit reserves, or verifiable publisher publication. Emergency pause via ContractsLibrary Settings blocks openings and the builder includes its reference input. The off-chain Kraken adapter only fetches price; it does not sign/publish UTxOs. Opening no longer requires a second lender signature, but still requires a publisher signature per opening/liquidation and does not authenticate the price reference input. A centralized publisher, Kraken ADA/USD feed, and tUSDM = USD 1 are agreed only for a Preprod experiment; implementation and prerequisite checks remain outstanding.
+Off-chain builders implement offer creation, cancellation, opening, repayment, liquidation, and weapon requests. There are no Yaci end-to-end loan/weapon tests or publisher that emits a test price UTxO. The on-chain prototype mints loan reward tickets and a one-shot shell weapon NFT, but does not implement test stablecoin mint/control, an identified updatable feed NFT, fees, weapon attributes/metadata, deficit reserves, or verifiable publisher publication. Emergency pause via ContractsLibrary Settings blocks openings and the builder includes its reference input. The off-chain Kraken adapter only fetches price; it does not sign/publish UTxOs. Opening still requires a publisher signature per opening/liquidation and does not authenticate the price reference input. A centralized publisher, Kraken ADA/USD feed, and tUSDM = USD 1 are agreed only for a Preprod experiment; implementation and prerequisite checks remain outstanding.
 
 ## Security invariants
 
