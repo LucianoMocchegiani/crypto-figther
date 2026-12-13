@@ -164,7 +164,7 @@ func TestHeavyAttackChargesAndReleasesWithScaledDamage(t *testing.T) {
 	if m.Players[1].Damage != heavyBaseDamage+2 {
 		t.Fatalf("charged heavy dealt %d damage", m.Players[1].Damage)
 	}
-	if want := knockback + m.Players[1].Damage*knockbackPerDamage + 24; m.Players[1].vx != want {
+	if want := heavyKnockback + m.Players[1].Damage*knockbackPerDamage + 24*heavyChargeKnockback; m.Players[1].vx != want {
 		t.Fatalf("charged heavy pushed with %d, want %d", m.Players[1].vx, want)
 	}
 }
@@ -199,8 +199,20 @@ func TestChargedHeavyAddsChargeToKnockback(t *testing.T) {
 		}
 		return m.Players[1].vx
 	}
-	if got, want := knockbackAtCharge(24)-knockbackAtCharge(0), 24/12*knockbackPerDamage+24; got != want {
+	if got, want := knockbackAtCharge(24)-knockbackAtCharge(0), 24/12*knockbackPerDamage+24*heavyChargeKnockback; got != want {
 		t.Fatalf("24 ticks of charge should add %d knockback, got %d", want, got)
+	}
+	if got, want := knockbackAtCharge(maxCharge)-knockbackAtCharge(0), maxCharge/12*knockbackPerDamage+maxCharge*heavyChargeKnockback; got != want {
+		t.Fatalf("full charge should add %d knockback, got %d", want, got)
+	}
+	light := NewMatch(0)
+	light.Players[0].X, light.Players[1].X = 0, 300
+	light.Step([2]Input{{Light: true}, {}})
+	for i := 0; i <= startup; i++ {
+		light.Step([2]Input{})
+	}
+	if got := knockbackAtCharge(maxCharge); got <= light.Players[1].vx*5 {
+		t.Fatalf("full charged heavy should push far more than a light: heavy=%d light=%d", got, light.Players[1].vx)
 	}
 }
 
@@ -265,6 +277,21 @@ func TestGroundDownCrouchesButAirDownFastFalls(t *testing.T) {
 	m.Step([2]Input{{Jump: true}, {}})
 	if m.Players[0].Crouching {
 		t.Fatal("airborne player should not remain crouched")
+	}
+}
+
+func TestLowerBlastZoneAllowsRecoveryUntilBelowMinusTenThousand(t *testing.T) {
+	m := NewMatch(0)
+	p := &m.Players[0]
+	p.Y, p.Grounded = blastY, true
+	m.Step([2]Input{})
+	if p.Stocks != 3 {
+		t.Fatal("standing on the lower blast-zone limit must not cause a KO")
+	}
+	p.Y = blastY - 1
+	m.Step([2]Input{})
+	if m.Players[0].Stocks != 2 {
+		t.Fatal("crossing below the lower blast-zone limit must cause a KO")
 	}
 }
 
