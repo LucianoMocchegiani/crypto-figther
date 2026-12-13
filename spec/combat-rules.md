@@ -5,7 +5,7 @@
 ## Modelo de combate: propuesta para el primer experimento
 
 - El cliente envía por tick el estado de `move` (-1/0/1) y de los botones lógicos (`jump`, `down`, `light`, `heavy`, `defense`). El servidor detecta las pulsaciones comparando estados consecutivos, asigna el tick y es autoritativo; el cliente no envía coordenadas, daño ni impactos resueltos.
-- La simulación usa ticks y coordenadas enteras discretizadas; el movimiento actualiza unidades por tick, no teletransporta entre casillas. El frontend interpola los estados que devuelve el servidor.
+- La simulación usa ticks y coordenadas enteras discretizadas; el movimiento actualiza unidades por tick, no teletransporta entre casillas. El frontend interpola los estados que devuelve el servidor y ajusta verticalmente la cámara para mantener visibles a ambos personajes y la arena; esto no altera las reglas ni los límites del combate.
 - Primera arena propia, inspirada en Brawlhalla: plataforma principal y plataforma superior semisólida. Se incluye salto, movimiento y ataques en el aire, además de caída y recuperación. `down` agacha; combinado con `light` selecciona el ataque hacia abajo.
 - En la primera versión jugable se implementa solo espada, sin combos ni proyectiles. `light` inicia un golpe por pulsación; abajo tiene prioridad, el movimiento horizontal selecciona lateral y sin dirección se usa neutral. Mantener el botón no repite ni almacena ataques.
 - `heavy` inicia carga al presionarse y ejecuta al soltarse, hasta 60 ticks. Dirección y estado suelo/aire se muestrean al soltar. Esto es una mecánica propia, no el mismo esquema de ataques de Brawlhalla.

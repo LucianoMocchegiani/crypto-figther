@@ -1,13 +1,22 @@
 import * as THREE from "three";
 import { createArena } from "./arena.js";
 
+export function getCameraFrame(players) {
+  const playerY = players.map(({ y }) => y / 1_000);
+  const minY = Math.min(0, ...playerY);
+  const maxY = Math.max(2, ...playerY.map((y) => y + 2));
+  return { y: (minY + maxY) / 2, halfHeight: Math.max(4.5, (maxY - minY) / 2 + 0.5) };
+}
+
 export function createStage(viewport) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#080d1b");
   scene.fog = new THREE.Fog("#10172c", 18, 42);
   const camera = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, 0.1, 100);
-  camera.position.set(0, 1, 20);
-  camera.lookAt(0, 1, 0);
+  let cameraY = 1;
+  let halfHeight = 4.5;
+  camera.position.set(0, cameraY, 20);
+  camera.lookAt(0, cameraY, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -48,7 +57,6 @@ export function createStage(viewport) {
   function resize() {
     const width = Math.max(viewport.clientWidth, 1);
     const height = Math.max(viewport.clientHeight, 1);
-    const halfHeight = 4.5;
     const aspect = width / height;
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
@@ -63,7 +71,21 @@ export function createStage(viewport) {
 
   return {
     scene, camera, renderer, arena,
-    render() { renderer.render(scene, camera); },
+    render(players = [], delta = 1 / 60) {
+      const frame = getCameraFrame(players);
+      const blend = 1 - Math.exp(-8 * delta);
+      cameraY += (frame.y - cameraY) * blend;
+      halfHeight += (frame.halfHeight - halfHeight) * blend;
+      camera.position.y = cameraY;
+      camera.lookAt(0, cameraY, 0);
+      const aspect = Math.max(viewport.clientWidth, 1) / Math.max(viewport.clientHeight, 1);
+      camera.left = -halfHeight * aspect;
+      camera.right = halfHeight * aspect;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    },
     dispose() {
       observer.disconnect();
       scene.traverse((object) => {
