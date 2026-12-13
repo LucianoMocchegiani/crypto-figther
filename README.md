@@ -48,13 +48,15 @@ See [funds-in-play design](spec/funds-in-play.md) and [ADA-collateral lending de
 ## Project docs
 
 - [Hackathon delivery checklist](consigna-entrega.md)
+- [Hackathon rules overview (English translation)](reglas-hackaton.md)
+- [System architecture](docs/architecture.md)
 - [Result declarations and future combat validation](spec/combat-protocol.md)
 - [Cardano wallet and local result flow](spec/wallet.md)
 - [Combat rules design draft](spec/combat-rules.md)
 - [Casual and on-chain test matchmaking](spec/matchmaking.md)
 - [Game architecture and local run](game/README.md)
 
-## Architecture
+## Repository layout
 
 ```
 crypto-fighter/
@@ -65,6 +67,7 @@ crypto-fighter/
 ├── devnet/                     # Yaci DevKit local development network
 ├── blueprint/                  # CIP-57 Plutus blueprint
 ├── spec/                       # Protocol and feature specifications
+├── docs/                       # System architecture and project documentation
 └── README.md
 ```
 

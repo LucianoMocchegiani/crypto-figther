@@ -1,23 +1,18 @@
-# Consigna y entrega — Cardano DevX Hackathon
+# Cardano DevX Hackathon — delivery checklist
 
-Checklist de preparación del proyecto frente a la [consigna oficial](https://alwaystrue.io/hackathon). Los estados reflejan lo inspeccionado en el repositorio; **pendiente** significa que aún no hay evidencia verificada de cumplimiento.
+This checklist reflects repository evidence reviewed in `develop`; it is not proof that a requirement has been fulfilled. Recheck the official [hackathon rules](https://alwaystrue.io/hackathon), run the required commands, and verify deployment evidence for the exact final commit.
 
-| Requisito | Estado | Evidencia / siguiente paso |
+| Requirement | Current repository evidence | Remaining verification/action |
 |---|---|---|
-| Crear el proyecto con `cardano-init` y conservarlo como primer commit | ✅ Cumplido | El historial comienza con `0f67776 chore: scaffold project with cardano-init`. |
-| Usar correctamente ContractsLibrary | 🟡 Scaffold solamente | Está integrada en el ejemplo actual de Settings/gift card. Al diseñar el protocolo real, definir su uso y mantener versiones compatibles; la integración está marcada beta/no auditada. |
-| Compilar y pasar pruebas del proyecto | ⚪ Sin verificar | Ejecutar `just build` y `just test` con Aiken, Node y herramientas requeridas instaladas. Las pruebas actuales cubren el scaffold, no el juego. |
-| Añadir pruebas propias de los validators/protocolo | ⬜ Pendiente | Implementarlas junto con la especificación y los validators del combate/escrow. |
-| Probar el flujo en devnet | 🟡 Infraestructura preparada | Hay integración con Yaci DevKit y una ruta Docker documentada. Falta arrancarla y ejecutar pruebas de integración. |
-| Desplegar los validators en preprod | ⬜ Pendiente | Desplegar y guardar direcciones de scripts y policy IDs. |
-| Frontend funcional conectado a preprod | ⬜ Pendiente | El repositorio todavía no tiene frontend. Definir conexión de wallet y flujo de partida. |
-| README con overview, integrantes, direcciones de scripts y policy IDs | 🟡 Parcial | Existe README del scaffold; actualizarlo al juego, agregar integrantes y luego los datos de preprod. |
-| `.env.example` y comando documentado para arrancar el frontend | ⬜ Pendiente | Hay un `.env.example` de `off-chain/`; falta el del frontend y su comando/documentación cuando exista. |
-| Registro y entrega dentro de los plazos de la convocatoria | ⚪ Sin verificar | Confirmar por separado el registro de cada integrante y las fechas vigentes en la página oficial. |
+| Start with `cardano-init` and preserve it as the first commit | The README credits `cardano-init` for the initial scaffold. | Verify the first commit in the final submission history. |
+| Use `contracts-library` | Integrated with the gift-card/Settings example; README marks it beta and unaudited. | Confirm the required use is acceptable for the final project. |
+| `just build` and `just test` pass | Commands are defined at the repository root. | Not run as part of this documentation change; run on the final commit. |
+| Write project-specific validator tests | Aiken tests are present in the match escrow, lending, and gift-card validator sources. | Run them as part of `just test`; confirm coverage meets the submission rules. |
+| End-to-end tests on devnet | Yaci DevKit and integration-test workflows are present. | Run the required end-to-end path and record the result. |
+| Deploy validators to Preprod and list script addresses/policy IDs | The README deployment table currently marks identifiers pending. | Deploy the exact parameterized scripts with tADA; verify on-chain and update the README. |
+| Include project description and team in README | The README describes Crypto Fighter and lists the solo team member. | Recheck against the exact submission commit. |
+| Frontend works against Preprod, one documented command, `.env.example`, external provider key | The repository has a web frontend, root `.env.example`, and a Preprod Compose/provider configuration using Demeter's Blockfrost-compatible API. | Verify the single-command requirement and end-to-end Preprod behavior; do not treat configuration as a successful test. |
+| Include a profitability pitch | The README describes planned economic mechanisms and fees. | Verify that the required pitch/PDF exists and is included at the required time. |
+| Register and submit on time | Not verifiable from repository contents. | Confirm team registration and submit the repository URL and exact final commit SHA by the official deadline. |
 
-## Estado técnico actual
-
-- Stack generado: **Aiken** (on-chain), **MeshJS/TypeScript** (off-chain), **Yaci DevKit** (devnet) y ContractsLibrary.
-- El código de producto sigue siendo el ejemplo **gift card + Settings**; aún no implementa combate, apuestas ni NFTs de armas.
-- Rama de trabajo de estos documentos: `docs/combat-protocol-design`.
-- La consigna exige, entre otros puntos, generar el proyecto con `cardano-init`, usar ContractsLibrary y desplegar validators en preprod con sus direcciones/IDs documentados. Revisar la página oficial antes de entregar por si cambia.
+The settlement/escrow flow is a test-only prototype. The README records Preprod end-to-end settlement and the 0.3 ADA reserve/minimum-UTxO check as pending; do not use real ADA or treat this checklist as authorization to accept deposits.

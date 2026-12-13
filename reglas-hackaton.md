@@ -1,62 +1,65 @@
-Overview de las reglas en español (para más info vean el mensaje de ⁠announcements )
-Datos básicos
-Cardano DevX Hackathon. IOG es el patrocinador y AlwaysTrue lo organiza.
-Es una competencia de habilidad y no requiere compra.
-Va del 10 de dic., 12:00 UTC, al 13 de dic., 18:00 UTC.
+# Cardano DevX Hackathon — rules overview (English translation)
 
-Quién puede participar
-Hay que tener 18 años o más.
-No pueden participar:
-personas en jurisdicciones sancionadas o cuya wallet haya operado en una
-residentes o ciudadanos de Singapur
-personal de IOG o de AlwaysTrue, y sus familiares o convivientes
-jueces, voluntarios y administradores
-quien ya haya ganado un premio en un hackathon de Cardano
-Una sola entrada por persona o equipo. Cada miembro debe inscribirse, y el equipo se reparte el premio por su cuenta.
+Unofficial English translation of the Spanish rules overview. The official rules and announcements control if anything differs; check them for current dates and eligibility.
 
-Requisitos de la entrega
-Debe ser un proyecto totalmente nuevo, empezado durante el hackathon, en un repo público de GitHub creado después del inicio y público desde su creación.
-Inscribe al equipo antes del 10 de dic., 23:59 UTC, en el formulario de inicio: nombre del equipo, nombre y email de cada miembro, y la URL del repo.
-El primer commit del repo debe generarse con cardano-init, y el proyecto debe usar contracts-library.
-just build y just test deben pasar, incluidos los tests end-to-end en devnet, y el equipo debe escribir sus propios tests para sus validadores.
-Los validadores deben estar desplegados en preprod, con las direcciones de los scripts y los policy IDs listados en el README.
-El README también debe incluir a los miembros del equipo y una descripción del proyecto.
-Incluye un frontend que:
-funcione contra preprod con un solo comando documentado
-tenga un .env.example
-acepte una clave de proveedor externa (Blockfrost o Koios)
-Incluye un pitch que muestre cómo podría ser rentable el proyecto.
-La entrega final vence el 13 de dic., 18:00 UTC: URL del repo, SHA del commit final y, de forma opcional, la URL de un frontend alojado. Solo se evalúa ese commit.
-PDF del pitch: los equipos a los que no se les pida presentar deben subirlo al repo antes del 15 de dic., 18:00 UTC. Es el único cambio que se acepta después del plazo.
+## Basic information
 
-Condiciones de participación
-El trabajo debe ser original, y hay que identificar cualquier parte preexistente o de código abierto. Solo se evalúa lo nuevo.
-Nada de contenido ilegal, infracciones de propiedad intelectual, malware, ataques a ningún sistema ni material ofensivo.
-Intentar manipular la revisión automática o humana, por ejemplo con instrucciones en el repo dirigidas a revisores automáticos, supone la descalificación.
+The Cardano DevX Hackathon is sponsored by IOG and organized by AlwaysTrue. It is a skill-based competition and no purchase is required. The overview lists the event period as December 10, 12:00 UTC through December 13, 18:00 UTC.
 
-Evaluación y calendario
-Las entregas se preseleccionan el 14 de dic., y los equipos preseleccionados presentan en una videollamada grabada el 15 de dic.
-Un jurado de 1 a 3 jueces elegidos por el patrocinador puntúa:
-ejecución técnica
-innovación y aplicación en el mundo real
-grado de finalización
-seguridad
-uso correcto de las herramientas exigidas
-Las decisiones son definitivas. Los premios pueden quedar desiertos si no hay suficientes entregas válidas.
+## Eligibility
 
-Premios: 10.000 $ para el primer puesto, 6.000 $ para el segundo y 4.000 $ para el tercero, 20.000 $ en total. Probablemente se paguen en ADA o en una stablecoin de Cardano, valorados en el momento del pago. Los premios no son transferibles y no hay alternativa en efectivo.
+Participants must be at least 18 years old. The overview excludes:
 
-Ganadores
-Se les avisa antes del 20 de dic., 18:00 UTC.
-Para reclamar el premio antes del 28 de dic., 12:00 UTC, cada ganador debe:
-aportar su identificación y los formularios fiscales (W-9 o W-8BEN)
-tener una wallet de Cardano y confirmar un pago de prueba
-firmar los documentos de exención de responsabilidad
-Si no cumples el plazo, pierdes el premio. Los ganadores se encargan de sus propios impuestos y comisiones.
-Aspectos legales
-Conservas la propiedad de tu proyecto. El patrocinador obtiene una licencia no exclusiva para usarlo con fines promocionales, además de derechos de publicidad sobre tu nombre e imagen.
-Se aplica la política de privacidad de IOG.
-Aceptas los riesgos de cobrar en criptomonedas.
-Se aplican las limitaciones de responsabilidad habituales.
-Rige la ley de Nueva York, con arbitraje individual vinculante ante JAMS y sin demandas colectivas.
-Para pedir la lista de ganadores después del 20 de dic., escribe a contact@alwaystrue.io.
+- People in sanctioned jurisdictions, or whose wallet has operated in one.
+- Residents or citizens of Singapore.
+- IOG or AlwaysTrue personnel, and their family members or household members.
+- Judges, volunteers, and administrators.
+- Anyone who has already won a prize in a Cardano hackathon.
+
+There is one entry per person or team. Every team member must register; the team is responsible for distributing any prize among its members.
+
+## Submission requirements
+
+- The project must be entirely new, started during the hackathon, and hosted in a public GitHub repository created after the event begins and public from creation.
+- Register the team by December 10, 23:59 UTC using the kickoff form, including the team name, each member's name and email, and the repository URL.
+- The repository's first commit must be generated with `cardano-init`, and the project must use `contracts-library`.
+- `just build` and `just test` must pass, including end-to-end tests on devnet. The team must write its own tests for its validators.
+- Validators must be deployed to Preprod. List script addresses and policy IDs in the README.
+- The README must include the team members and a project description.
+- Include a frontend that:
+  - works against Preprod with one documented command;
+  - has a `.env.example`; and
+  - accepts an external provider key (Blockfrost or Koios).
+- Include a pitch explaining how the project could be profitable.
+- Final submission is due December 13, 18:00 UTC: repository URL, final commit SHA, and optionally a hosted frontend URL. Only that commit is evaluated.
+- Teams not asked to present must upload the pitch PDF to the repository by December 15, 18:00 UTC. This is the only change accepted after the deadline.
+
+## Participation conditions
+
+Work must be original, and any pre-existing or open-source components must be identified. Only new work is evaluated. Do not include illegal content, intellectual-property violations, malware, attacks on any system, or offensive material. Attempts to manipulate automated or human review—for example, instructions in the repository directed at reviewers—result in disqualification.
+
+## Judging and schedule
+
+Submissions are shortlisted on December 14. Shortlisted teams present in a recorded video call on December 15. A panel of one to three judges selected by the sponsor scores:
+
+- technical execution;
+- innovation and real-world application;
+- completeness;
+- security; and
+- correct use of the required tools.
+
+Decisions are final. Prizes may be withheld if there are not enough valid submissions.
+
+## Prizes
+
+The prizes total $20,000: $10,000 for first place, $6,000 for second, and $4,000 for third. The overview says prizes will probably be paid in ADA or a Cardano stablecoin, valued at the time of payment. Prizes are non-transferable and there is no cash alternative.
+
+## Winners
+
+Winners are to be notified by December 20, 18:00 UTC. To claim a prize by December 28, 12:00 UTC, each winner must provide identification and tax forms (W-9 or W-8BEN), have a Cardano wallet and confirm a test payment, and sign liability waivers. Missing the deadline forfeits the prize. Winners are responsible for their own taxes and fees.
+
+## Legal terms
+
+Participants retain ownership of their project. The sponsor receives a non-exclusive license to use it for promotional purposes, as well as publicity rights regarding the participant's name and image. IOG's privacy policy applies. Participants accept the risks of receiving cryptocurrency and the usual limitations of liability. New York law governs, with individual binding arbitration before JAMS and no class actions.
+
+To request the winners list after December 20, email <contact@alwaystrue.io>.
