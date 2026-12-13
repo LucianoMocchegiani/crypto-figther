@@ -1,35 +1,35 @@
-# Matchmaking local casual y on-chain de prueba
+# Local casual and test on-chain matchmaking
 
-> Estado: implementado en `game/server`. Las salas on-chain son solo un prototipo autenticado; no depositan fondos ni liquidan resultados.
+> Status: implemented in `game/server`. On-chain rooms are authenticated prototypes; they do not fund or settle matches.
 
-## Modos y acceso
+## Modes and access
 
-- El lobby permite elegir Casual u On-chain de prueba. El modo se envía al abrir `/ws` y el servidor solo acepta `casual` u `onchain`.
-- Invitados y wallets conectadas comparten la cola casual. La wallet es opcional y su dirección/prueba no se transmite en ese modo.
-- El modo on-chain requiere una wallet CIP-30 en testnet. Antes de crear sala o entrar a la cola, el servidor entrega un desafío aleatorio de un solo uso; el navegador lo firma con `signData` y el servidor verifica la clave de pago y la red testnet. La conexión usa un plazo de 30 segundos. No es una transacción ni cobra fee.
-- Las salas se asignan solo a jugadores del mismo modo. En on-chain se guarda en memoria el hash de la clave de pago y no se permite que la misma clave ocupe ambos puestos. Esto no demuestra que sean personas distintas.
-- En los mensajes `assigned`, `waiting` y `state`, el servidor comunica el modo de la sala. La declaración CIP-30 final solo funciona para salas on-chain y debe usar la misma clave autenticada al entrar.
+- The lobby lets the player choose Casual or test On-chain. The mode is sent when opening `/ws`; the server accepts only `casual` or `onchain`.
+- Guests and wallet-connected users share the casual queue. A wallet is optional and its address/proof is not transmitted in this mode.
+- On-chain mode requires a CIP-30 testnet wallet. Before creating a room or joining the queue, the server issues a random, single-use challenge; the browser signs it with `signData` and the server verifies the payment key and testnet network. The connection has a 30-second deadline. This is not a transaction and has no fee.
+- Rooms are assigned only to players in the same mode. In on-chain mode, the payment-key hash is held in memory and the same key cannot occupy both seats. This does not prove the players are different people.
+- In `assigned`, `waiting`, and `state` messages, the server communicates the room mode. The final CIP-30 declaration works only for on-chain rooms and must use the same key authenticated on entry.
 
-## Asignación de salas
+## Room assignment
 
-- El servidor busca una sala abierta del mismo modo con puesto disponible; si no existe, crea una sala mientras no se alcance `MAX_ROOMS`.
-- Cada sala admite como máximo dos clientes. Casual empieza el combate al ocupar ambos puestos; on-chain de prueba entra primero a preparación cosmética y countdown, sin representar depósitos ni fondos en juego. Una sala con un solo cliente espera rival.
-- La selección de sala no promete orden ni prioridad. Los `matchId` son identificadores públicos comunicados en `waiting` y `state`.
-- `MAX_ROOMS` limita globalmente salas casuales y on-chain, en espera o activas. Su valor predeterminado es `32`; si se configura, debe ser un entero positivo.
-- Si se alcanza el límite, la conexión autenticada se conserva en una cola FIFO en memoria. El mensaje `queued` confirma que espera capacidad y la promoción conserva modo y clave de wallet.
-- Si se cancela o pierde conexión mientras espera, se elimina de la cola; si la desconexión coincide con una asignación, se libera esa sala.
+- The server searches for an open room of the same mode with a free seat; if none exists, it creates a room unless `MAX_ROOMS` is reached.
+- Each room admits at most two clients. Casual combat starts when both seats are filled; test on-chain mode first enters cosmetic preparation and countdown, without representing deposits or funds in play. A one-player room waits for an opponent.
+- Room selection does not promise order or priority. `matchId` values are public identifiers sent in `waiting` and `state`.
+- `MAX_ROOMS` globally limits casual and on-chain rooms, waiting or active. Default is `32`; when configured, it must be a positive integer.
+- At the limit, the authenticated connection is kept in an in-memory FIFO queue. The `queued` message confirms it is waiting for capacity; promotion preserves mode and wallet key.
+- A disconnect/cancellation while queued removes the connection; if disconnection races with assignment, that room is released.
 
-## Ciclo de vida
+## Lifecycle
 
-- Las salas avanzan en el loop compartido de 60 ticks por segundo.
-- En on-chain de prueba, al encontrar rival el servidor inicia 2 minutos de preparación y 30 segundos de cuenta regresiva. Comunica fase y vencimiento; no avanza ticks de combate hasta terminar el countdown.
-- Durante preparación, el cliente envía IDs cosméticos del vestidor; el servidor valida el catálogo, los retransmite a ambos puestos y rechaza cambios después del plazo. La selección se bloquea al iniciar el countdown. No tiene efectos de combate ni es inventario propiedad de wallet.
-- Si un jugador pierde conexión durante una partida activa, el servidor pausa los ticks y conserva el estado hasta 30 segundos. Un token aleatorio permite volver al mismo puesto; al expirar, la partida se anula sin penalización.
-- Al terminar, los jugadores permanecen en la pantalla de resultado con keepalives; no hay retorno automático. Al salir o desconectarse, se cierra la sala y se libera capacidad.
-- Las salas, tokens, claves autenticadas y partidas existen solo en memoria. Reiniciar el servidor las elimina.
+- Rooms advance in a shared loop at 60 ticks per second.
+- In test on-chain mode, after an opponent is found, the server starts two minutes of preparation and a 30-second countdown. It sends phase and deadline; combat ticks do not advance until the countdown ends.
+- During preparation, the client sends wardrobe cosmetic IDs; the server validates the catalog, relays them to both seats, and rejects changes after the deadline. Selection locks when countdown starts. It has no combat effect and is not wallet-owned inventory.
+- If a player disconnects during an active match, the server pauses ticks and keeps state for up to 30 seconds. A random token resumes the same seat; expiration cancels the match without penalty.
+- At match end, players remain on the result screen with keepalives; there is no automatic return. When a player exits or disconnects, the room closes and capacity is freed.
+- Rooms, tokens, authenticated keys, and matches exist only in memory. Restarting the server deletes them.
 
-## Límites conocidos
+## Known limitations
 
-Esto no es matchmaking durable ni multi-instancia: no ofrece enrutamiento entre regiones, reconexión tras recargar, persistencia o protección económica. La verificación del desafío prueba control de una clave de pago testnet; no prueba identidad humana, integridad del combate ni pertenencia a Yaci local. El modo on-chain actual no bloquea fondos, no aplica garantías, no ofrece aceptación bilateral ni tribunal operativo.
+This is not durable or multi-instance matchmaking: it has no cross-region routing, reload recovery, persistence, or economic protection. Challenge verification proves control of a testnet payment key; it does not prove human identity, combat integrity, or membership in local Yaci. Current on-chain mode does not lock funds, enforce guarantees, provide bilateral acceptance, or operate a tribunal.
 
-La asignación por modo, la preservación de identidad en la cola y el rechazo de claves repetidas por sala se verifican en `game/server/main_test.go`; los mensajes de wallet se prueban en `game/server/main_test.go` y `web/src/wallet.test.js`.
+Mode assignment, identity preservation in the queue, and rejection of repeated keys within a room are tested in `game/server/main_test.go`; wallet messages are tested in `game/server/main_test.go` and `web/src/wallet.test.js`.
