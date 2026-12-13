@@ -1,4 +1,3 @@
-import { decodeLoanDatum } from "crypto-fighter-off-chain/lending";
 import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
@@ -13,7 +12,8 @@ export const chainLabel = CHAIN.localYaci ? "Yaci local" : "Preprod";
 const cardanoApiUrl = () => new URL(CHAIN.apiUrl, window.location.origin).toString();
 const preprodApiUrl = () => new URL("/cardano-api/", window.location.origin).toString();
 
-export function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
+export async function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
+  const { decodeLoanDatum } = await import("crypto-fighter-off-chain/lending");
   return utxos.flatMap((utxo) => {
     if (utxo?.output?.address !== scriptAddress || !utxo.output.plutusData) return [];
     try {
