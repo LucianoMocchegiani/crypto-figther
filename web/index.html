@@ -17,7 +17,15 @@
         <div id="connection" class="connection" role="status" aria-live="polite" data-state="waiting">Listo para buscar partida</div>
       </header>
 
-      <section id="start-screen" class="start-screen" aria-labelledby="start-title">
+      <nav id="hub-nav" class="hub-nav" aria-label="Navegación principal">
+        <button type="button" data-view="play" aria-current="page">Jugar</button>
+        <button type="button" data-view="equipment">Equipamiento</button>
+        <button type="button" data-view="market">Mercado</button>
+        <button type="button" data-view="forge">Crear artefacto</button>
+        <button type="button" data-view="activity">Actividad</button>
+        <button type="button" data-view="help">Ayuda</button>
+      </nav>
+      <section id="start-screen" class="start-screen hub-view" data-view-panel="play" aria-labelledby="start-title">
         <div class="start-copy">
           <span class="eyebrow">ENFRENTAMIENTOS 1 VS 1</span>
           <h1 id="start-title">TU PRÓXIMA PELEA<br /><em>EMPIEZA ACÁ</em></h1>
@@ -41,23 +49,6 @@
             <button id="wallet-button" class="text-button" type="button">Conectar wallet</button>
           </div>
           <p id="wallet-status" class="wallet-status" role="status" aria-live="polite">En casual, la wallet es opcional y no se envía al servidor.</p>
-          <section id="wardrobe" class="wardrobe" aria-labelledby="wardrobe-title">
-            <div class="wardrobe-heading"><div><span class="eyebrow">PERSONALIZACIÓN</span><h2 id="wardrobe-title">Vestidor</h2></div><span class="wardrobe-local">SOLO EN ESTE NAVEGADOR</span></div>
-            <div class="wardrobe-layout">
-              <figure id="wardrobe-preview" class="wardrobe-preview" role="img" aria-label="Vista previa del luchador; la ropa no modifica el combate"></figure>
-              <div class="wardrobe-controls">
-                <label>Presentación<select data-wardrobe-slot="body"><option value="masculine">Masculino</option><option value="feminine">Femenino</option></select></label>
-                <div class="wardrobe-slots">
-                  <label>Cabeza<select data-wardrobe-slot="head"><option value="crest">Cresta</option><option value="horns">Cuernos</option><option value="">Sin adorno</option></select></label>
-                  <label>Torso<select data-wardrobe-slot="torso"><option value="tunic">Túnica</option><option value="jacket">Chaqueta</option><option value="">Sin prenda</option></select></label>
-                  <label>Piernas<select data-wardrobe-slot="legs"><option value="pants">Pantalón</option><option value="greaves">Grebas</option><option value="">Sin prenda</option></select></label>
-                  <label>Accesorio<select data-wardrobe-slot="accessory"><option value="cape">Capa</option><option value="pauldron">Hombrera</option><option value="">Sin accesorio</option></select></label>
-                </div>
-                <button class="wardrobe-reset" type="button" data-reset-loadout>Restablecer conjunto</button>
-              </div>
-            </div>
-            <p class="appearance-note">Cosméticos gratuitos y locales. La wallet no desbloquea prendas todavía.</p>
-          </section>
           <div class="region-row"><span>REGIÓN</span><strong><i class="region-dot"></i> PRUEBA · ÚNICA DISPONIBLE</strong></div>
           <button id="search-button" class="primary-button" type="button">BUSCAR PARTIDA <span aria-hidden="true">→</span></button>
           <div id="queue-panel" class="queue-panel" hidden>
@@ -68,6 +59,52 @@
           <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">Modo on-chain solo con ADA de prueba en Yaci local; no uses fondos reales.</p>
         </div>
         <div class="lobby-footnote"><span class="live-dot"></span> Casual y on-chain usan colas separadas · fondos en juego todavía no implementados</div>
+      </section>
+
+      <section class="hub-page hub-view" data-view-panel="equipment" aria-labelledby="equipment-title" hidden>
+        <div class="page-heading"><div><span class="eyebrow">PERSONAJE · INVENTARIO</span><h1 id="equipment-title">Equipamiento</h1></div><span class="local-tag">SOLO EN ESTE NAVEGADOR</span></div>
+        <p class="page-intro">Arrastrá una pieza a su espacio. También podés seleccionar un objeto y después el slot, con teclado o pantalla táctil.</p>
+        <section id="wardrobe" class="wardrobe equipment-wardrobe" aria-labelledby="wardrobe-title">
+          <div class="wardrobe-heading"><div><span class="eyebrow">VESTIDOR</span><h2 id="wardrobe-title">Tu luchador</h2></div><label class="presentation-control">Presentación<select data-wardrobe-slot="body"><option value="masculine">Masculino</option><option value="feminine">Femenino</option></select></label></div>
+          <div class="equipment-layout">
+            <div class="equipment-side equipment-left">
+              <button class="equipment-slot" type="button" data-equipment-slot="armor" aria-label="Slot Armadura completa. Vacío"><span class="slot-icon" aria-hidden="true">▣</span><span><strong>Armadura completa</strong><small data-equipped-label="armor">Vacía</small></span></button>
+              <button class="equipment-slot" type="button" data-equipment-slot="cape" aria-label="Slot Capa o alas. Vacío"><span class="slot-icon" aria-hidden="true">◇</span><span><strong>Capa o alas</strong><small data-equipped-label="cape">Vacío</small></span></button>
+            </div>
+            <figure id="wardrobe-preview" class="wardrobe-preview" role="img" aria-label="Vista previa 3D del personaje equipado; el aspecto no modifica el combate"></figure>
+            <div class="equipment-side equipment-right">
+              <button class="equipment-slot" type="button" data-equipment-slot="weapon" aria-label="Slot Artefacto, arma. No disponible"><span class="slot-icon" aria-hidden="true">⚔</span><span><strong>Artefacto (arma)</strong><small data-equipped-label="weapon">No disponible todavía</small></span></button>
+              <button class="equipment-slot" type="button" data-equipment-slot="jewelry" aria-label="Slot Joyería. Vacío"><span class="slot-icon" aria-hidden="true">◈</span><span><strong>Joyería</strong><small data-equipped-label="jewelry">Sin objetos disponibles</small></span></button>
+            </div>
+          </div>
+          <div class="inventory-heading"><div><span class="eyebrow">OBJETOS LOCALES</span><h2>Inventario</h2></div><button class="wardrobe-reset" type="button" data-reset-loadout>Restablecer aspecto</button></div>
+          <div class="inventory-grid" aria-label="Objetos cosméticos disponibles">
+            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-guardian" aria-label="Armadura del guardián. Arrastrá al slot Armadura completa"><span class="item-art armor-art" aria-hidden="true">▣</span><strong>Armadura del guardián</strong><small>Armadura completa · Local</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="armor-scout" aria-label="Armadura exploradora. Arrastrá al slot Armadura completa"><span class="item-art scout-art" aria-hidden="true">◈</span><strong>Armadura exploradora</strong><small>Armadura completa · Local</small></button>
+            <button class="inventory-item" type="button" draggable="true" data-item-id="cape" aria-label="Capa del guardián. Arrastrá al slot Capa o alas"><span class="item-art cape-art" aria-hidden="true">◇</span><strong>Capa del guardián</strong><small>Capa · Local</small></button>
+          </div>
+          <p id="equipment-message" class="equipment-message" role="status" aria-live="polite">Estos aspectos son locales y solo cosméticos. No se comparten con el rival.</p>
+        </section>
+      </section>
+
+      <section class="hub-page hub-view coming-soon" data-view-panel="market" aria-labelledby="market-title" hidden>
+        <span class="eyebrow">MERCADO</span><h1 id="market-title">Próximamente</h1><p>Estamos definiendo el catálogo y cómo mostrar los objetos con claridad. No hay listados, precios ni compras disponibles.</p><button class="text-button" type="button" data-go-view="equipment">Volver a Equipamiento</button>
+      </section>
+      <section class="hub-page hub-view coming-soon" data-view-panel="forge" aria-labelledby="forge-title" hidden>
+        <span class="eyebrow">CREACIÓN</span><h1 id="forge-title">Crear artefacto · Próximamente</h1><p>Diseñar un artefacto y acuñarlo como NFT son procesos distintos. Todavía no hay formularios, acuñación ni publicación disponibles.</p><button class="text-button" type="button" data-go-view="play">Volver a Jugar</button>
+      </section>
+      <section class="hub-page hub-view" data-view-panel="activity" aria-labelledby="activity-title" hidden>
+        <div class="page-heading"><div><span class="eyebrow">REGISTRO DEL DISPOSITIVO</span><h1 id="activity-title">Actividad</h1></div><button id="clear-activity" class="text-button" type="button">Borrar historial</button></div>
+        <p class="page-intro">Historial local de este dispositivo. Los resultados son reportados por la sala, pueden borrarse y no se sincronizan entre dispositivos.</p>
+        <p class="activity-chain-note">La actividad on-chain solo aparecerá aquí cuando una operación real devuelva identificador y estado verificables. No hay eventos on-chain registrados por esta vista.</p>
+        <div id="activity-list" class="activity-list" aria-live="polite"></div>
+      </section>
+      <section class="hub-page help-page" data-view-panel="help" aria-labelledby="help-title" hidden>
+        <span class="eyebrow">GUÍA DE COMBATE</span><h1 id="help-title">Ayuda y controles</h1>
+        <div class="help-grid">
+          <section><h2>Controles</h2><dl><div><dt>Mover</dt><dd><kbd>A</kbd> <kbd>D</kbd> o <kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>Saltar</dt><dd><kbd>W</kbd> o <kbd>Espacio</kbd></dd></div><div><dt>Agacharse / acelerar caída</dt><dd><kbd>S</kbd> o <kbd>↓</kbd></dd></div><div><dt>Defensa / evasión</dt><dd><kbd>Shift</kbd></dd></div><div><dt>Ataque ligero</dt><dd><kbd>J</kbd></dd></div><div><dt>Ataque pesado</dt><dd>Mantené <kbd>K</kbd> para cargar y soltá para ejecutar</dd></div></dl></section>
+          <section><h2>Sobre el juego</h2><p>El daño acumulado no es vida; los stocks son las vidas restantes. El reloj y el resultado corresponden a las reglas del prototipo activo.</p><p>Las partidas casuales son off-chain y no requieren wallet. La wallet tampoco demuestra propiedad de cosméticos. El modo on-chain es una prueba local en Yaci con ADA de prueba; no uses fondos reales.</p><p>El equipamiento actual es cosmético y local. No cambia hitboxes, daño ni ventajas de combate. El juego requiere teclado durante la pelea.</p></section>
+        </div>
       </section>
 
       <section id="arena-screen" class="arena" aria-label="Partida de Crypto Fighter" hidden>
