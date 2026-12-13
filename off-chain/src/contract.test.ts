@@ -1,4 +1,4 @@
-import { deserializeDatum, pubKeyAddress, serializeAddressObj, serializeData } from "@meshsdk/core";
+import { deserializeDatum, pubKeyAddress, serializeAddressObj, serializeData, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +8,7 @@ import {
   type SettingsRef,
 } from "./contract.js";
 import { settingsRefFor } from "./settings.js";
-import { decodeMatchClaimDatum, matchClaimDatumData } from "./match-escrow.js";
+import { decodeMatchClaimDatum, matchClaimDatumData, MatchEscrowClaims } from "./match-escrow.js";
 
 // The blueprint is bundled before tests run (the npm "pretest" hook calls
 // scripts/bundle-blueprint.mjs), so these run only once the on-chain component
@@ -72,6 +72,21 @@ describe("GiftCard off-chain", () => {
     expect(b.policyId).toBe(a.policyId);
     expect(b.redeemAddress).not.toBe(a.redeemAddress);
   });
+});
+
+const escrowFor = (url: string) => new MatchEscrowClaims({
+  provider: new YaciProvider(url),
+  network: "preview",
+  wallet: undefined as never,
+});
+
+it.runIf(bundled)("allows the configured HTTPS Yaci endpoint and local Yaci", () => {
+  expect(() => escrowFor("https://yaci.lucianomocchegiani.tech/api/v1/")).not.toThrow();
+  expect(() => escrowFor("http://localhost:18080/api/v1/")).not.toThrow();
+});
+
+it.each(["https://other.example/api/v1/", "http://yaci.lucianomocchegiani.tech/api/v1/"])("rejects unapproved Yaci endpoint %s", (url) => {
+  expect(() => escrowFor(url)).toThrow("Se rechazó una conexión que no apunta a Yaci local.");
 });
 
 it("round-trips MatchDatum claims in the validator's seat/outcome encoding", () => {
