@@ -1,0 +1,65 @@
+name: Build and publish Docker images
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesión en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar game-server
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./game/server/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-game-server:${{ github.sha }}
+
+      - name: Construir y publicar web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./web/Dockerfile
+          push: true
+          build-args: |
+            VITE_YACI_INDEXER_URL=http://localhost:18080/api/v1/
+            VITE_PLATFORM_TREASURY=addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}
+
+      - name: Construir y publicar escrow-observer
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./off-chain/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:${{ github.sha }}
+
+      - name: Resumen
+        run: |
+          echo "Imágenes publicadas correctamente:"
+          echo "game-server:develop"
+          echo "web:develop"
+          echo "escrow-observer:develop"
