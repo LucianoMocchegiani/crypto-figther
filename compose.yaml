@@ -4,13 +4,17 @@ services:
     environment:
       PORT: "8080"
       MAX_ROOMS: "32"
-      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
+      ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
       ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
       PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem}"
-    ports:
-      - "8080:8080"
-    depends_on:
-      - escrow-observer
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=payment-authorization-protocol_default"
+      - "traefik.http.routers.game-api.rule=Host(`lucianomocchegiani.tech`) && (PathPrefix(`/ws`) || PathPrefix(`/api`))"
+      - "traefik.http.routers.game-api.entrypoints=websecure"
+      - "traefik.http.routers.game-api.tls=true"
+      - "traefik.http.routers.game-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.game-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
   web:
