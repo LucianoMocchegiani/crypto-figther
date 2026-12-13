@@ -19,6 +19,7 @@ COPY --from=offchain /app/off-chain/dist ./off-chain/dist
 WORKDIR /app/web
 RUN npm ci
 COPY web/ ./
+COPY simulation/loans.mjs /app/simulation/loans.mjs
 RUN npm run build
 
 FROM nginx:1.27-alpine
