@@ -18,7 +18,7 @@ export async function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
     if (utxo?.output?.address !== scriptAddress || !utxo.output.plutusData) return [];
     try {
       const datum = decodeLoanDatum(utxo.output.plutusData);
-      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
+      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
       return datum.kind === "offer" && datum.dueAt > now && funded ? [{ utxo, ...datum }] : [];
     } catch { return []; }
   });
