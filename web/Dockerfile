@@ -9,7 +9,7 @@ COPY blueprint/ ../blueprint/
 RUN npm run build
 
 FROM node:22-alpine AS build
-ARG VITE_PLATFORM_TREASURY=addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem
+ARG VITE_PLATFORM_TREASURY=addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c
 ARG VITE_LENDING_SCRIPT_ADDRESS=
 ARG VITE_LENDING_STABLE_UNIT=
 ARG VITE_CARDANO_NETWORK=preprod
