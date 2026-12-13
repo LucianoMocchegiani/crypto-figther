@@ -35,7 +35,7 @@ services:
     depends_on:
       - yaci
     environment:
-      INDEXER_URL: "http://yaci:8080/api/v1/"
+      INDEXER_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
       ESCROW_OBSERVER_PORT: "8090"
     restart: unless-stopped
 
@@ -80,8 +80,8 @@ services:
       - -c
       - npx --yes --package @bloxbean/yaci-viewer yaci-viewer
     environment:
-      PUBLIC_INDEXER_BASE_URL: "http://yaci:8080/api/v1"
-      PUBLIC_INDEXER_CLIENT_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_BASE_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
+      PUBLIC_INDEXER_CLIENT_BASE_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
       PUBLIC_INDEXER_WS_URL: "ws://localhost:18080/ws/liveblocks"
       PORT: "3000"
       HOST: "0.0.0.0"

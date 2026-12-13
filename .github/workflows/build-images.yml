@@ -42,8 +42,8 @@ jobs:
           file: ./web/Dockerfile
           push: true
           build-args: |
-            VITE_YACI_INDEXER_URL=http://localhost:18080/api/v1/
-            VITE_PLATFORM_TREASURY=addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem
+            VITE_YACI_INDEXER_URL=https://lucianomocchegiani.tech/yaci/api/v1/
+            VITE_PLATFORM_TREASURY=addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn
           tags: |
             ghcr.io/lucianomocchegiani/payment-authorization-web:develop
             ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}
