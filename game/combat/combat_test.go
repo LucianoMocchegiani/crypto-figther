@@ -97,6 +97,44 @@ func TestHeavyAttackChargesAndReleasesWithScaledDamage(t *testing.T) {
 	if m.Players[1].Damage != heavyBaseDamage+2 {
 		t.Fatalf("charged heavy dealt %d damage", m.Players[1].Damage)
 	}
+	if want := knockback + m.Players[1].Damage*knockbackPerDamage + 12; m.Players[1].vx != want {
+		t.Fatalf("charged heavy pushed with %d, want %d", m.Players[1].vx, want)
+	}
+}
+
+func TestSwordVariantsSelectDistinctHitboxes(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].Grounded = false
+	m.Step([2]Input{{Move: -1, Down: true, Light: true}})
+	if m.Players[0].AttackVariant != "down-air" || m.Players[0].attackFacing != -1 {
+		t.Fatalf("down should win direction selection and capture facing: %+v", m.Players[0])
+	}
+
+	attacker, target := Player{Attack: "light", AttackVariant: "neutral-ground", attackFacing: 1}, Player{X: 1_100}
+	if overlapsHitbox(attacker, target) {
+		t.Fatal("neutral ground slash should not reach the side hitbox extent")
+	}
+	attacker.AttackVariant = "side-ground"
+	if !overlapsHitbox(attacker, target) {
+		t.Fatal("side ground slash should reach farther horizontally")
+	}
+}
+
+func TestChargedHeavyAddsChargeToKnockback(t *testing.T) {
+	knockbackAtCharge := func(charge int) int {
+		m := NewMatch(0)
+		m.Players[0].X, m.Players[1].X = 0, 1_000
+		m.Tick = charge
+		m.Players[0].Charging, m.Players[0].heavyChargeAt = true, 0
+		m.Step([2]Input{})
+		for i := 0; i < heavyStartup; i++ {
+			m.Step([2]Input{})
+		}
+		return m.Players[1].vx
+	}
+	if got, want := knockbackAtCharge(24)-knockbackAtCharge(0), 24/12*knockbackPerDamage+24/2; got != want {
+		t.Fatalf("24 ticks of charge should add %d knockback, got %d", want, got)
+	}
 }
 
 func TestHeavyChargeCapsAndDefenseCancelsIt(t *testing.T) {

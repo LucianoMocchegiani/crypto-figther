@@ -17,8 +17,11 @@ export const LAB = Object.freeze({
   startup: 3,
   active: 2,
   recovery: 5,
-  attackReach: 1_300,
-  attackHeight: 1_000,
+  heavyStartup: 6,
+  heavyActive: 2,
+  heavyRecovery: 10,
+  maxCharge: 60,
+  heavyBaseDamage: 14,
   damagePerHit: 10,
   hitstunTicks: 6,
   knockback: 120,
@@ -28,6 +31,37 @@ export const LAB = Object.freeze({
 
 const EMPTY_INPUT = Object.freeze({});
 const PLATFORMS = [LAB.upperPlatform, LAB.mainPlatform];
+const SWORD_HITBOXES = Object.freeze({
+  "light-neutral-ground": [0, 1_050, -250, 1_000], "light-neutral-air": [-800, 800, -800, 800],
+  "light-side-ground": [0, 1_300, -350, 350], "light-side-air": [0, 1_100, -500, 500],
+  "light-down-ground": [-500, 500, -400, 150], "light-down-air": [0, 850, -1_000, 0],
+  "heavy-neutral-ground": [0, 1_200, -250, 1_400], "heavy-neutral-air": [-1_050, 1_050, -1_050, 1_050],
+  "heavy-side-ground": [0, 1_600, -450, 450], "heavy-side-air": [0, 1_350, -650, 650],
+  "heavy-down-ground": [-750, 750, -700, 200], "heavy-down-air": [0, 1_000, -1_400, 0],
+});
+
+function swordVariant(input, grounded) {
+  const direction = input.down ? "down" : input.move !== 0 ? "side" : "neutral";
+  return `${direction}-${grounded ? "ground" : "air"}`;
+}
+
+function startAttack(player, kind, input, tick) {
+  player.attack = kind;
+  player.attackVariant = swordVariant(input, player.grounded);
+  player.attackFacing = input.move || player.facing;
+  player.attackStarted = tick;
+  player.attackHit = false;
+  player.attackDamage = kind === "heavy" ? LAB.heavyBaseDamage + Math.floor(player.charge / 12) : LAB.damagePerHit;
+}
+
+function attackStartup(player) {
+  return player.attack === "heavy" ? LAB.heavyStartup : LAB.startup;
+}
+
+function attackDuration(player) {
+  return attackStartup(player) + (player.attack === "heavy" ? LAB.heavyActive + LAB.heavyRecovery : LAB.active + LAB.recovery);
+}
+
 
 function createPlayer(id, leftPlayer) {
   const isLeft = id === leftPlayer;
@@ -42,13 +76,20 @@ function createPlayer(id, leftPlayer) {
     jumps: 2,
     stocks: 3,
     damage: 0,
+    attack: "",
+    attackVariant: "",
+    attackFacing: isLeft ? 1 : -1,
     attackStarted: null,
     attackHit: false,
+    attackDamage: 0,
+    charging: false,
+    charge: 0,
+    heavyChargeAt: null,
     defenseUntil: 0,
     defenseReadyAt: 0,
     hitstunUntil: 0,
     invulnerableUntil: 0,
-    held: { jump: false, defense: false, light: false },
+    held: { jump: false, defense: false, light: false, heavy: false },
   };
 }
 
@@ -74,9 +115,10 @@ function normalizeInputs(inputs) {
       down: raw.down ?? false,
       defense: raw.defense ?? false,
       light: raw.light ?? false,
+      heavy: raw.heavy ?? false,
     };
     if (!Number.isInteger(input.move) || input.move < -1 || input.move > 1) throw new RangeError("move must be -1, 0, or 1");
-    for (const key of ["jump", "down", "defense", "light"]) {
+    for (const key of ["jump", "down", "defense", "light", "heavy"]) {
       if (typeof input[key] !== "boolean") throw new TypeError(`${key} must be boolean`);
     }
     return input;
@@ -88,9 +130,8 @@ function activeDefense(player, tick) {
 }
 
 function canStartAction(player, tick) {
-  const attackLocked = player.attackStarted !== null
-    && tick < player.attackStarted + LAB.startup + LAB.active + LAB.recovery;
-  return !activeDefense(player, tick) && tick >= player.hitstunUntil && !attackLocked;
+  const attackLocked = player.attackStarted !== null && tick < player.attackStarted + attackDuration(player);
+  return !player.charging && !activeDefense(player, tick) && tick >= player.hitstunUntil && !attackLocked;
 }
 
 function land(player, oldY) {
@@ -128,10 +169,11 @@ function movePlayer(player, input, tick) {
   }
 }
 
-function inFront(attacker, target) {
-  const delta = target.x - attacker.x;
-  return delta * attacker.facing > 0 && Math.abs(delta) <= LAB.attackReach
-    && Math.abs(target.y - attacker.y) <= LAB.attackHeight;
+function overlapsHitbox(attacker, target) {
+  const [minX, maxX, minY, maxY] = SWORD_HITBOXES[`${attacker.attack}-${attacker.attackVariant}`];
+  const dx = (target.x - attacker.x) * attacker.attackFacing;
+  const dy = target.y - attacker.y;
+  return dx >= minX && dx <= maxX && dy >= minY && dy <= maxY;
 }
 
 function resolveHits(players, tick) {
@@ -139,17 +181,22 @@ function resolveHits(players, tick) {
   for (const attacker of players) {
     if (attacker.attackStarted === null || attacker.attackHit) continue;
     const elapsed = tick - attacker.attackStarted;
-    if (elapsed < LAB.startup || elapsed >= LAB.startup + LAB.active) continue;
+    if (elapsed < attackStartup(attacker) || elapsed >= attackStartup(attacker) + (attacker.attack === "heavy" ? LAB.heavyActive : LAB.active)) continue;
     const target = players[1 - attacker.id];
-    if (tick < target.invulnerableUntil || activeDefense(target, tick) || !inFront(attacker, target)) continue;
+    if (tick < target.invulnerableUntil || activeDefense(target, tick) || !overlapsHitbox(attacker, target)) continue;
     hits.push({ attacker, target });
   }
 
   for (const { attacker, target } of hits) {
     attacker.attackHit = true;
-    target.damage += LAB.damagePerHit;
+    target.damage += attacker.attackDamage;
+    target.charging = false;
+    target.charge = 0;
+    target.heavyChargeAt = null;
     target.hitstunUntil = tick + 1 + LAB.hitstunTicks;
-    target.vx = attacker.facing * (LAB.knockback + target.damage * LAB.knockbackPerDamage);
+    const push = LAB.knockback + target.damage * LAB.knockbackPerDamage
+      + (attacker.attack === "heavy" ? Math.floor(attacker.charge / 2) : 0);
+    target.vx = attacker.attackFacing * push;
     target.vy = LAB.jumpSpeed / 2;
     target.grounded = false;
   }
@@ -201,8 +248,13 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
   for (const [index, player] of match.players.entries()) {
     const input = inputs[index];
     if (input.defense && !player.held.defense && tick >= player.defenseReadyAt && !activeDefense(player, tick)) {
+      player.attack = "";
+      player.attackVariant = "";
       player.attackStarted = null;
       player.attackHit = false;
+      player.charging = false;
+      player.charge = 0;
+      player.heavyChargeAt = null;
       player.hitstunUntil = tick;
       player.defenseUntil = tick + LAB.defenseTicks;
       player.defenseReadyAt = tick + LAB.defenseCooldown;
@@ -211,7 +263,7 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
     }
   }
 
-  // Then process jumps and a single neutral sword light attack.
+  // Process directional sword attacks and charged heavies after defense.
   for (const [index, player] of match.players.entries()) {
     const input = inputs[index];
     const canAct = canStartAction(player, tick);
@@ -220,9 +272,23 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
       player.grounded = false;
       player.vy = LAB.jumpSpeed;
     }
-    if (canAct && input.light && !player.held.light) {
-      player.attackStarted = tick;
-      player.attackHit = false;
+    if (player.charging) {
+      if (!input.heavy) {
+        player.charge = Math.min(tick - player.heavyChargeAt, LAB.maxCharge);
+        player.charging = false;
+        player.heavyChargeAt = null;
+        startAttack(player, "heavy", input, tick);
+      } else {
+        player.charge = Math.min(tick - player.heavyChargeAt, LAB.maxCharge);
+      }
+    } else if (canAct) {
+      if (input.heavy && !player.held.heavy) {
+        player.charging = true;
+        player.heavyChargeAt = tick;
+        player.charge = 0;
+      } else if (input.light && !player.held.light) {
+        startAttack(player, "light", input, tick);
+      }
     }
   }
 
@@ -235,7 +301,14 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
       jump: inputs[index].jump,
       defense: inputs[index].defense,
       light: inputs[index].light,
+      heavy: inputs[index].heavy,
     };
+    if (player.attackStarted !== null && tick - player.attackStarted >= attackDuration(player)) {
+      player.attack = "";
+      player.attackVariant = "";
+      player.attackStarted = null;
+      player.charge = 0;
+    }
   }
   match.tick++;
   if (!match.done && match.tick >= LAB.matchTicks) resolveTimeout(match);
