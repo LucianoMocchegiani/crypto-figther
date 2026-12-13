@@ -1,0 +1,49 @@
+name: crypto-fighter-preprod-local
+
+services:
+  game-server:
+    build:
+      context: .
+      dockerfile: game/server/Dockerfile
+    environment:
+      PORT: "8080"
+      MAX_ROOMS: "32"
+      ALLOWED_ORIGINS: "http://localhost:8088"
+      ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?Set a 32+ character service token in .env.local}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+    depends_on:
+      - escrow-observer
+    restart: unless-stopped
+
+  escrow-observer:
+    build:
+      context: .
+      dockerfile: off-chain/Dockerfile
+    environment:
+      CARDANO_NETWORK: preprod
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
+      ESCROW_OBSERVER_PORT: "8090"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+      SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?Set the settlement wallet payment-key hash in .env.local}"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?Set a 32+ character service token in .env.local}"
+      SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?Set a dedicated Preprod wallet mnemonic in .env.local}"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        VITE_PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+        VITE_CARDANO_NETWORK: preprod
+        VITE_CARDANO_API_URL: /cardano-api/
+        VITE_SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?Set the settlement wallet payment-key hash in .env.local}"
+    environment:
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
+      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
+    depends_on:
+      - game-server
+    ports:
+      - "127.0.0.1:8088:80"
+    restart: unless-stopped

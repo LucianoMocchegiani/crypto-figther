@@ -28,8 +28,8 @@ test:
 
 # Start the project Compose devnet (node is created automatically).
 compose:
-    @echo "Starting Yaci DevKit from compose.yaml ..."
-    docker compose --profile devnet up -d yaci
+    @echo "Starting Yaci DevKit from compose.devnet.yaml ..."
+    docker compose -f compose.devnet.yaml --profile devnet up -d yaci
     YACI_STORE_PORT=18080 node scripts/set-env.mjs
 
 # Start Yaci DevKit's official Docker distribution; its CLI is interactive.
@@ -41,6 +41,6 @@ dev:
 # Stop either devnet and clear the shared connection details.
 clean:
     @if command -v devkit >/dev/null 2>&1; then devkit stop; else echo "Yaci DevKit CLI not found; skipping container stop."; fi
-    @docker compose --profile devnet stop yaci >/dev/null 2>&1 || true
+    @docker compose -f compose.devnet.yaml --profile devnet stop yaci >/dev/null 2>&1 || true
     @node scripts/set-env.mjs --clear
     @echo "Cleared the devnet connection details from ../.env."
