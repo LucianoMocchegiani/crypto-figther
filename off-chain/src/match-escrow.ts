@@ -1,7 +1,7 @@
 import {
+  BlockfrostProvider,
   type BuiltTx,
   applyParamsToScript,
-  builtinByteString,
   deserializeAddress,
   deserializeDatum,
   type Data,
@@ -47,7 +47,7 @@ type PlutusJson = { bytes?: string; int?: number | bigint | string; constructor?
 const FUNDS = 1_000_000n;
 const GUARANTEE = 2_000_000n;
 const DEPOSIT = FUNDS + GUARANTEE;
-// shortcut: fixed local-Yaci reserve, compute it from live min-UTxO parameters before supporting other networks.
+// shortcut: reserve is still the Yaci estimate; derive it from live minimum-UTxO parameters before enabling Preprod deposits.
 const INLINE_DATUM_RESERVE = 300_000n;
 const JUDGING_START_DELAY = 6 * 60_000;
 const JUDGING_DURATION = 10 * 60_000;
@@ -132,7 +132,7 @@ export async function findMatchEscrow(provider: GiftCardProvider, network: Netwo
   if (source === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
   const builder = new TxBuilder({ network, provider });
   if (!/^[0-9a-f]{56}$/i.test(settlementKeyHash)) throw new Error("La clave pública de settlement debe ser un hash de 28 bytes.");
-  const script = applyParamsToScript(findValidator(source, "match_escrow.spend"), [builtinByteString(settlementKeyHash.toLowerCase())]);
+  const script = applyParamsToScript(findValidator(source, "match_escrow.spend"), [{ bytes: settlementKeyHash.toLowerCase() }], "JSON");
   const address = builder.scriptAddress({ code: script, version: LANGUAGE_VERSION });
   const matches = (await provider.fetchAddressUTxOs(address))
     .filter((utxo) => utxo.output.plutusData)
@@ -192,11 +192,14 @@ export class MatchEscrow {
   private readonly settlementKeyHash: string;
 
   constructor(input: { provider: GiftCardProvider; network: NetworkInput; wallet: TxWallet; settlementKeyHash: string; treasury?: string; blueprint?: Blueprint }) {
-    if (!(input.provider instanceof YaciProvider)) throw new Error("El escrow de partidas solo funciona en Yaci local.");
-    const providerUrl = (input.provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } })._axiosInstance?.defaults?.baseURL;
-    const url = providerUrl ? new URL(providerUrl) : undefined;
-    const host = url?.hostname ?? "";
-    if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host) && !(url?.protocol === "https:" && host === "yaci.lucianomocchegiani.tech")) throw new Error("Se rechazó una conexión que no apunta a Yaci local.");
+    if (input.provider instanceof YaciProvider) {
+      const providerUrl = (input.provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } })._axiosInstance?.defaults?.baseURL;
+      const url = providerUrl ? new URL(providerUrl) : undefined;
+      const host = url?.hostname ?? "";
+      if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host) && !(url?.protocol === "https:" && host === "yaci.lucianomocchegiani.tech")) throw new Error("Se rechazó una conexión que no apunta a Yaci local.");
+    } else if (!(input.provider instanceof BlockfrostProvider && input.network === "preprod")) {
+      throw new Error("El escrow de partidas solo funciona en Preprod o Yaci local.");
+    }
     this.provider = input.provider;
     this.network = input.network;
     this.wallet = input.wallet;
@@ -207,7 +210,7 @@ export class MatchEscrow {
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
     const blueprint = input.blueprint ?? bundledBlueprint;
     if (blueprint === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
-    this.script = applyParamsToScript(findValidator(blueprint, "match_escrow.spend"), [builtinByteString(this.settlementKeyHash)]);
+    this.script = applyParamsToScript(findValidator(blueprint, "match_escrow.spend"), [{ bytes: this.settlementKeyHash }], "JSON");
     this.address = this.builder.scriptAddress({ code: this.script, version: LANGUAGE_VERSION });
   }
 

@@ -3,10 +3,10 @@ import { config as loadDotenv } from "dotenv";
 import { deserializeAddress, MeshWallet } from "@meshsdk/core";
 import { MatchEscrow, PLATFORM_TREASURY, findMatchEscrow, type MatchOutcome } from "./match-escrow.js";
 import { authorizedSettlementToken, parseSettlementRequest, readSettlementBody } from "./settlement-request.js";
-import { localSettlementConnection } from "./observer-provider.js";
+import { settlementConnection } from "./observer-provider.js";
 
 loadDotenv({ path: "../.env", override: false });
-const { provider, resolveNetwork } = localSettlementConnection();
+const { provider, resolveNetwork } = settlementConnection();
 const settlementKeyHash = (process.env.SETTLEMENT_KEY_HASH ?? "").trim().toLowerCase();
 const settlementToken = (process.env.SETTLEMENT_SERVICE_TOKEN ?? "").trim();
 const settlementMnemonic = (process.env.SETTLEMENT_MNEMONIC ?? "").trim();

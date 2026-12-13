@@ -2,10 +2,8 @@ import { YaciDevnetProvider } from "./yaci-provider.js";
 import { resolveYaciNetwork } from "./chain.js";
 import { BlockfrostProvider } from "@meshsdk/core";
 
-export function localSettlementConnection(env: Record<string, string | undefined> = process.env) {
-  const connection = observerConnection(env);
-  if (connection.kind !== "yaci") throw new Error("Settlement is restricted to local Yaci.");
-  return connection;
+export function settlementConnection(env: Record<string, string | undefined> = process.env) {
+  return observerConnection(env);
 }
 
 export function observerConnection(env: Record<string, string | undefined> = process.env) {

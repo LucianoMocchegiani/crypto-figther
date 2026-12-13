@@ -25,7 +25,7 @@ against: if the code and the spec disagree, one of them is wrong.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project; it is still the implementation currently in the repository.
 - [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
-- [`funds-in-play.md`](funds-in-play.md): local-Yaci escrow MVP with server-authorized settlement and permissionless timeout refund; no tribunal and not audited.
+- [`funds-in-play.md`](funds-in-play.md): Preprod/Yaci escrow MVP with server-authorized settlement and permissionless timeout refund; no tribunal and not audited.
 - [`ada-collateral-loans.md`](ada-collateral-loans.md): proposed stablecoin loans backed by ADA with permissionless liquidation rules and cosmetic NFT rewards; includes a local Aiken validator prototype and a separate local-only reference simulation, but no builders or Yaci integration.
 - [`weapon-randomness.md`](weapon-randomness.md): draft specification for NFT weapon randomness using player/platform commit-reveal and a signed future-block oracle; no implementation yet.
 - [`combat-rules.md`](combat-rules.md): extracted draft for the proposed combat

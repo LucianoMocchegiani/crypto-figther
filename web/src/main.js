@@ -7,7 +7,7 @@ import { createHubUI, getEquipped } from "./hub.js";
 import { canReturnToLobby, getMatchStage } from "./stage-ui.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
-import { matchFundingStatus, refundMatchAfterTimeout, refundMatchFunding, submitMatchFunding } from "./onchain.js";
+import { chainLabel, matchFundingStatus, refundMatchAfterTimeout, refundMatchFunding, submitMatchFunding } from "./onchain.js";
 
 const $ = (selector) => document.querySelector(selector);
 const viewport = $("#viewport");
@@ -295,10 +295,10 @@ function renderFundingControls() {
   const datum = fundingStatus;
   const ownDeposited = playerId === 0 ? datum?.deposited0 : datum?.deposited1;
   fundingStatusText.textContent = fundingMessage || (datum
-    ? `Estado observado en Yaci local · ${datum.lovelace} lovelace bloqueados.`
-    : "Aún no se observa un escrow en Yaci local. La aprobación de wallet no confirma un depósito.");
+    ? `Estado observado en ${chainLabel} · ${datum.lovelace} lovelace bloqueados.`
+    : `Aún no se observa un escrow en ${chainLabel}. La aprobación de wallet no confirma un depósito.`);
   depositStatuses.forEach((label, seat) => {
-    label.textContent = datum ? (seat === 0 ? datum.deposited0 : datum.deposited1) ? "Confirmado en Yaci" : "Pendiente de confirmación" : "Sin observación";
+    label.textContent = datum ? (seat === 0 ? datum.deposited0 : datum.deposited1) ? `Confirmado en ${chainLabel}` : "Pendiente de confirmación" : "Sin observación";
   });
   const mayCreate = match.phase === "funding" && !datum && match.walletAddresses?.every(Boolean);
   const mayDeposit = match.phase === "funding" && datum && !ownDeposited;
@@ -319,7 +319,7 @@ async function refreshFundingStatus() {
     fundingMessage = "";
     renderFundingControls();
   } catch (error) {
-    fundingMessage = `No se pudo consultar Yaci; el combate permanece bloqueado: ${error?.message || "sin conexión"}.`;
+    fundingMessage = `No se pudo consultar Preprod; el combate permanece bloqueado: ${error?.message || "sin conexión"}.`;
     renderFundingControls();
   }
 }
@@ -330,7 +330,7 @@ fundMatchButton.addEventListener("click", async () => {
   renderFundingControls();
   try {
     const txHash = await submitMatchFunding(authenticatedWallet.api, match, playerId);
-    fundingMessage = `Transacción enviada (${txHash}); esperando confirmación en Yaci. El combate sigue bloqueado.`;
+    fundingMessage = `Transacción enviada (${txHash}); esperando confirmación en ${chainLabel}. El combate sigue bloqueado.`;
   } catch (error) {
     fundingMessage = `No se pudo enviar el depósito: ${error?.message || "error desconocido"}.`;
   } finally {
@@ -347,7 +347,7 @@ refundFundingButton.addEventListener("click", async () => {
   renderFundingControls();
   try {
     const txHash = await refundMatchFunding(authenticatedWallet.api, match.matchId);
-    fundingMessage = `Refund enviado (${txHash}); verificá la devolución en Yaci.`;
+    fundingMessage = `Refund enviado (${txHash}); verificá la devolución en ${chainLabel}.`;
   } catch (error) {
     fundingMessage = `No se pudo devolver el depósito: ${error?.message || "error desconocido"}.`;
   } finally {
@@ -375,7 +375,7 @@ refundTimeoutButton.addEventListener("click", async () => {
   chainStatus.textContent = "Intentando devolver los fondos a ambos jugadores. Solo se habilita cuando vence el plazo de settlement.";
   try {
     const txHash = await refundMatchAfterTimeout(connectedWallet.api, match.matchId);
-    chainStatus.textContent = `Refund enviado (${txHash}); esperando confirmación en Yaci.`;
+    chainStatus.textContent = `Refund enviado (${txHash}); esperando confirmación en ${chainLabel}.`;
   } catch (error) {
     chainStatus.textContent = `No se pudo devolver todavía: ${error?.message || "error desconocido"}.`;
   } finally {
@@ -553,7 +553,7 @@ function searchForMatch() {
       } else if (message.type === "settlement") {
         chainStatus.hidden = false;
         chainStatus.textContent = message.txHash
-          ? `Settlement enviado por el servidor (${message.txHash}); esperando confirmación en Yaci.`
+          ? `Settlement enviado por el servidor (${message.txHash}); esperando confirmación en ${chainLabel}.`
           : "El escrow ya no está abierto en cadena; consultá los UTxOs de ambas wallets para confirmar el cierre.";
       } else if (message.type === "assigned") {
         queueReady = true;
@@ -629,7 +629,7 @@ function searchForMatch() {
         const connectionState = match.done ? "done" : ["funding", "cancelled", "preparation", "countdown"].includes(match.phase) ? "waiting" : "live";
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
         const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet local · ${connectedWallet.name} · no verificada` : "Invitado";
-        $("#match-message").textContent = match.done ? (onchainMatch ? "Resultado oficial del servidor · settlement on-chain local" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
+        $("#match-message").textContent = match.done ? (onchainMatch ? `Resultado oficial del servidor · settlement on-chain ${chainLabel}` : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
         if (match.done && !wasDone) hubUI.recordMatch(match, playerId);
         updateHud(match);
       } else if (message.type === "opponent.disconnected") {

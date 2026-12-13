@@ -1,4 +1,4 @@
-import { deserializeDatum, pubKeyAddress, serializeAddressObj, serializeData, YaciProvider } from "@meshsdk/core";
+import { BlockfrostProvider, deserializeDatum, pubKeyAddress, serializeAddressObj, serializeData, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -83,9 +83,14 @@ const escrowFor = (url: string) => new MatchEscrow({
   settlementKeyHash: "3".repeat(56),
 });
 
-it.runIf(escrowBundled)("allows the configured HTTPS Yaci endpoint and local Yaci", () => {
+it.runIf(escrowBundled)("allows the configured Preprod provider and local Yaci", () => {
   expect(() => escrowFor("https://yaci.lucianomocchegiani.tech/api/v1/")).not.toThrow();
   expect(() => escrowFor("http://localhost:18080/api/v1/")).not.toThrow();
+  expect(() => new MatchEscrow({ provider: new BlockfrostProvider("https://test.cardano-preprod.blockfrost-m1.demeter.run/api/v0"), network: "preprod", wallet: undefined as never, settlementKeyHash: "3".repeat(56) })).not.toThrow();
+});
+
+it.runIf(escrowBundled)("rejects Blockfrost providers outside Preprod", () => {
+  expect(() => new MatchEscrow({ provider: new BlockfrostProvider("https://test.cardano-mainnet.blockfrost-m1.demeter.run/api/v0"), network: "mainnet", wallet: undefined as never, settlementKeyHash: "3".repeat(56) })).toThrow("El escrow de partidas solo funciona en Preprod o Yaci local.");
 });
 
 it.each(["https://other.example/api/v1/", "http://yaci.lucianomocchegiani.tech/api/v1/"])("rejects unapproved Yaci endpoint %s", (url) => {

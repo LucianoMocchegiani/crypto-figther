@@ -132,7 +132,7 @@ fn output_to(addr: Address, amount: Int, tx: Transaction) -> Bool {
 }
 
 // The server pays the transaction fee separately; escrowed guarantees are returned in full.
-fn settle_server(datum: MatchDatum, result: Outcome, input: Output, tx: Transaction) -> Bool {
+fn settle_server(datum: MatchDatum, settlement_key: VerificationKeyHash, result: Outcome, input: Output, tx: Transaction) -> Bool {
   expect input.value == assets.from_lovelace(expected_locked(datum))
   let (p0, p1) = when result is {
     Draw -> (deposit, deposit)
@@ -232,7 +232,7 @@ validator match_escrow(settlement_key: VerificationKeyHash) {
       }
       Settle(result) -> {
         expect current.deposited0 && current.deposited1
-        settle_server(current, result, input.output, tx)
+        settle_server(current, settlement_key, result, input.output, tx)
       }
       RefundAfterTimeout -> {
         expect current.deposited0 && current.deposited1
@@ -324,8 +324,7 @@ test player1_can_fund_after_player0_before_deadline() {
   let current = initial_datum(True, False)
   let next = MatchDatum { ..current, deposited1: True }
   let tx = tx_with_range([state_output(next)], [test_player1], 100, 200)
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
     test_ref(),
     Transaction {
@@ -339,8 +338,7 @@ test fail_deposit_signed_by_wrong_player() fail {
   let current = initial_datum(True, False)
   let next = MatchDatum { ..current, deposited1: True }
   let tx = tx_with_range([state_output(next)], [test_player0], 100, 200)
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -356,8 +354,7 @@ test fail_late_deposit() fail {
     1_000_001,
     1_000_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -379,8 +376,7 @@ test fail_refund_before_funding_deadline() fail {
     999_900,
     999_999,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -402,8 +398,7 @@ test refund_unfunded_match_to_original_player() {
     1_000_001,
     1_000_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -416,8 +411,7 @@ test fail_if_reserve_owner_is_not_the_initial_depositor() fail {
     reserve_owner: Player1,
   }
   let tx = tx_with_range([], [], 1_000_001, 1_000_100)
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -439,8 +433,7 @@ test fail_if_refund_redirects_deposit() fail {
     1_000_001,
     1_000_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -474,8 +467,7 @@ test cancel_accepts_player_change_alongside_full_refunds() {
     1_000,
     1_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     CancelByAgreement,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -508,8 +500,7 @@ test settlement_requires_the_server_key_and_returns_the_full_guarantee() {
     fee: 100_000,
     inputs: [escrow_input(test_ref(), current)],
   }
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Settle(Winner(Player0)),
     test_ref(),
     tx,
@@ -537,8 +528,7 @@ test settlement_draw_returns_both_guarantees_and_contributions() {
     1_360_001,
     1_360_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Settle(Draw),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -551,8 +541,7 @@ test fail_player_cannot_be_the_settlement_wallet() fail {
     player0: address.from_verification_key(test_settlement_key),
   }
   let tx = tx_with_range([], [], 1_360_001, 1_360_100)
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Settle(Draw),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -580,8 +569,7 @@ test fail_settlement_without_server_signature() fail {
     1_360_001,
     1_360_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Settle(Winner(Player0)),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -609,8 +597,7 @@ test timeout_refund_returns_all_deposits_and_reserve_without_server() {
     1_960_001,
     1_960_100,
   )
-  match_escrow(test_settlement_key).spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundAfterTimeout,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },

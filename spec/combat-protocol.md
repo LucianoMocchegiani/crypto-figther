@@ -1,6 +1,6 @@
 # Registro de resultados y posible validación por lote
 
-> El combate continúa ejecutándose off-chain. El modo on-chain local-Yaci ya conecta funding de escrow y settlement decidido por el servidor, firmado con una clave operativa dedicada; el contrato fija los destinos en los jugadores y permite refund completo tras timeout. No hay claims de jugadores ni tribunal. Es un prototipo no auditado: no usar ADA real ni Preview/Preprod/Mainnet.
+> El combate continúa ejecutándose off-chain. El modo on-chain configura funding y settlement decidido por el servidor para Preprod y conserva Yaci local para desarrollo; la Preprod end-to-end aún no está verificada. El contrato fija los destinos en los jugadores y permite refund completo tras timeout. No hay claims de jugadores ni tribunal. Es un prototipo no auditado: solo tADA, nunca ADA real ni Mainnet.
 
 ## Objetivo
 
@@ -16,7 +16,7 @@ El servidor calcula el resultado de combate y, para el MVP, es la autoridad para
 - **Cardano:** no participa en la simulación. Mantiene el escrow y valida settlement/refund; no verifica las acciones ni la justicia del combate.
 - **Aiken/off-chain:** `on-chain/validators/match_escrow.ak` parametriza una clave autorizada de settlement y valida plazos/payouts; `off-chain/src/match-escrow.ts` construye funding, settlement del servidor y refund permissionless.
 
-## Modo on-chain local y settlement
+## Modo on-chain Preprod y settlement
 
 El lobby ofrece salas `onchain` separadas y solo permite entrar tras conectar wallet testnet y firmar el desafío descrito en [wallet.md](wallet.md). Los jugadores depositan 3 ADA cada uno; el combate no empieza hasta que el servidor comprueba ambos depósitos confirmados. Casual no transmite identidad ni comparte ese flujo económico.
 
@@ -28,7 +28,7 @@ Al terminar el combate, el servidor intenta enviar el settlement desde el worker
 2. Jugar en el servidor por WebSocket; Cardano no participa en cada frame ni movimiento.
 3. Presentar un registro compacto de intenciones.
 4. Un validator reproduce las reglas y deriva el resultado. Esto solo se implementará si el replay cabe en límites de tamaño y ejecución y se resuelve cómo detectar omisiones o alteraciones del servidor.
-5. El diseño de fases y liquidación de fondos en juego está registrado en [funds-in-play.md](funds-in-play.md); sus decisiones abiertas deben cerrarse antes de implementar escrow o liquidación.
+5. El diseño de fases y liquidación de fondos en juego está registrado en [funds-in-play.md](funds-in-play.md); sus decisiones abiertas deben cerrarse antes de habilitar depósitos en Preprod.
 
 ## Modelo de combate
 
@@ -61,7 +61,7 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 - Garantía de resistencia total a trampas sin protocolo de autenticidad/disputa.
 - NFTs con propiedades dinámicas o metadatos externos usados como fuente de verdad.
 - Matchmaking competitivo/persistente, ranking y economía de tokens. El matchmaking casual local está implementado y documentado en [matchmaking.md](matchmaking.md); queda fuera de este protocolo.
-- Tribunal o validación trustless del resultado: el escrow y settlement MVP local-Yaci están descritos en [funds-in-play.md](funds-in-play.md), pero dependen de la decisión del servidor y no prueban la justicia del combate.
+- Tribunal o validación trustless del resultado: el escrow y settlement MVP Preprod/Yaci están descritos en [funds-in-play.md](funds-in-play.md), pero dependen de la decisión del servidor y no prueban la justicia del combate.
 
 ## Pendientes para una validación completa
 
@@ -78,5 +78,5 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 
 1. Si se requiere reducir la confianza en el servidor, diseñar autenticidad de acciones y disputa aparte del settlement MVP descrito en `funds-in-play.md`.
 2. Alinear una simulación de referencia con el combate real y añadir tests deterministas antes de trasladar reglas a Aiken.
-3. Medir tamaño y costo de replay con registros crecientes en Yaci; confirmar cualquier soporte de red pública en preprod.
+3. Medir tamaño y costo de replay con registros crecientes en Yaci; medir también fees y confirmación en Preprod.
 4. Con esos resultados, decidir si validar el resultado completo es viable y cerrar reglas de autenticidad, fallos y disputa.

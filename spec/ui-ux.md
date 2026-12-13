@@ -35,13 +35,13 @@ El cambio de sección no debe cerrar una búsqueda activa, abandonar una sala, c
 
 La sala muestra una etapa enfocada a la vez, con un indicador persistente **Fondos → Preparación → Combate → Resultado**. El servidor determina la fase; el reloj de cliente solo presenta el deadline recibido, nunca autoriza el avance.
 
-- **Fondos:** mostrar el estado observado en Yaci para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
+- **Fondos:** mostrar el estado observado en Preprod para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
 - **Preparación:** mostrar Equipamiento reutilizado, apariencia de ambos jugadores y tiempo restante; la UI refleja el bloqueo que comunica la sala.
 - **Cuenta regresiva:** vista de transición limpia; loadout bloqueado y sin acciones de wallet.
 - **Combate:** arena, HUD y controles sin paneles de depósito o equipamiento encima.
 - **Resultado:** mostrar resultado oficial calculado por el servidor y el estado de settlement. No mostrar acciones de declaración ni claims de jugador. Si el servidor no liquida antes del timeout, permitir que cualquier wallet solicite el refund completo; una transacción enviada no se presenta como confirmada hasta observar la cadena.
 
-Las salas canceladas por vencimiento se muestran como estado terminal de Fondos, no como combate. El settlement lo envía el servidor; el único paso manual de fondos tras la partida es el refund permissionless cuando vence el plazo. La interfaz muestra pendiente hasta observar confirmación en Yaci y explica que el operador decide el resultado porque no hay tribunal.
+Las salas canceladas por vencimiento se muestran como estado terminal de Fondos, no como combate. El settlement lo envía el servidor; el único paso manual de fondos tras la partida es el refund permissionless cuando vence el plazo. La interfaz muestra pendiente hasta observar confirmación en Preprod y explica que el operador decide el resultado porque no hay tribunal.
 
 ## Equipamiento: personaje e inventario
 
