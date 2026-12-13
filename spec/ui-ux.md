@@ -82,9 +82,9 @@ La entrada del menú lleva a una vista propia, no a una página vacía ni a un m
 
 ## Préstamos — simulación local
 
-La vista conecta el formulario del hub con `simulation/loans.mjs`; los saldos viven solo en memoria de la pestaña y se descartan al recargar. Permite probar apertura con límite de 50% LTV, repago parcial o total y liquidación con cotización ADA/stablecoin editable. Expone deuda estimada, colateral y LTV; los errores (incluidos exceso de LTV, umbral no alcanzado o precio vencido) se muestran en un estado accesible.
+La vista conecta el formulario del hub con `simulation/loans.mjs`; los saldos viven solo en memoria de la pestaña y se descartan al recargar. Permite probar apertura con máximo de 40% LTV proyectado (incluye interés del plazo), repago parcial o total y liquidación con cotización ADA/stablecoin editable. La liquidación parcial se habilita desde 60% LTV, apunta a 50% y cubre como máximo la mitad de la deuda por operación; la total, desde 75% o tras 24 horas de gracia. El incentivo de laboratorio es 10% en ADA. Expone deuda estimada, colateral y LTV; los errores (incluidos exceso de LTV, umbral no alcanzado o precio vencido) se muestran en un estado accesible.
 
-El interés ingresado es una tasa simple para el plazo completo (máximo 100%); el plazo de la demo es de 1–365 días. El precio y su antigüedad son simulados. No hay wallet, financiación, pago real, oráculo, contratos, Yaci ni NFTs. La vista y sus cantidades no constituyen oferta financiera y no deben presentarse como fondos o transacciones verificadas.
+El interés ingresado es una tasa simple para el plazo completo (máximo 100%); el plazo de la demo es de 1–365 días. El precio y su antigüedad son simulados. No hay wallet, financiación, pago real, oráculo conectado, Yaci integrado ni NFTs. La vista y sus cantidades no constituyen oferta financiera y no deben presentarse como fondos o transacciones verificadas.
 
 ## Crear artefacto — Próximamente
 

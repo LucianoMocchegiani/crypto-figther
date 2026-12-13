@@ -161,7 +161,7 @@ validator lending(
           collateral > 0,
           loan_output.value == active_value(collateral),
           token_to(borrower, tx, stable_policy, stable_name) >= principal,
-          loan_math.ltv_at_most(principal, collateral, price, loan_math.max_open_ltv_bps),
+          loan_math.ltv_at_most(repayment, collateral, price, loan_math.max_open_ltv_bps),
         }
       }
       (Active { lender, borrower, debt, collateral, due_at }, Repay(amount)) -> {
@@ -289,14 +289,14 @@ fn test_offer_input(offer: LoanDatum) -> Input {
   }
 }
 
-test borrower_opens_funded_offer_at_50_percent_ltv() {
+test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
   let offer = test_offer()
   let borrower = address.from_verification_key(borrower_test)
   let active = Active {
     lender: address.from_verification_key(lender_test),
     borrower,
     debt: 525_000_000,
-    collateral: 1_000_000_000,
+    collateral: 1_400_000_000,
     due_at: 2_000_000,
   }
   let tx = Transaction {
@@ -306,7 +306,7 @@ test borrower_opens_funded_offer_at_50_percent_ltv() {
     outputs: [
       Output {
         address: address.from_script(loan_script_test),
-        value: active_value(1_000_000_000),
+        value: active_value(1_400_000_000),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -331,14 +331,14 @@ test borrower_opens_funded_offer_at_50_percent_ltv() {
   )
 }
 
-test reject_opening_above_50_percent_ltv() fail {
+test reject_opening_above_40_percent_total_debt_ltv() fail {
   let offer = test_offer()
   let borrower = address.from_verification_key(borrower_test)
   let active = Active {
     lender: address.from_verification_key(lender_test),
     borrower,
     debt: 525_000_000,
-    collateral: 999_000_000,
+    collateral: 1_300_000_000,
     due_at: 2_000_000,
   }
   let tx = Transaction {
@@ -348,7 +348,7 @@ test reject_opening_above_50_percent_ltv() fail {
     outputs: [
       Output {
         address: address.from_script(loan_script_test),
-        value: active_value(999_000_000),
+        value: active_value(1_300_000_000),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -422,11 +422,11 @@ test borrower_can_fully_repay_without_price_reference() {
   )
 }
 
-test reject_liquidation_below_65_percent_ltv() fail {
+test reject_liquidation_below_60_percent_ltv() fail {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
   let liquidator = address.from_verification_key(liquidator_test)
-  let active = Active { lender, borrower, debt: 600_000_000, collateral: 1_000_000_000, due_at: 2_000_000 }
+  let active = Active { lender, borrower, debt: 599_999_999, collateral: 1_000_000_000, due_at: 2_000_000 }
   let tx = Transaction {
     ..placeholder,
     inputs: [Input {
@@ -453,7 +453,7 @@ test reject_liquidation_below_65_percent_ltv() fail {
   )
 }
 
-test liquidator_can_partially_liquidate_at_65_percent() {
+test liquidator_can_partially_liquidate_at_60_percent() {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
   let liquidator = address.from_verification_key(liquidator_test)
@@ -515,11 +515,11 @@ test liquidator_can_partially_liquidate_at_65_percent() {
   )
 }
 
-test liquidator_can_fully_liquidate_at_80_percent() {
+test liquidator_can_fully_liquidate_at_75_percent() {
   let borrower = address.from_verification_key(borrower_test)
   let lender = address.from_verification_key(lender_test)
   let liquidator = address.from_verification_key(liquidator_test)
-  let debt = 800_000_000
+  let debt = 750_000_000
   let collateral = 1_000_000_000
   let ada_reward = loan_math.ada_for_payment(debt, 1_000_000)
   let active = Active { lender, borrower, debt, collateral, due_at: 2_000_000 }
