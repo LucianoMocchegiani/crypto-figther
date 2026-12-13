@@ -7,6 +7,10 @@ const stageDetails = {
   cancelled: { title: "PLAZO VENCIDO", step: 0, timed: false, description: "No se confirmaron ambos depósitos a tiempo. El combate no comenzará." },
 };
 
+export function canReturnToLobby(match, ownDeposit) {
+  return match.done || (match.phase === "cancelled" && ownDeposit !== true);
+}
+
 export function getMatchStage(match) {
   if (!match) return null;
   const name = match.done ? "result" : match.phase === "cancelled" ? "cancelled" : ["funding", "preparation", "countdown"].includes(match.phase) ? match.phase : "combat";
