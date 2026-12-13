@@ -26,8 +26,6 @@ const (
 	heavyRecovery       = 10
 	maxCharge           = 60
 	heavyBaseDamage     = 14
-	attackReach         = 1_300
-	attackHeight        = 1_000
 	damagePerHit        = 10
 	hitstunTicks        = 6
 	knockback           = 120
@@ -42,6 +40,50 @@ type Input struct {
 	Defense bool `json:"defense"`
 	Light   bool `json:"light"`
 	Heavy   bool `json:"heavy"`
+}
+
+type hitbox struct{ minX, maxX, minY, maxY int }
+
+var swordHitboxes = map[string]hitbox{
+	"light-neutral-ground": {0, 1_050, -250, 1_000}, "light-neutral-air": {-800, 800, -800, 800},
+	"light-side-ground": {0, 1_300, -350, 350}, "light-side-air": {0, 1_100, -500, 500},
+	"light-down-ground": {-500, 500, -400, 150}, "light-down-air": {0, 850, -1_000, 0},
+	"heavy-neutral-ground": {0, 1_200, -250, 1_400}, "heavy-neutral-air": {-1_050, 1_050, -1_050, 1_050},
+	"heavy-side-ground": {0, 1_600, -450, 450}, "heavy-side-air": {0, 1_350, -650, 650},
+	"heavy-down-ground": {-750, 750, -700, 200}, "heavy-down-air": {0, 1_000, -1_400, 0},
+}
+
+func swordVariant(in Input, grounded bool) string {
+	direction := "neutral"
+	if in.Down {
+		direction = "down"
+	} else if in.Move != 0 {
+		direction = "side"
+	}
+	state := "air"
+	if grounded {
+		state = "ground"
+	}
+	return direction + "-" + state
+}
+
+func attackFacing(p Player, in Input) int {
+	if in.Move != 0 {
+		return in.Move
+	}
+	return p.Facing
+}
+
+func overlapsHitbox(a, target Player) bool {
+	box := swordHitboxes[a.Attack+"-"+a.AttackVariant]
+	dx := (target.X - a.X) * a.attackFacing
+	dy := target.Y - a.Y
+	return dx >= box.minX && dx <= box.maxX && dy >= box.minY && dy <= box.maxY
+}
+
+func startAttack(p *Player, kind string, in Input, tick int) {
+	p.Attack, p.AttackVariant, p.AttackTick = kind, swordVariant(in, p.Grounded), 0
+	p.attackStarted, p.attackHit, p.attackFacing = tick, false, attackFacing(*p, in)
 }
 
 type Result struct {
@@ -63,8 +105,10 @@ type Player struct {
 	Charging       bool   `json:"charging"`
 	Charge         int    `json:"charge"`
 	Attack         string `json:"attack"`
+	AttackVariant  string `json:"attackVariant,omitempty"`
 	AttackTick     int    `json:"attackTick"`
 	attackStarted  int
+	attackFacing   int
 	attackHit      bool
 	attackDamage   int
 	heavyChargeAt  int
@@ -137,7 +181,7 @@ func (m *Match) Step(inputs [2]Input) {
 		}
 		if in.Defense && !p.heldDefense && t >= p.defenseReadyAt && !p.inDefense(t) {
 			p.attackStarted, p.attackHit, p.hitstunUntil = -1, false, t
-			p.Attack, p.AttackTick, p.Charging, p.Charge = "", 0, false, 0
+			p.Attack, p.AttackVariant, p.AttackTick, p.Charging, p.Charge = "", "", 0, false, 0
 			p.heavyChargeAt = -1
 			p.defenseUntil, p.defenseReadyAt = t+defenseTicks, t+defenseCooldown
 			p.vx = p.Facing * defenseSpeed
@@ -156,7 +200,7 @@ func (m *Match) Step(inputs [2]Input) {
 			if !in.Heavy {
 				p.Charge = min(t-p.heavyChargeAt, maxCharge)
 				p.Charging, p.heavyChargeAt = false, -1
-				p.Attack, p.AttackTick, p.attackStarted, p.attackHit = "heavy", 0, t, false
+				startAttack(p, "heavy", in, t)
 				p.attackDamage = heavyBaseDamage + p.Charge/12
 			} else {
 				p.Charge = min(t-p.heavyChargeAt, maxCharge)
@@ -165,7 +209,7 @@ func (m *Match) Step(inputs [2]Input) {
 			if in.Heavy && !p.heldHeavy {
 				p.Charging, p.heavyChargeAt, p.Charge = true, t, 0
 			} else if in.Light && !p.heldLight {
-				p.Attack, p.AttackTick, p.attackStarted, p.attackHit = "light", 0, t, false
+				startAttack(p, "light", in, t)
 				p.attackDamage = damagePerHit
 			}
 		}
@@ -181,7 +225,7 @@ func (m *Match) Step(inputs [2]Input) {
 		if p.Attack != "" {
 			p.AttackTick = t - p.attackStarted
 			if p.AttackTick >= attackDuration(*p) {
-				p.Attack, p.AttackTick, p.Charge = "", 0, 0
+				p.Attack, p.AttackVariant, p.AttackTick, p.Charge = "", "", 0, 0
 			}
 		}
 	}
@@ -226,11 +270,6 @@ func (m *Match) movePlayer(p *Player, in Input, t int) {
 	p.Crouching = p.Grounded && in.Down
 }
 
-func inFront(a, target Player) bool {
-	delta := target.X - a.X
-	return delta*a.Facing > 0 && abs(delta) <= attackReach && abs(target.Y-a.Y) <= attackHeight
-}
-
 func (m *Match) resolveHits(t int) {
 	hits := [2]bool{}
 	for i := range m.Players {
@@ -240,7 +279,7 @@ func (m *Match) resolveHits(t int) {
 		if a.Attack == "heavy" {
 			attackActive = heavyActive
 		}
-		if a.attackStarted < 0 || a.Attack == "" || a.attackHit || elapsed < attackStartup(a) || elapsed >= attackStartup(a)+attackActive || t < target.invulnerableTo || target.inDefense(t) || !inFront(a, target) {
+		if a.attackStarted < 0 || a.Attack == "" || a.attackHit || elapsed < attackStartup(a) || elapsed >= attackStartup(a)+attackActive || t < target.invulnerableTo || target.inDefense(t) || !overlapsHitbox(a, target) {
 			continue
 		}
 		hits[i] = true
@@ -258,7 +297,11 @@ func (m *Match) resolveHits(t int) {
 		target.Damage += damage
 		target.Charging, target.Charge, target.heavyChargeAt = false, 0, -1
 		target.hitstunUntil = t + 1 + hitstunTicks
-		target.vx = a.Facing * (knockback + target.Damage*knockbackPerDamage)
+		push := knockback + target.Damage*knockbackPerDamage
+		if a.Attack == "heavy" {
+			push += a.Charge / 2
+		}
+		target.vx = a.attackFacing * push
 		target.vy, target.Grounded = jumpSpeed/2, false
 	}
 }

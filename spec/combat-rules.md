@@ -4,15 +4,15 @@
 
 ## Modelo de combate: propuesta para el primer experimento
 
-- El cliente envía solo eventos ordenados `press`/`release` de botones lógicos (`left`, `right`, `jump`, `down`, `light`, `heavy`, `defense`). No envía coordenadas, daño, impactos ni combos resueltos. El servidor asigna el tick y es autoritativo.
+- El cliente envía por tick el estado de `move` (-1/0/1) y de los botones lógicos (`jump`, `down`, `light`, `heavy`, `defense`). El servidor detecta las pulsaciones comparando estados consecutivos, asigna el tick y es autoritativo; el cliente no envía coordenadas, daño ni impactos resueltos.
 - La simulación usa ticks y coordenadas enteras discretizadas; el movimiento actualiza unidades por tick, no teletransporta entre casillas. El frontend interpola los estados que devuelve el servidor.
 - Primera arena propia, inspirada en Brawlhalla: plataforma principal y plataforma superior semisólida. Se incluye salto, movimiento y ataques en el aire, además de caída y recuperación. `down` agacha; combinado con `light` selecciona el ataque hacia abajo.
-- `light` ejecuta un ataque ligero neutral/lateral/abajo según la dirección mantenida al presionar. Los combos emergen de ventanas de continuación definidas por el arma y de estados de recuperación/aturdimiento; una pulsación no ejecuta una cadena completa.
-- `heavy` inicia carga al presionarse y ejecuta el ataque al soltarse, con carga limitada. Esto es una mecánica propia, no el mismo esquema de ataques de Brawlhalla.
-- Cada ataque se describe con startup, ticks activos, recuperación, alcance/hitbox, daño, empuje, cooldown y reglas de continuación. El servidor resuelve intersecciones de hitbox/hurtbox; el cliente solo anima el resultado.
+- En la primera versión jugable se implementa solo espada, sin combos ni proyectiles. `light` inicia un golpe por pulsación; abajo tiene prioridad, el movimiento horizontal selecciona lateral y sin dirección se usa neutral. Mantener el botón no repite ni almacena ataques.
+- `heavy` inicia carga al presionarse y ejecuta al soltarse, hasta 60 ticks. Dirección y estado suelo/aire se muestrean al soltar. Esto es una mecánica propia, no el mismo esquema de ataques de Brawlhalla.
+- Cada golpe define startup, activo, recuperación, hitbox y daño. El servidor resuelve hitboxes deterministas; la carga del pesado escala daño y empuje; los valores de combate siguen siendo provisionales.
 - El movimiento base es propiedad del personaje en esta primera versión; las armas modifican su perfil de ataque, no la velocidad de desplazamiento. Si se agrega modificador de locomoción, será una regla explícita y versionada.
 - Los perfiles iniciales son arco, espada a una mano, martillo a dos manos, hacha a dos manos y katars (dagas dobles). Son arquetipos propios inspirados en Brawlhalla, no una reproducción de sus armas/estadísticas.
-- `defense` es una acción universal, común a todas las armas, con comportamiento evasivo inspirado en el dodge de Brawlhalla. Al activarla, cancela el ataque/carga, la cadena y el hitstun actuales; durante la evasión otorga movimiento e invulnerabilidad breves. En el aire, el personaje sigue en el aire —no aterriza ni teletransporta— y recupera los saltos aéreos disponibles. Al terminar la evasión puede volver a actuar; la defensa entra en cooldown y no lo reinicia al activarse. Al aterrizar también se restauran los saltos. No reinicia daño ni stocks. Restaurar saltos con la defensa es una regla propia; duraciones y condiciones quedan por calibrar.
+- `defense` es una acción universal, común a todas las armas, con comportamiento evasivo inspirado en el dodge de Brawlhalla. Al activarla, cancela el ataque/carga y el hitstun actuales; durante la evasión otorga movimiento e invulnerabilidad breves. En el aire, el personaje sigue en el aire —no aterriza ni teletransporta— y recupera los saltos aéreos disponibles. Al terminar la evasión puede volver a actuar; la defensa entra en cooldown y no lo reinicia al activarse. Al aterrizar también se restauran los saltos. No reinicia daño ni stocks. Restaurar saltos con la defensa es una regla propia; duraciones y condiciones quedan por calibrar.
 - El estado y las reglas deben ser deterministas y expresables con aritmética entera/fija: velocidades, límites del escenario, cooldowns, hitboxes, daño acumulado, fuerza de knockback, stocks y desempate/fin de partida.
 - La regla/versión del combate y el perfil del arma deben estar identificados de forma verificable. No asumir que el contrato puede confiar en metadatos alojados fuera de Cardano.
 - El NFT identifica o habilita un perfil de arma; por sí solo no prueba que una intención sea válida ni que un golpe haya ocurrido.
@@ -39,11 +39,11 @@ En Brawlhalla, el daño acumulado no es una barra de vida que disminuye: sube al
 
 Referencia: [Attacks — Official Brawlhalla Wiki](https://brawlhalla.wiki.gg/wiki/Attacks) describe cómo aumenta el knockback con el daño; [Stock — Official Brawlhalla Wiki](https://brawlhalla.wiki.gg/wiki/Stock) describe el modo por vidas/stock y respawn.
 
-### Perfiles y movimientos candidatos (sin números)
+### Perfiles y movimientos candidatos
 
-Cada arma tendrá ataques ligeros y pesados que especifican sus variantes terrestres/aéreas (neutral/lateral/abajo), además de una defensa. No se fijan todavía frames, coordenadas, daño ni valores de carga; se calibran con una simulación de referencia y pruebas de juego. Las habilidades únicas de NFT quedan fuera de este experimento.
+La primera versión jugable implementa el perfil de espada, con variantes terrestres/aéreas neutral/lateral/abajo para ligeros y pesados, además de la defensa común. Los otros cuatro perfiles, combos, proyectiles y habilidades NFT quedan fuera de este alcance.
 
-Esto concreta la identidad de cada arma, no sus valores finales. Cada ataque causa como máximo un impacto; los combos son ataques sucesivos iniciados por nuevas entradas del jugador, no varios golpes automáticos de una pulsación.
+Los ataques de espada causan como máximo un impacto por pulsación. El jugador debe soltar y volver a pulsar para iniciar otro ataque; no hay combos, cancelaciones ofensivas ni buffer de ataques en esta versión. Los parámetros numéricos y las hitboxes siguientes son valores iniciales de laboratorio, no balance final.
 
 | Arma | Ligero neutral | Ligero lateral | Ligero abajo | Pesado cargable |
 |---|---|---|---|---|
@@ -53,28 +53,45 @@ Esto concreta la identidad de cada arma, no sus valores finales. Cada ataque cau
 | Hacha | Tajo vertical de alcance medio. | Barrido horizontal amplio. | Barrido bajo. | Tajo amplio con más alcance/impacto según carga. |
 | Katars (dagas dobles) | Golpe corto y rápido. | Golpe que avanza y abre continuación. | Barrido bajo rápido. | Embestida de corto alcance y alto compromiso. |
 
-#### Perfil V0 propuesto: espada
+#### Perfil V0 implementado: espada
 
-La espada toma de Brawlhalla la organización de ataques ligeros por dirección y por estado (suelo/aire), no sus frames ni sus hitboxes. Los movimientos de abajo son propuestas propias; cada golpe hace como máximo un impacto.
+La espada usa variantes por dirección y estado (suelo/aire), sin copiar frames ni hitboxes de Brawlhalla. Al iniciar un ataque, se captura su orientación: el movimiento horizontal indica el lado al que mira; sin movimiento se conserva la orientación actual. `down` tiene prioridad para elegir la variante, aunque haya movimiento horizontal.
 
 | Entrada | En suelo | En el aire |
 |---|---|---|
-| `light` neutral | Tajo diagonal ascendente, útil contra rivales que se acercan por arriba. | Tajo circular cercano alrededor del personaje. |
-| `light` lateral | Tajo horizontal con avance corto. | Tajo hacia delante, con alcance moderado y sin avance automático. |
-| `light` abajo | Barrido bajo de corto alcance. | Tajo descendente para castigar oponentes debajo. |
-| `heavy` neutral | Tajo vertical comprometido, con buen alcance hacia arriba. | Giro amplio alrededor del personaje. |
+| `light` neutral | Tajo diagonal ascendente. | Tajo circular cercano. |
+| `light` lateral | Tajo horizontal de mayor alcance. | Tajo frontal de alcance medio. |
+| `light` abajo | Barrido bajo. | Tajo descendente. |
+| `heavy` neutral | Tajo vertical comprometido. | Giro amplio. |
 | `heavy` lateral | Embestida con tajo frontal. | Tajo frontal comprometido. |
-| `heavy` abajo | Barrido amplio a ras del suelo. | Golpe descendente con empuje hacia abajo. |
+| `heavy` abajo | Barrido amplio a ras del suelo. | Golpe descendente. |
 
-`heavy` conserva la carga al mantener y ejecutar al soltar definida arriba; la dirección y estado (suelo/aire) al soltar eligen una de estas seis variantes. La carga solo modifica parámetros que la versión de reglas declare; no se agregan efectos ni valores implícitos.
+Las hitboxes se expresan respecto del centro del atacante: `dx = (x objetivo - x atacante) × orientación capturada`, `dy = y objetivo - y atacante`; los límites son inclusivos y están en unidades enteras de simulación.
 
-Como rutas de combo para investigar, no garantizadas: `light abajo` en suelo → salto + `light lateral` o `light neutral` en aire; y `light lateral` en suelo → `light abajo` en suelo. Solo se habilitan como enlaces si la simulación confirma ventanas y posibilidad de escape; no se copian valores de Brawlhalla. Esto obliga a que una continuación pueda incluir `jump`, no solo otro `light`.
+| Variante | `dx` mínimo | `dx` máximo | `dy` mínimo | `dy` máximo |
+|---|---:|---:|---:|---:|
+| `light` neutral, suelo | 0 | 1.050 | -250 | 1.000 |
+| `light` neutral, aire | -800 | 800 | -800 | 800 |
+| `light` lateral, suelo | 0 | 1.300 | -350 | 350 |
+| `light` lateral, aire | 0 | 1.100 | -500 | 500 |
+| `light` abajo, suelo | -500 | 500 | -400 | 150 |
+| `light` abajo, aire | 0 | 850 | -1.000 | 0 |
+| `heavy` neutral, suelo | 0 | 1.200 | -250 | 1.400 |
+| `heavy` neutral, aire | -1.050 | 1.050 | -1.050 | 1.050 |
+| `heavy` lateral, suelo | 0 | 1.600 | -450 | 450 |
+| `heavy` lateral, aire | 0 | 1.350 | -650 | 650 |
+| `heavy` abajo, suelo | -750 | 750 | -700 | 200 |
+| `heavy` abajo, aire | 0 | 1.000 | -1.400 | 0 |
+
+Los ligeros usan startup/activo/recovery de 3/2/5 ticks; los pesados, 6/2/10 ticks. El daño ligero es 10. `heavy` captura dirección y estado al soltar, y su carga está limitada a 60 ticks. El daño es `14 + floor(carga / 12)`. El empuje horizontal es `orientación × (120 + daño acumulado de la víctima tras el golpe × 5 + floor(carga / 2))`; el término de carga suma hasta 30 unidades con la carga máxima. La división entera redondea hacia abajo. Estos valores son provisionales y se calibrarán con pruebas de juego.
+
+Los combos quedan fuera de esta primera versión; no hay cadenas ni cancelaciones por impacto.
 
 Referencia de inspiración: [movimientos de espada](https://brawlhalla-archive.fandom.com/wiki/Sword) y [ejemplos de combos](https://www.bluestacks.com/blog/game-guides/brawlhalla/bh-combos-guide-en.html). No son valores normativos de nuestro juego.
 
 La acción `defense` es común a todas las armas y se define como evasión tipo dodge; no es un movimiento propio de cada perfil.
 
-El arco introduce proyectiles y, por tanto, un estado adicional que el servidor debe simular (posición, avance, colisión y expiración). Para el primer test de reglas, conviene validar primero las cuatro armas cuerpo a cuerpo; el arco entra después con un proyectil lineal de trayectoria fija y un solo impacto. Los nombres/descripciones son roles de diseño, no animaciones ni cifras cerradas.
+El arco y sus proyectiles quedan fuera de esta primera versión; requieren estado adicional de posición, avance, colisión y expiración. Los perfiles de arco, martillo, hacha y katars permanecen como propuestas futuras, no como movimientos ya implementados.
 
 ### Tiempos de ataque y aturdimiento
 
@@ -96,16 +113,14 @@ En cada tick se resuelven ambos jugadores en conjunto, para que el orden interno
 7. Agrupar impactos simultáneos y aplicar daño, hitstun y knockback. Estos efectos sobre el movimiento se aplican desde el tick siguiente.
 8. Comprobar KO/respawn y, al final, el límite de tiempo y el resultado.
 
-Este orden queda aceptado como base provisional de la simulación y deberá versionarse antes de validar partidas. Falta fijar cuándo avanzan exactamente startup, fase activa, recovery, hitstun, cooldowns y duración de evasión respecto de estas fases.
+Este orden es la base provisional implementada en el laboratorio. La duración exacta de startup/activo/recovery, hitstun, cooldowns y evasión todavía debe calibrarse y versionarse antes de validar partidas.
 
-### Reglas de entrada y combo candidatas
+### Reglas de entrada para espada V0
 
-- El servidor procesa un conjunto ordenado de eventos `press`/`release` por tick; el orden se fija con el número de secuencia recibido. Si dos botones cambian en el mismo tick, primero se aplica el conjunto de cambios y luego se evalúa el ataque.
-
-**End**: previous Git status revealed README and spec README modifications, don't touch. Need validate diff check, inspect diff specific file, markdown maybe git diff --check doesn't include untracked! git diff --check won't include untracked. Can use script maybe check trailing whitespace and code fences. Need accurately say. Run git diff? untracked won't show. Could use Python script read file detect trailing whitespace and fence count, then maybe no tests because doc. Also run status to ensure. Use shell commands safe. Could use python. Also mention change doc untracked existing and preexisting modifications. Validate relevant excerpt. Read lines 100 onwards plus run script. This is an addition to untracked file, and user owns untracked state don't overwrite? We already edited. Local file existed untracked, but that's user's content and edit targeted. Good. Need maybe no full simulation. User only approved rule. We should report it added. Verify scratch. Run python lint checks and read. Also git diff check can't include untracked; custom. Run terminal and read. Could parallel. be mindful user requests complete task and update. Add maybe no commit. Let's verify. get diff? Untracked no git diff. contents read. checks via python. Use command Python output trailing whitespace count, fenced code backticks balanced. Also git status. Parallel. **Note risk that they want this implemented? The agreed subject was order; update doc appropriate.** Need not create objective. No. Let's verify. **Calls**. gz. Use multi tool parallel. Affirms write result. We'll run. Metadata. Use shell python robust windows. command python -c. simpler. `python -c - `light` elige neutral, lateral o abajo a partir de las direcciones activas en el tick de `press`; abajo tiene prioridad sobre izquierda/derecha. La orientación (`facing`) solo cambia al moverse horizontalmente, no por mirar una dirección momentáneamente.
-- Cada ataque tiene estados `startup`, `active` y `recovery`. Propuesta de combo V0: una pulsación nueva de `light` inicia el ataque; si conecta, solo permite los enlaces declarados por el perfil y dentro de su ventana (pueden incluir `jump` antes de un ligero aéreo). Si falla, no se cancela la recuperación. El rival entra en `hitstun`; la cadena es un combo verdadero solo si el siguiente impacto ocurre antes de que el rival pueda actuar/defender. No hay golpes automáticos ni secuencias garantizadas por definición. Los tests deben marcar como escapables las cadenas donde el rival recupera antes del impacto siguiente.
-- `heavy press` inicia la carga; `heavy release` ejecuta el movimiento usando los ticks cargados, limitado por un máximo. Dirección y carga se muestrean al soltar. Falta definir si recibir un golpe cancela la carga; propuesta: sí.
-- `defense press` activa la evasión universal tipo dodge: cancela ataque/carga/combo e hitstun, da movimiento e invulnerabilidad breves y entra en cooldown. Si se activa en el aire, el personaje permanece en el aire y recupera sus saltos disponibles; no cambia de posición vertical ni se considera aterrizado. Al terminar la evasión puede volver a actuar. Aterrizar también restaura los saltos; ninguna de estas restauraciones reinicia el cooldown de defensa. No borra daño ni stocks y no se puede mantener indefinidamente. Restaurar saltos con defensa es una regla propia inspirada en Brawlhalla, no una afirmación de que el dodge por sí solo los restaure allí. Duración, cooldown y condiciones exactas quedan por calibrar.
+- El servidor procesa el estado de botones por tick y detecta una pulsación cuando el botón estaba liberado en el tick anterior. Mantener `light` no repite ni guarda ataques para después.
+- En `light` y al soltar `heavy`, `down` selecciona abajo; si no, `move` distinto de cero selecciona lateral; en otro caso se selecciona neutral. La orientación se captura como `move` si no es cero, o el `facing` actual si no hay movimiento. El estado suelo/aire se captura al iniciar el ataque.
+- `heavy press` inicia la carga y `heavy release` la ejecuta, hasta 60 ticks. Recibir un golpe o activar defensa cancela la carga.
+- `defense press` activa la evasión universal, cancela ataque/carga e hitstun y entra en cooldown. En el aire recupera el salto aéreo sin aterrizar ni reiniciar el cooldown; la evasión breve da movimiento e invulnerabilidad. No borra daño ni stocks.
 
 La simulación usa coordenadas enteras de precisión fija, no casillas de tablero: movimiento y hitboxes pueden ocupar fracciones representadas como enteros escalados. Los ticks determinan el tiempo; el frontend interpola estados para animarlos. La escala, duración del tick, velocidad y límites de arena siguen pendientes de calibración.
 
@@ -113,6 +128,6 @@ La simulación usa coordenadas enteras de precisión fija, no casillas de tabler
 
 Brawlhalla organiza ataques ligeros por arma y dirección; los pesados/signatures dependen del personaje y del arma, y pueden cargarse al mantener el botón. El dodge es una mecánica general. Usaremos esas ideas como referencia, no sus valores ni su catálogo exacto: [Attacks](https://brawlhalla.wiki.gg/wiki/Attacks), [Weapons](https://brawlhalla.wiki.gg/wiki/Weapons). Nuestro modelo de armas sin personaje/leyenda y los efectos de carga son adaptaciones propias; la defensa es una evasión común inspirada en el dodge.
 
-**Pendiente de validar en el laboratorio:** si el arco/proyectil y la evasión universal caben en el presupuesto de simulación; ventanas y orden exacto de resolución por tick; perfiles de movimiento y ataques; y equilibrio de las cinco armas.
+**Pendiente de validar en el laboratorio:** calibración del perfil de espada y su interacción con defensa/recuperación; equivalencia completa entre Go y JS; y luego los cuatro perfiles restantes y el arco.
 
-**Riesgo de alcance:** una tabla completa de 5 armas × 3 ataques ligeros + ataque pesado cargable equivale a 20 movimientos antes de contar combos; la defensa evasiva es una acción común adicional. Conviene probar primero un perfil de cada arquetipo en el simulador y no fijar números hasta medirlo.
+**Riesgo de alcance:** esta primera pasada cubre 12 variantes de espada y una defensa común; se posponen los otros 16 movimientos de las cuatro armas restantes, además de proyectiles y combos. Las cifras actuales son para probar, no para fijar balance ni validar partidas.

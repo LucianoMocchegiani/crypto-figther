@@ -72,7 +72,7 @@ No fragmentar el combate ni agregar un protocolo de disputas antes de medir el l
 
 ## Simulación local de laboratorio
 
-`simulation/combat.mjs` es una referencia determinista local, no una regla normativa ni un validator. Usa 60 ticks/s (10.800 ticks) y un replay de estados de botones por jugador/tick; incluye movimiento/salto, defensa, KO/respawn y un solo ataque ligero neutral de espada. Los números de `LAB` son hipótesis descartables. No incluye ataques pesados, perfiles completos, proyectiles, autenticación de entradas ni liquidación on-chain.
+`simulation/combat.mjs` es una referencia determinista local, no una regla normativa ni un validator. Usa 60 ticks/s (10.800 ticks) y un replay de estados de botones por jugador/tick; incluye movimiento/salto, defensa, KO/respawn y las variantes ligeras y pesadas de espada (neutral/lateral/abajo, suelo/aire). Los números de `LAB` son hipótesis descartables. No incluye otros perfiles de arma, proyectiles, autenticación de entradas ni liquidación on-chain; todavía no hay prueba de equivalencia estado por estado con Go.
 
 ## Plan de laboratorio
 

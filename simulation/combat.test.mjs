@@ -63,6 +63,55 @@ test("a sword light attack connects after startup", () => {
   assert.equal(match.players[1].hitstunUntil, LAB.startup + 1 + LAB.hitstunTicks);
 });
 
+test("sword direction selection prioritizes down and variants use distinct hitboxes", () => {
+  const selected = createMatch();
+  selected.players[0].grounded = false;
+  step(selected, [{ light: true, move: -1, down: true }, {}]);
+  assert.equal(selected.players[0].attackVariant, "down-air");
+  assert.equal(selected.players[0].attackFacing, -1);
+
+  const attackAtRange = (move) => {
+    const match = createMatch();
+    Object.assign(match.players[0], { x: 0, facing: 1 });
+    Object.assign(match.players[1], { x: 1_400, facing: -1 });
+    step(match, [{ light: true, move }, {}]);
+    for (let tick = 1; tick <= LAB.startup; tick++) step(match, empty());
+    return match.players[1].damage;
+  };
+  assert.equal(attackAtRange(0), 0, "neutral attack should have shorter reach");
+  assert.equal(attackAtRange(1), LAB.damagePerHit, "side attack should reach farther");
+});
+
+test("heavy charges on press, executes on release, and scales damage and push", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { x: 0 });
+  Object.assign(match.players[1], { x: 1_000, facing: -1 });
+  for (let tick = 0; tick < 24; tick++) step(match, [{ heavy: true }, {}]);
+  assert.equal(match.players[0].charging, true);
+  assert.equal(match.players[0].charge, 23);
+
+  step(match, empty());
+  assert.equal(match.players[0].attack, "heavy");
+  assert.equal(match.players[0].attackVariant, "neutral-ground");
+  assert.equal(match.players[0].charge, 24);
+  for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
+  assert.equal(match.players[1].damage, LAB.heavyBaseDamage + 2);
+  assert.equal(match.players[1].vx, LAB.knockback + match.players[1].damage * LAB.knockbackPerDamage + 12);
+});
+
+test("charged heavy knockback scales with charge", () => {
+  const knockbackAtCharge = (charge) => {
+    const match = createMatch();
+    Object.assign(match.players[0], { x: 0, charging: true, heavyChargeAt: 0 });
+    Object.assign(match.players[1], { x: 1_000, facing: -1 });
+    match.tick = charge;
+    step(match, empty());
+    for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
+    return match.players[1].vx;
+  };
+  assert.equal(knockbackAtCharge(24) - knockbackAtCharge(0), 24 / 12 * LAB.knockbackPerDamage + 24 / 2);
+});
+
 test("both attacks that connect on the same tick are applied", () => {
   const match = createMatch();
   Object.assign(match.players[0], { x: 0, facing: 1 });
