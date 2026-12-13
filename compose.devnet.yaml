@@ -1,0 +1,41 @@
+name: crypto-fighter-devnet
+
+services:
+  yaci:
+    profiles: [devnet]
+    image: bloxbean/yaci-cli:0.10.6
+    entrypoint: [bash, /app/yaci-cli.sh]
+    command: [create-node, -o, --start]
+    environment:
+      yaci_store_enabled: "true"
+      ogmios_enabled: "true"
+      kupo_enabled: "false"
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3333:3333"
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:1337:1337"
+    volumes:
+      - yaci-data:/clusters
+    restart: unless-stopped
+
+  yaci-viewer:
+    profiles: [devnet]
+    image: node:22-slim
+    depends_on:
+      - yaci
+    command: [sh, -c, "npx --yes --package @bloxbean/yaci-viewer yaci-viewer"]
+    environment:
+      PUBLIC_INDEXER_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_CLIENT_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_WS_URL: "ws://localhost:18080/ws/liveblocks"
+      PORT: "3000"
+      HOST: "0.0.0.0"
+    ports:
+      - "127.0.0.1:5174:3000"
+    restart: unless-stopped
+
+volumes:
+  yaci-data:

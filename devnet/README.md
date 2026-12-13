@@ -18,7 +18,7 @@ See [docker.md](docker.md) for the project Compose commands to start, inspect, s
 | Command | What it does |
 |---|---|
 | `just test` | **Self-contained integration test.** Uses the npm Yaci CLI to start a throwaway devnet, runs the smoke test, then tears it down. If the CLI isn't installed, it skips (CI remains green). |
-| `just compose` | Start the pinned Yaci DevKit service from the root `compose.yaml`, create the chain, and write its connection details into `../.env`. |
+| `just compose` | Start the pinned Yaci DevKit service from the root `compose.devnet.yaml`, create the chain, and write its connection details into `../.env`. |
 | `just dev` | Start the official Docker distribution interactively; create the chain with `create-node -o --start`. |
 | `just clean` | Stop either devnet and clear the connection details from `../.env` (the Compose volume is preserved). |
 | `just build` | No-op (a devnet has nothing to build). |

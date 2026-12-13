@@ -39,11 +39,24 @@ just clean    # Remove build artifacts
 
 When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
 
+## Run locally against Cardano Preprod
+
+`compose.local.yaml` builds the web app, game server, and escrow observer from this checkout (no published app images and no Yaci). Copy `.env.example` to the ignored `.env.local`, fill in its Preprod credentials and dedicated test-wallet details, then run:
+
+```powershell
+Copy-Item .env.example .env.local
+# Edit .env.local; never commit or share its mnemonic, API key, or service token.
+docker compose --env-file .env.local -f compose.local.yaml config --quiet
+docker compose --env-file .env.local -f compose.local.yaml up --build -d
+```
+
+Open `http://localhost:8088`; stop the local stack with `docker compose --env-file .env.local -f compose.local.yaml down`. This connects to public Preprod, not a local chain: use only a dedicated throwaway wallet with tADA. Any on-chain actions submit real transactions to Preprod.
+
 ## Deploy the game against Cardano Preprod
 
-The production Compose stack uses Demeter's Blockfrost-compatible Preprod API for both the browser's chain requests (proxied by Nginx so the key is not bundled into JavaScript) and the escrow observer. Yaci remains available only as the local development stack.
+The production Compose stack uses Demeter's Blockfrost-compatible Preprod API for both the browser's chain requests (proxied by Nginx so the key is not bundled into JavaScript) and the escrow observer. It contains no Yaci services; local Yaci is isolated in `compose.devnet.yaml`.
 
-The production stack and server-authorized match settlement target Cardano Preprod; local Yaci remains an opt-in development/test environment. The server signs settlements with a dedicated Preprod wallet. Never use a wallet that holds valuable funds.
+The production stack and server-authorized match settlement target Cardano Preprod. The server signs settlements with a dedicated Preprod wallet. Never use a wallet that holds valuable funds.
 
 On the VPS, create an ignored secret file from the template and fill in the Demeter key, the dedicated wallet's 24-word mnemonic, its payment-key hash, and a random 32+ character service token:
 
@@ -99,7 +112,7 @@ The library is pre-release and not audited: its behavior and script hashes may c
 
 ## Devnet: Yaci DevKit
 
-The local devnet can run from the project Compose file (opt-in, so the normal game stack stays lightweight):
+The local devnet uses its separate Compose file (isolated from both Preprod and production):
 
 ```bash
 just -f devnet/Justfile compose
@@ -113,4 +126,4 @@ just test-integration
 
 ## Network
 
-The deployed on-chain game targets **Preprod** via Demeter; the settlement worker rejects other public networks. Local Yaci remains available through the opt-in `devnet` Compose profile or `devnet/` tools. CIP-30 reports only a generic testnet network ID, so the browser also checks the wallet's UTxOs against the configured Preprod provider. Do not configure Preview or Mainnet for match escrow settlement.
+The deployed on-chain game targets **Preprod** via Demeter; the settlement worker rejects other public networks. Local Yaci remains available only through `compose.devnet.yaml` or the `devnet/` tools. CIP-30 reports only a generic testnet network ID, so the browser also checks the wallet's UTxOs against the configured Preprod provider. Do not configure Preview or Mainnet for match escrow settlement.

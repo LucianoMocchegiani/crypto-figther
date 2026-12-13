@@ -18,6 +18,7 @@ WORKDIR /app
 COPY web/package*.json ./web/
 COPY --from=offchain /app/off-chain/package*.json ./off-chain/
 COPY --from=offchain /app/off-chain/dist ./off-chain/dist
+COPY --from=offchain /app/off-chain/node_modules ./off-chain/node_modules
 WORKDIR /app/web
 RUN npm ci
 COPY web/ ./
