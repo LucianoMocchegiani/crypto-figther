@@ -48,6 +48,14 @@ services:
       yaci_store_enabled: "true"
       ogmios_enabled: "true"
       kupo_enabled: "false"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=payment-authorization-protocol_default"
+      - "traefik.http.routers.yaci.rule=Host(`yaci.lucianomocchegiani.tech`)"
+      - "traefik.http.routers.yaci.entrypoints=websecure"
+      - "traefik.http.routers.yaci.tls=true"
+      - "traefik.http.routers.yaci.tls.certresolver=letsencrypt"
+      - "traefik.http.services.yaci.loadbalancer.server.port=8080"
     ports:
       - "127.0.0.1:3001:3001"
       - "127.0.0.1:3333:3333"
