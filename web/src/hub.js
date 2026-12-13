@@ -121,7 +121,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet,
     }
     message.textContent = selectedItem
       ? `Objeto seleccionado. Elegí el slot resaltado de ${slotLabels[itemSlots[selectedItem]]}.`
-      : "Catálogo gratuito de prueba. La apariencia se comparte al entrar a una partida; no acredita propiedad NFT.";
+      : "Objetos cosméticos gratuitos. Tu apariencia se comparte al entrar a una partida; no acredita propiedad de NFT.";
   };
 
   const setView = (view) => {
@@ -141,7 +141,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet,
     if (!records.length) {
       const empty = document.createElement("p");
       empty.className = "activity-empty";
-      empty.textContent = "Todavía no hay partidas terminadas guardadas en este dispositivo.";
+      empty.textContent = "No hay partidas finalizadas en el historial de este dispositivo.";
       activityList.append(empty);
       return;
     }
@@ -151,7 +151,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet,
       const title = document.createElement("h2");
       title.textContent = record.outcome === "win" ? "Victoria" : record.outcome === "loss" ? "Derrota" : "Empate";
       const meta = document.createElement("p");
-      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain local · reportado por la sala" : "Casual · reportado por la sala"}`;
+      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain · Yaci local · reportado por la sala" : "Casual · reportado por la sala"}`;
       const detail = document.createElement("p");
       detail.textContent = `Duración aprox. ${Math.floor(record.duration / 60)}:${String(record.duration % 60).padStart(2, "0")} · stocks: ${record.players.map((player) => player.stocks).join("–")} · daño: ${record.players.map((player) => `${player.damage}%`).join("–")}`;
       card.append(title, meta, detail);

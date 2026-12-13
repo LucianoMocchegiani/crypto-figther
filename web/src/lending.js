@@ -23,7 +23,7 @@ function renderOffers(list, offers) {
   if (!offers.length) {
     const empty = document.createElement("p");
     empty.className = "activity-empty";
-    empty.textContent = "No hay ofertas vigentes en el validator configurado de Preprod.";
+    empty.textContent = "No se encontraron ofertas vigentes en Cardano Preprod.";
     list.append(empty);
     return;
   }
@@ -96,7 +96,7 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
     const open = loan?.status === "open";
     const now = Math.floor(Date.now() / 1000);
     const debt = open ? loanDebt(loan, now) : 0n;
-    root.querySelector("#loan-state").textContent = loan ? loan.status === "open" ? "Abierto · local" : loan.status === "repaid" ? "Pagado · local" : "Liquidado · local" : "Sin préstamo";
+    root.querySelector("#loan-state").textContent = loan ? loan.status === "open" ? "Abierto · simulación" : loan.status === "repaid" ? "Pagado · simulación" : "Liquidado · simulación" : "Sin préstamo";
     root.querySelector("#loan-debt").textContent = open ? `${formatUnits(debt)} stablecoin` : "—";
     root.querySelector("#loan-collateral").textContent = open ? `${formatUnits(loan.collateralLovelace)} ADA` : "—";
     let ltv = "—";
@@ -133,7 +133,7 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
         now,
         price: quote(now),
       });
-      message.textContent = "Préstamo creado solo en memoria. ADA y stablecoin son valores ficticios; nada se envió a una wallet.";
+      message.textContent = "Préstamo simulado. Los valores son ilustrativos; no se enviaron activos ni transacciones.";
     } catch (error) {
       message.textContent = `No se pudo abrir: ${error.message}`;
     }
@@ -143,7 +143,7 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
   root.querySelector("#loan-repay").addEventListener("click", () => {
     try {
       const result = repayLoan(loan, parseUnits(repaymentInput.value), Math.floor(Date.now() / 1000));
-      message.textContent = result.status === "repaid" ? `Préstamo pagado. Se devolverían ${formatUnits(result.adaReturned)} ADA en el modelo.` : `Pago simulado: ${formatUnits(result.stablePaid)} stablecoin; deuda restante ${formatUnits(result.debtRemaining)}.`;
+      message.textContent = result.status === "repaid" ? `Simulación completada. Se devolverían ${formatUnits(result.adaReturned)} ADA.` : `Pago simulado: ${formatUnits(result.stablePaid)} stablecoin; deuda restante ${formatUnits(result.debtRemaining)}.`;
     } catch (error) { message.textContent = `No se pudo pagar: ${error.message}`; }
     render();
   });
@@ -152,7 +152,7 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
     try {
       const now = Math.floor(Date.now() / 1000);
       const result = repayLoan(loan, loanDebt(loan, now), now);
-      message.textContent = `Préstamo pagado. Se devolverían ${formatUnits(result.adaReturned)} ADA en el modelo.`;
+      message.textContent = `Simulación completada. Se devolverían ${formatUnits(result.adaReturned)} ADA.`;
     } catch (error) { message.textContent = `No se pudo pagar: ${error.message}`; }
     render();
   });
@@ -162,8 +162,8 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
       const now = Math.floor(Date.now() / 1000);
       const result = liquidateLoan(loan, { price: quote(now), now });
       message.textContent = result.kind === "partial"
-        ? `Liquidación parcial simulada: el liquidador pagaría ${formatUnits(result.stablePaid)} stablecoin y recibiría ${formatUnits(result.adaToLiquidator)} ADA.`
-        : `Liquidación total simulada: ${formatUnits(result.stablePaid)} stablecoin recuperada; ${formatUnits(result.adaToLiquidator)} ADA al liquidador; pérdida del prestamista ${formatUnits(result.lenderLoss)} stablecoin.`;
+        ? `Liquidación parcial simulada: se pagarían ${formatUnits(result.stablePaid)} stablecoin y se recibirían ${formatUnits(result.adaToLiquidator)} ADA.`
+        : `Liquidación total simulada: ${formatUnits(result.stablePaid)} stablecoin recuperada; ${formatUnits(result.adaToLiquidator)} ADA recibidas; pérdida del prestamista ${formatUnits(result.lenderLoss)} stablecoin.`;
     } catch (error) { message.textContent = `No se pudo liquidar: ${error.message}`; }
     render();
   });

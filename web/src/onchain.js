@@ -58,7 +58,7 @@ export function matchClaimOutcome(match) {
 }
 
 async function matchEscrowForWallet(wallet) {
-  if (await wallet.getNetworkId() !== 0) throw new Error("Esta prueba solo permite wallets en una red testnet.");
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets en una red testnet.");
   const [{ MatchEscrow, PLATFORM_TREASURY, resolveYaciNetwork, YaciDevnetProvider }, { BlockfrostProvider }] = await Promise.all([
     import("crypto-fighter-off-chain/escrow"),
     import("@meshsdk/core"),
