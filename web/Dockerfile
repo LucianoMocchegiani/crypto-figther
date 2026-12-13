@@ -10,7 +10,11 @@ RUN npm run build
 
 FROM node:22-alpine AS build
 ARG VITE_PLATFORM_TREASURY=addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem
+ARG VITE_LENDING_SCRIPT_ADDRESS=
+ARG VITE_LENDING_STABLE_UNIT=
 ENV VITE_PLATFORM_TREASURY=$VITE_PLATFORM_TREASURY
+ENV VITE_LENDING_SCRIPT_ADDRESS=$VITE_LENDING_SCRIPT_ADDRESS
+ENV VITE_LENDING_STABLE_UNIT=$VITE_LENDING_STABLE_UNIT
 WORKDIR /app
 COPY web/package*.json ./web/
 COPY --from=offchain /app/off-chain/package*.json ./off-chain/

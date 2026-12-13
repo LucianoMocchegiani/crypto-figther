@@ -57,6 +57,8 @@ Push the image changes to `develop` first so the image-publishing workflow has r
 
 The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed. Confirm with hackathon organizers that Demeter is accepted where the rule says Blockfrost or Koios.
 
+The lending UI's read-only offer list requires the public GitHub Actions variables `VITE_LENDING_SCRIPT_ADDRESS` (parameterized validator address) and `VITE_LENDING_STABLE_UNIT` (policy id + hex asset name) for Preprod before the web image is built. These are public chain identifiers, not secrets. The UI checks that each listed UTxO holds at least the principal in that asset. Until a trusted price feed is authenticated on-chain, offer acceptance remains disabled; the local simulator is separate and does not submit transactions.
+
 ## On-chain: Aiken
 
 The `on-chain/` directory contains the smart contract logic written in Aiken.

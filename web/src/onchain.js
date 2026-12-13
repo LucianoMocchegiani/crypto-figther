@@ -1,9 +1,33 @@
+import { decodeLoanDatum } from "crypto-fighter-off-chain/lending";
 import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
 const CONFIG = import.meta.env ?? {};
 const CARDANO_API_URL = "/cardano-api/";
 const cardanoApiUrl = () => new URL(CARDANO_API_URL, window.location.origin).toString();
+
+export function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
+  return utxos.flatMap((utxo) => {
+    if (utxo?.output?.address !== scriptAddress || !utxo.output.plutusData) return [];
+    try {
+      const datum = decodeLoanDatum(utxo.output.plutusData);
+      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
+      return datum.kind === "offer" && datum.dueAt > now && funded ? [{ utxo, ...datum }] : [];
+    } catch { return []; }
+  });
+}
+
+export async function fetchPreprodLoanOffers() {
+  const address = CONFIG.VITE_LENDING_SCRIPT_ADDRESS;
+  const stableUnit = CONFIG.VITE_LENDING_STABLE_UNIT;
+  if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Faltan VITE_LENDING_SCRIPT_ADDRESS y VITE_LENDING_STABLE_UNIT para mostrar ofertas de Preprod.");
+  const { BlockfrostProvider } = await import("@meshsdk/core");
+  const provider = new BlockfrostProvider(cardanoApiUrl());
+  const [block, utxos] = await Promise.all([provider.get("blocks/latest"), provider.fetchAddressUTxOs(address)]);
+  const now = Number(block.time) * 1000;
+  if (!Number.isSafeInteger(now) || now <= 0) throw new Error("Preprod no devolvió una hora de cadena válida.");
+  return activeLoanOffers(utxos, address, stableUnit, now);
+}
 
 function resultClaim(match) {
   if (!match?.done || !/^[0-9a-f]{64}$/.test(match.matchId ?? "")) throw new Error("La partida no tiene un identificador final válido.");

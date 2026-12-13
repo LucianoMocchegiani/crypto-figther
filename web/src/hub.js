@@ -77,14 +77,14 @@ export function saveMatchRecord(record, storage) {
   }
 }
 
-export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
+export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet, onConnectWallet }) {
   const nav = document.querySelector("#hub-nav");
   const panels = [...document.querySelectorAll("[data-view-panel]")];
   const wardrobe = document.querySelector("#wardrobe");
   const inventory = wardrobe.querySelector(".inventory-grid");
   const message = document.querySelector("#equipment-message");
   const activityList = document.querySelector("#activity-list");
-  createLendingUI(document.querySelector('[data-view-panel="lending"]'));
+  const lendingUI = createLendingUI(document.querySelector('[data-view-panel="lending"]'), { getWallet, onConnectWallet });
   let selectedItem = null;
   let locked = false;
   let activeView = "play";
@@ -240,6 +240,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
 
   return {
     setView,
+    syncWallet: lendingUI.syncWallet,
     enterMatch() { nav.hidden = true; panels.forEach((panel) => { panel.hidden = true; }); },
     returnToHub() { nav.hidden = false; setView("play"); },
     setLocked(value) { locked = value; renderEquipment(); },
