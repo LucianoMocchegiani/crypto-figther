@@ -49,5 +49,5 @@ For on-chain mode, the first server message is `{ "type": "wallet.challenge", "m
 
 - A room has no account identity or anti-cheat/authentication; never expose it as a public wager server.
 - Match rule constants are provisional. Startup, active, recovery, hitstun, dodge duration/cooldown and wall-clock pacing still need calibration against gameplay.
-- The Go combat core and JavaScript lab now implement the same sword light/heavy variants, but no state-by-state parity test guarantees equivalence. Values remain provisional.
-- Cardano transactions, escrow, other weapon profiles, combos, projectiles, durable reconnects, production matchmaking (durable queues, multi-instance/region routing), and production observability are out of scope. The in-memory guest room allocation and temporary reconnect flow are documented in [`spec/matchmaking.md`](../spec/matchmaking.md).
+- The Go combat core and JavaScript lab implement sword light/heavy variants and a two-hit light combo, but no state-by-state parity test guarantees equivalence. Values remain provisional.
+- Cardano transactions, escrow, other weapon profiles, longer combos, projectiles, durable reconnects, production matchmaking (durable queues, multi-instance/region routing), and production observability are out of scope. The in-memory guest room allocation and temporary reconnect flow are documented in [`spec/matchmaking.md`](../spec/matchmaking.md).

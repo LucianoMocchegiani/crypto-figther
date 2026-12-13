@@ -7,7 +7,7 @@
 - El cliente envía por tick el estado de `move` (-1/0/1) y de los botones lógicos (`jump`, `down`, `light`, `heavy`, `defense`). El servidor detecta las pulsaciones comparando estados consecutivos, asigna el tick y es autoritativo; el cliente no envía coordenadas, daño ni impactos resueltos.
 - La simulación usa ticks y coordenadas enteras discretizadas; el movimiento actualiza unidades por tick, no teletransporta entre casillas. El frontend interpola los estados que devuelve el servidor y ajusta verticalmente la cámara para mantener visibles a ambos personajes y la arena; esto no altera las reglas ni los límites del combate.
 - Primera arena propia, inspirada en Brawlhalla: plataforma principal y plataforma superior semisólida. Se incluye salto, movimiento y ataques en el aire, además de caída y recuperación. `down` agacha; combinado con `light` selecciona el ataque hacia abajo.
-- En la primera versión jugable se implementa solo espada, sin combos ni proyectiles. `light` inicia un golpe por pulsación; abajo tiene prioridad, el movimiento horizontal selecciona lateral y sin dirección se usa neutral. Mantener el botón no repite ni almacena ataques.
+- En la primera versión jugable se implementa solo espada, con un combo corto de dos ligeros y sin proyectiles. `light` inicia un golpe por pulsación; si conecta, una nueva pulsación dentro de los cinco ticks siguientes puede cancelar la recuperación y ejecutar un único segundo ligero que lanza al rival hacia arriba. Fallar no habilita la continuación, el segundo golpe no abre otra y mantener el botón no repite ni almacena ataques. Abajo tiene prioridad, el movimiento horizontal selecciona lateral y sin dirección se usa neutral.
 - `heavy` inicia carga al presionarse y ejecuta al soltarse, hasta 60 ticks. Dirección y estado suelo/aire se muestrean al soltar. Esto es una mecánica propia, no el mismo esquema de ataques de Brawlhalla.
 - Cada golpe define startup, activo, recuperación, hitbox y daño. El servidor resuelve hitboxes deterministas; la carga del pesado escala daño y empuje; los valores de combate siguen siendo provisionales.
 - El movimiento base es propiedad del personaje en esta primera versión; las armas modifican su perfil de ataque, no la velocidad de desplazamiento. La velocidad horizontal base actual es 225 unidades por tick (antes 240), un ajuste leve y provisional; si se agrega modificador de locomoción, será una regla explícita y versionada.
@@ -41,9 +41,9 @@ Referencia: [Attacks — Official Brawlhalla Wiki](https://brawlhalla.wiki.gg/wi
 
 ### Perfiles y movimientos candidatos
 
-La primera versión jugable implementa el perfil de espada, con variantes terrestres/aéreas neutral/lateral/abajo para ligeros y pesados, además de la defensa común. Los otros cuatro perfiles, combos, proyectiles y habilidades NFT quedan fuera de este alcance.
+La primera versión jugable implementa el perfil de espada, con variantes terrestres/aéreas neutral/lateral/abajo para ligeros y pesados, el combo ligero de dos golpes y la defensa común. Los otros cuatro perfiles, combos para otras armas, proyectiles y habilidades NFT quedan fuera de este alcance.
 
-Los ataques de espada causan como máximo un impacto por pulsación. El jugador debe soltar y volver a pulsar para iniciar otro ataque; no hay combos, cancelaciones ofensivas ni buffer de ataques en esta versión. Los parámetros numéricos y las hitboxes siguientes son valores iniciales de laboratorio, no balance final.
+Cada ataque de espada causa como máximo un impacto por pulsación. Si el primer ligero conecta, una pulsación nueva dentro de los cinco ticks siguientes cancela su recuperación y habilita un solo ligero de continuación; fallar, dejar expirar la ventana o activar defensa con el atacante cierra la oportunidad. El rival puede esquivar el seguimiento con su defensa disponible. El segundo ligero no abre otra continuación. No se almacenan entradas. Los parámetros numéricos y las hitboxes siguientes son valores iniciales de laboratorio, no balance final.
 
 | Arma | Ligero neutral | Ligero lateral | Ligero abajo | Pesado cargable |
 |---|---|---|---|---|
@@ -83,9 +83,9 @@ Las hitboxes se expresan respecto del centro del atacante: `dx = (x objetivo - x
 | `heavy` abajo, suelo | -750 | 750 | -700 | 200 |
 | `heavy` abajo, aire | 0 | 1.000 | -1.400 | 0 |
 
-Los ligeros usan startup/activo/recovery de 3/2/5 ticks; los pesados, 6/2/10 ticks. El daño ligero es 10. `heavy` captura dirección y estado al soltar, y su carga está limitada a 60 ticks. El daño es `14 + floor(carga / 12)`. El empuje horizontal es `orientación × (120 + daño acumulado de la víctima tras el golpe × 5 + floor(carga / 2))`; el término de carga suma hasta 30 unidades con la carga máxima. La división entera redondea hacia abajo. Estos valores son provisionales y se calibrarán con pruebas de juego.
+Los ligeros usan startup/activo/recovery de 3/2/5 ticks; los pesados, 6/2/10 ticks. El daño ligero es 10. `heavy` captura dirección y estado al soltar, y su carga está limitada a 60 ticks. El daño es `14 + floor(carga / 12)`. El empuje horizontal es `orientación × (120 + daño acumulado de la víctima tras el golpe × 5 + carga)`; la carga suma hasta 60 unidades de empuje. No hay barra de vida: el daño acumulado representa la vulnerabilidad del personaje, así que recibir más daño hace que los golpes posteriores lo lancen más lejos. Estos valores son provisionales y se calibrarán con pruebas de juego.
 
-Los combos quedan fuera de esta primera versión; no hay cadenas ni cancelaciones por impacto.
+El combo V0 es solo ligero→ligero: tras confirmar el primer impacto, una nueva pulsación dentro de cinco ticks cancela la recuperación; el segundo impacto termina la cadena y lanza al rival hacia arriba con una velocidad vertical inicial de `jumpSpeed` (300), el doble del impulso vertical normal de un impacto (150). El atacante puede cancelar su oportunidad con defensa y el rival puede evitar el seguimiento si su defensa está disponible.
 
 Referencia de inspiración: [movimientos de espada](https://brawlhalla-archive.fandom.com/wiki/Sword) y [ejemplos de combos](https://www.bluestacks.com/blog/game-guides/brawlhalla/bh-combos-guide-en.html). No son valores normativos de nuestro juego.
 
@@ -130,4 +130,4 @@ Brawlhalla organiza ataques ligeros por arma y dirección; los pesados/signature
 
 **Pendiente de validar en el laboratorio:** calibración del perfil de espada y su interacción con defensa/recuperación; equivalencia completa entre Go y JS; y luego los cuatro perfiles restantes y el arco.
 
-**Riesgo de alcance:** esta primera pasada cubre 12 variantes de espada y una defensa común; se posponen los otros 16 movimientos de las cuatro armas restantes, además de proyectiles y combos. Las cifras actuales son para probar, no para fijar balance ni validar partidas.
+**Riesgo de alcance:** esta primera pasada cubre 12 variantes de espada, un combo ligero de dos golpes y una defensa común; se posponen los otros 16 movimientos de las cuatro armas restantes, combos más largos y proyectiles. Las cifras actuales son para probar, no para fijar balance ni validar partidas.
