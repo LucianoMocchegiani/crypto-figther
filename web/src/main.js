@@ -7,7 +7,7 @@ import { createHubUI, getEquipped } from "./hub.js";
 import { canReturnToLobby, getMatchStage } from "./stage-ui.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
-import { matchFundingStatus, publishResultDeclaration, refundMatchFunding, settleMatch, signResultClaim, submitMatchClaim, submitMatchFunding } from "./onchain.js";
+import { matchFundingStatus, refundMatchAfterTimeout, refundMatchFunding, submitMatchFunding } from "./onchain.js";
 
 const $ = (selector) => document.querySelector(selector);
 const viewport = $("#viewport");
@@ -23,9 +23,7 @@ const lobbyMessage = $("#lobby-message");
 const returnButton = $("#return-button");
 const walletButton = $("#wallet-button");
 const arenaWalletButton = $("#arena-wallet-button");
-const publishResultButton = $("#publish-result");
-const claimResultButton = $("#claim-result");
-const settleMatchButton = $("#settle-match");
+const refundTimeoutButton = $("#refund-timeout");
 const fundingControls = $("#funding-controls");
 const fundingStatusText = $("#funding-status");
 const fundMatchButton = $("#fund-match");
@@ -119,16 +117,11 @@ let matchActive = false;
 let connectedWallet = null;
 let authenticatedWallet = null;
 let selectedMode = "casual";
-let publishedDeclaration = null;
-let publishingDeclaration = false;
-let submittedClaim = null;
-let claimingResult = false;
 let fundingStatus = null;
 let fundingMessage = "";
 let fundingBusy = false;
 let settlementBusy = false;
 let lastFundingPoll = 0;
-let pendingWalletIdentity = null;
 let resumeToken = null;
 let reconnectDeadline = 0;
 let reconnectTimer = null;
@@ -167,6 +160,7 @@ async function connectSelectedWallet(wallet) {
     const { name, networkId, api } = await connectWallet(wallet.id);
     connectedWallet = { name, networkId, api };
     syncWalletButtons();
+    if (match?.done && match.mode === "onchain") refundTimeoutButton.hidden = false;
     walletStatus.textContent = `${networkName(networkId)}. Conexión local; identidad no verificada.`;
     walletDialog.close();
   } catch (error) {
@@ -179,18 +173,19 @@ function syncWalletButtons() {
   for (const button of [walletButton, arenaWalletButton]) {
     button.textContent = connectedWallet ? `${connectedWallet.name} · ${connectedWallet.networkId === 0 ? "Testnet" : networkName(connectedWallet.networkId)}` : "Conectar wallet";
     button.setAttribute("aria-label", connectedWallet ? `Desconectar ${connectedWallet.name}` : "Conectar wallet");
-    button.disabled = publishingDeclaration || claimingResult || fundingBusy || settlementBusy || seeking;
+    button.disabled = fundingBusy || settlementBusy || seeking;
   }
 }
 
 function toggleWallet() {
-  if (publishingDeclaration || claimingResult || fundingBusy || settlementBusy || seeking) return;
+  if (fundingBusy || settlementBusy || seeking) return;
   if (connectedWallet) {
-    if (match?.mode === "onchain" && authenticatedWallet === connectedWallet) {
+    if (match?.mode === "onchain" && !match.done && authenticatedWallet === connectedWallet) {
       walletStatus.textContent = "Esta sala quedó vinculada a la wallet que firmó el acceso; no se puede cambiar su identidad.";
       return;
     }
     connectedWallet = null;
+    if (match?.done && match.mode === "onchain") authenticatedWallet = null;
     syncWalletButtons();
     walletStatus.textContent = "Desconectada en este juego; el permiso de la extensión puede seguir activo.";
   } else {
@@ -226,24 +221,6 @@ async function authenticateQueue(connection, challenge) {
   } catch (error) {
     if (connection === socket) showLobby(`No se pudo autenticar la wallet: ${error?.message || "firma rechazada"}.`);
   }
-}
-
-function verifyMatchWallet(connection, matchId, proof) {
-  if (connection?.readyState !== WebSocket.OPEN) throw new Error("La partida ya no está conectada al servidor.");
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pendingWalletIdentity = null;
-      reject(new Error("El servidor no respondió a la verificación de la wallet."));
-    }, 10_000);
-    pendingWalletIdentity = { connection, timer, resolve, reject };
-    try {
-      connection.send(JSON.stringify({ type: "wallet.identity", matchId, signature: proof.signature, key: proof.key }));
-    } catch (error) {
-      clearTimeout(timer);
-      pendingWalletIdentity = null;
-      reject(error);
-    }
-  });
 }
 
 function sendAppearance() {
@@ -389,91 +366,21 @@ wardrobe.addEventListener("click", (event) => {
 
 walletButton.addEventListener("click", toggleWallet);
 arenaWalletButton.addEventListener("click", toggleWallet);
-publishResultButton.addEventListener("click", async () => {
-  if (!match?.done || match.mode !== "onchain" || publishingDeclaration) return;
-  if (!authenticatedWallet || authenticatedWallet !== connectedWallet) {
-    chainStatus.hidden = false;
-    chainStatus.textContent = "Esta declaración requiere la misma wallet testnet que autenticó la entrada a la sala.";
-    return;
-  }
-  if (publishedDeclaration?.matchId === match.matchId) return;
-  const submittedMatch = match;
-  const submittedPlayer = playerId;
-  const wallet = authenticatedWallet.api;
-  const connection = socket;
-  publishingDeclaration = true;
-  syncWalletButtons();
-  returnButton.disabled = true;
-  publishResultButton.disabled = true;
-  chainStatus.hidden = false;
-  chainStatus.textContent = "Firmá la declaración del puesto. La firma incluye la dirección elegida: se enviará al servidor y quedará en la metadata pública.";
-  try {
-    const proof = await signResultClaim(wallet, submittedMatch, submittedPlayer);
-    const identity = await verifyMatchWallet(connection, submittedMatch.matchId, proof);
-    if (!identity.accepted) throw new Error(identity.message || "El servidor rechazó la identidad de wallet.");
-    chainStatus.textContent = "Identidad verificada. Revisá y confirmá el fee en tu wallet para publicar en Yaci.";
-    const txHash = await publishResultDeclaration(wallet, submittedMatch, submittedPlayer, proof);
-    publishedDeclaration = { matchId: submittedMatch.matchId, txHash };
-    publishResultButton.textContent = "Declaración enviada";
-    chainStatus.textContent = `Yaci aceptó la transacción (pendiente de confirmación): ${txHash}. La metadata incluye la firma que vincula esta clave al puesto y resultado; no valida la pelea.`;
-  } catch (error) {
-    chainStatus.textContent = `No se publicó la declaración: ${error?.message || "error desconocido"}. Podés reintentar.`;
-  } finally {
-    publishingDeclaration = false;
-    returnButton.disabled = false;
-    publishResultButton.disabled = publishedDeclaration?.matchId === match?.matchId;
-    syncWalletButtons();
-  }
-});
-claimResultButton.addEventListener("click", async () => {
-  if (!match?.done || match.mode !== "onchain" || claimingResult || submittedClaim?.matchId === match.matchId) return;
-  if (!authenticatedWallet || authenticatedWallet !== connectedWallet) {
-    chainStatus.hidden = false;
-    chainStatus.textContent = "El claim requiere la misma wallet testnet que autenticó la sala.";
-    return;
-  }
-  const submittedMatch = match;
-  const submittedPlayer = playerId;
-  const wallet = authenticatedWallet.api;
-  const connection = socket;
-  claimingResult = true;
-  syncWalletButtons();
-  returnButton.disabled = true;
-  claimResultButton.disabled = true;
-  chainStatus.hidden = false;
-  chainStatus.textContent = "Firmá la prueba del puesto y luego aprobá la transacción del claim en tu wallet.";
-  try {
-    const proof = await signResultClaim(wallet, submittedMatch, submittedPlayer);
-    const identity = await verifyMatchWallet(connection, submittedMatch.matchId, proof);
-    if (!identity.accepted) throw new Error(identity.message || "El servidor rechazó la identidad de wallet.");
-    const txHash = await submitMatchClaim(wallet, submittedMatch, submittedPlayer);
-    submittedClaim = { matchId: submittedMatch.matchId, txHash };
-    claimResultButton.textContent = "Claim enviado";
-    chainStatus.textContent = `Yaci aceptó el claim (pendiente de confirmación): ${txHash}. Requiere un escrow ya financiado en Yaci local y que haya comenzado el plazo de juzgamiento.`;
-  } catch (error) {
-    chainStatus.textContent = `No se registró el claim: ${error?.message || "error desconocido"}. Podés reintentar.`;
-  } finally {
-    claimingResult = false;
-    returnButton.disabled = false;
-    claimResultButton.disabled = submittedClaim?.matchId === match?.matchId;
-    syncWalletButtons();
-  }
-});
-settleMatchButton.addEventListener("click", async () => {
-  if (!match?.done || match.mode !== "onchain" || !authenticatedWallet || authenticatedWallet !== connectedWallet || settlementBusy) return;
+refundTimeoutButton.addEventListener("click", async () => {
+  if (!match?.done || match.mode !== "onchain" || !connectedWallet || settlementBusy) return;
   settlementBusy = true;
-  settleMatchButton.disabled = true;
+  refundTimeoutButton.disabled = true;
   syncWalletButtons();
   chainStatus.hidden = false;
-  chainStatus.textContent = "Aprobá la liquidación en tu wallet. El validador verificará los claims, el plazo y el fee real.";
+  chainStatus.textContent = "Intentando devolver los fondos a ambos jugadores. Solo se habilita cuando vence el plazo de settlement.";
   try {
-    const txHash = await settleMatch(authenticatedWallet.api, match.matchId);
-    chainStatus.textContent = `Liquidación enviada (${txHash}); esperando inclusión en Yaci.`;
+    const txHash = await refundMatchAfterTimeout(connectedWallet.api, match.matchId);
+    chainStatus.textContent = `Refund enviado (${txHash}); esperando confirmación en Yaci.`;
   } catch (error) {
-    chainStatus.textContent = `No se pudo liquidar: ${error?.message || "error desconocido"}.`;
+    chainStatus.textContent = `No se pudo devolver todavía: ${error?.message || "error desconocido"}.`;
   } finally {
     settlementBusy = false;
-    settleMatchButton.disabled = false;
+    refundTimeoutButton.disabled = false;
     syncWalletButtons();
   }
 });
@@ -556,14 +463,12 @@ function searchForMatch() {
     match = null;
     authenticatedWallet = null;
     for (const button of Object.values(modeButtons)) button.disabled = true;
-    publishedDeclaration = null;
-    submittedClaim = null;
     fundingStatus = null;
     fundingMessage = "";
     fundingBusy = false;
     settlementBusy = false;
-    claimResultButton.disabled = false;
-    claimResultButton.textContent = "Registrar claim en escrow";
+    refundTimeoutButton.hidden = true;
+    refundTimeoutButton.disabled = false;
     chainStatus.hidden = true;
   }
   keys.clear();
@@ -600,11 +505,6 @@ function searchForMatch() {
   });
   connection.addEventListener("close", () => {
     if (socket === connection) queueReady = false;
-    if (pendingWalletIdentity?.connection === connection) {
-      clearTimeout(pendingWalletIdentity.timer);
-      pendingWalletIdentity.reject(new Error("Se perdió la conexión con el servidor durante la verificación."));
-      pendingWalletIdentity = null;
-    }
     const expected = intentionalClosures.delete(connection);
     if (socket === connection) socket = null;
     searchButton.disabled = false;
@@ -650,12 +550,11 @@ function searchForMatch() {
       if (message.type === "wallet.challenge") {
         if (message.mode !== "onchain" || !/^[0-9a-f]{64}$/.test(message.challenge || "")) throw new Error("El servidor envió un desafío de wallet inválido.");
         authenticateQueue(connection, message.challenge);
-      } else if (message.type === "wallet.identity") {
-        if (pendingWalletIdentity?.connection === connection) {
-          clearTimeout(pendingWalletIdentity.timer);
-          pendingWalletIdentity.resolve(message);
-          pendingWalletIdentity = null;
-        }
+      } else if (message.type === "settlement") {
+        chainStatus.hidden = false;
+        chainStatus.textContent = message.txHash
+          ? `Settlement enviado por el servidor (${message.txHash}); esperando confirmación en Yaci.`
+          : "El escrow ya no está abierto en cadena; consultá los UTxOs de ambas wallets para confirmar el cierre.";
       } else if (message.type === "assigned") {
         queueReady = true;
         playerId = message.player;
@@ -681,15 +580,10 @@ function searchForMatch() {
         const wasDone = match?.done;
         match = { ...message.match, matchId: message.matchId, mode: message.mode, phase: message.phase || "combat", deadline: message.deadline || 0, appearance: message.appearance, walletAddresses: message.walletAddresses };
         if (match.matchId !== previousMatchId) {
-          publishedDeclaration = null;
-          submittedClaim = null;
           fundingStatus = null;
           fundingMessage = "";
           lastFundingPoll = 0;
-          claimResultButton.disabled = false;
-          claimResultButton.textContent = "Registrar claim en escrow";
-          publishResultButton.disabled = false;
-          publishResultButton.textContent = "Publicar declaración";
+          refundTimeoutButton.disabled = false;
           chainStatus.textContent = "";
           if (reconnectingMatch && match.appearance?.[playerId] && (match.mode === "casual" || match.phase === "preparation")) {
             appearanceSelector.setLoadout(match.appearance[playerId]);
@@ -711,10 +605,11 @@ function searchForMatch() {
         updatePhaseUI();
         const onchainMatch = match.mode === "onchain";
         onchainOperations.hidden = !match.done || !onchainMatch;
-        arenaWalletButton.hidden = !match.done || !onchainMatch || Boolean(authenticatedWallet);
+        arenaWalletButton.hidden = !match.done || !onchainMatch || Boolean(connectedWallet);
+        refundTimeoutButton.hidden = !match.done || !onchainMatch || !connectedWallet;
         chainStatus.hidden = !match.done || !onchainMatch;
         if (match.done && !wasDone && onchainMatch) {
-          chainStatus.textContent = "El resultado del combate no determina por sí solo la validez del claim. Los claims y la liquidación requieren un escrow financiado; el tribunal sigue deshabilitado.";
+          chainStatus.textContent = "Resultado oficial del servidor. La wallet operativa intenta pagar el premio y devolver las garantías; si falla, cualquiera puede pedir refund al vencer el plazo.";
         }
         if (match.done) {
           resumeToken = null;
@@ -734,7 +629,7 @@ function searchForMatch() {
         const connectionState = match.done ? "done" : ["funding", "cancelled", "preparation", "countdown"].includes(match.phase) ? "waiting" : "live";
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
         const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet local · ${connectedWallet.name} · no verificada` : "Invitado";
-        $("#match-message").textContent = match.done ? (onchainMatch ? "Resultado on-chain local · claims y settlement requieren el escrow financiado" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
+        $("#match-message").textContent = match.done ? (onchainMatch ? "Resultado oficial del servidor · settlement on-chain local" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
         if (match.done && !wasDone) hubUI.recordMatch(match, playerId);
         updateHud(match);
       } else if (message.type === "opponent.disconnected") {

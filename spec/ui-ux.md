@@ -39,9 +39,9 @@ La sala muestra una etapa enfocada a la vez, con un indicador persistente **Fond
 - **Preparación:** mostrar Equipamiento reutilizado, apariencia de ambos jugadores y tiempo restante; la UI refleja el bloqueo que comunica la sala.
 - **Cuenta regresiva:** vista de transición limpia; loadout bloqueado y sin acciones de wallet.
 - **Combate:** arena, HUD y controles sin paneles de depósito o equipamiento encima.
-- **Resultado:** primero resultado y resumen; después, tarjetas separadas para declaración de metadata, claim de escrow y liquidación. La declaración es opcional y no valida el combate. Claim y liquidación dependen del estado/plazos del escrow, que valida la operación; una respuesta de wallet o una transacción enviada no se presenta como confirmación en cadena. La UI no debe fingir que conoce la elegibilidad si no recibió el estado necesario.
+- **Resultado:** mostrar resultado oficial calculado por el servidor y el estado de settlement. No mostrar acciones de declaración ni claims de jugador. Si el servidor no liquida antes del timeout, permitir que cualquier wallet solicite el refund completo; una transacción enviada no se presenta como confirmada hasta observar la cadena.
 
-Las salas canceladas por vencimiento se muestran como un estado terminal de Fondos, no como combate. Las operaciones no se consideran pasos equivalentes: metadata, claim y liquidación se explican por separado. Mientras la interfaz no tenga una consulta de estado suficiente para precalcular la elegibilidad, deja explícita esa limitación y presenta los rechazos del validador como tales, sin anunciar falsamente que una operación está confirmada.
+Las salas canceladas por vencimiento se muestran como estado terminal de Fondos, no como combate. El settlement lo envía el servidor; el único paso manual de fondos tras la partida es el refund permissionless cuando vence el plazo. La interfaz muestra pendiente hasta observar confirmación en Yaci y explica que el operador decide el resultado porque no hay tribunal.
 
 ## Equipamiento: personaje e inventario
 
@@ -98,7 +98,7 @@ La entrada lleva a una vista propia **Próximamente** que distingue crear/diseñ
 La vista agrupa, con filtros claramente rotulados:
 
 - **Partidas:** fecha/hora local, modo, resultado reportado, duración y resumen de stocks/daño cuando el estado final los provea. El identificador de sala se puede mostrar como referencia, no como prueba criptográfica.
-- **Actividad on-chain:** solo operaciones relevantes que el cliente pueda sustentar con una respuesta real de la red, como hash de transacción y estado observado. Separar publicación de metadata, claim en escrow y liquidación; no presentarlos como equivalentes.
+- **Actividad on-chain:** mostrar solo operaciones con respuesta real de red (hash y estado observado); distinguir settlement enviado por servidor de refund solicitado por wallet y de su confirmación efectiva.
 
 ### Transparencia y persistencia
 

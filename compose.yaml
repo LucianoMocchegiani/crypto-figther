@@ -6,6 +6,7 @@ services:
       MAX_ROOMS: "32"
       ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
       ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
       PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn}"
     labels:
       - "traefik.enable=true"
@@ -35,8 +36,12 @@ services:
     depends_on:
       - yaci
     environment:
-      INDEXER_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
+      INDEXER_URL: "http://yaci:8080/api/v1"
       ESCROW_OBSERVER_PORT: "8090"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn}"
+      SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?set the public payment-key hash of the dedicated settlement wallet}"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
+      SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?set a dedicated local-Yaci settlement wallet mnemonic}"
     restart: unless-stopped
 
   yaci:

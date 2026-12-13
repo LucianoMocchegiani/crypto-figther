@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"crypto-fighter/game/combat"
-	cip30 "github.com/cardano-foundation/go-cip-30"
 	"github.com/gorilla/websocket"
 )
 
@@ -32,6 +30,7 @@ type message struct {
 	WalletAddresses *[2]string            `json:"walletAddresses,omitempty"`
 	Challenge       string                `json:"challenge,omitempty"`
 	Accepted        bool                  `json:"accepted,omitempty"`
+	TxHash          string                `json:"txHash,omitempty"`
 }
 
 type incomingMessage struct {
@@ -57,61 +56,6 @@ func readMessages(conn *websocket.Conn, done <-chan struct{}) <-chan incomingMes
 		}
 	}()
 	return messages
-}
-
-type walletIdentityRequest struct {
-	Type      string `json:"type"`
-	MatchID   string `json:"matchId"`
-	Signature string `json:"signature"`
-	Key       string `json:"key"`
-}
-
-func resultClaimMessage(matchID string, playerID int, match *combat.Match) ([]byte, error) {
-	if match == nil || !match.Done || (playerID != 0 && playerID != 1) || match.Result == nil {
-		return nil, errors.New("la partida no admite una declaración de wallet")
-	}
-	result := "draw"
-	if match.Result.Winner != nil {
-		if *match.Result.Winner != 0 && *match.Result.Winner != 1 {
-			return nil, errors.New("resultado de partida inválido")
-		}
-		result = "winner-" + strconv.Itoa(*match.Result.Winner)
-	}
-	return []byte("crypto-fighter/claim/v1|" + matchID + "|player-" + strconv.Itoa(playerID) + "|" + result), nil
-}
-
-func bindWalletKey(keys *[2]string, playerID int, keyHash string) error {
-	if playerID != 0 && playerID != 1 {
-		return errors.New("puesto de jugador inválido")
-	}
-	if keys[1-playerID] == keyHash {
-		return errors.New("cada puesto debe usar una clave de pago distinta")
-	}
-	if keys[playerID] != "" && keys[playerID] != keyHash {
-		return errors.New("este puesto ya está vinculado a otra wallet")
-	}
-	keys[playerID] = keyHash
-	return nil
-}
-
-func (r *room) verifyWalletIdentity(s *session, request walletIdentityRequest) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.mode != "onchain" {
-		return errors.New("las declaraciones de wallet solo están disponibles en partidas on-chain")
-	}
-	if s.id < 0 || s.id > 1 || r.closed || r.clients[s.id] != s || request.Type != "wallet.identity" || request.MatchID != r.matchID {
-		return errors.New("la prueba no corresponde a esta partida")
-	}
-	payload, err := resultClaimMessage(r.matchID, s.id, r.match)
-	if err != nil {
-		return err
-	}
-	result, err := cip30.Verify(cip30.DataSignature{Signature: request.Signature, Key: request.Key}, cip30.WithMessage(payload), cip30.WithEmbeddedAddress(), cip30.StrictAddress())
-	if err != nil || !result.Valid() || result.Address.MatchedVia != cip30.CredentialPayment || result.Address.Network != cip30.Testnet {
-		return errors.New("la firma CIP-30 no es válida para este puesto y resultado")
-	}
-	return bindWalletKey(&r.walletKeyHashes, s.id, hex.EncodeToString(result.KeyHash))
 }
 
 func (r *room) handleClientMessage(s *session, raw []byte) error {
@@ -142,24 +86,7 @@ func (r *room) handleClientMessage(s *session, raw []byte) error {
 		}
 		return r.setAppearance(s, request.Loadout)
 	}
-	if envelope.Type != "wallet.identity" {
-		return r.input(s.id, raw)
-	}
-	var request walletIdentityRequest
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&request); err != nil {
-		return err
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return errors.New("identity message must contain exactly one JSON value")
-	}
-	err := r.verifyWalletIdentity(s, request)
-	response := message{Type: "wallet.identity", Accepted: err == nil}
-	if err != nil {
-		response.Message = err.Error()
-	}
-	return s.send(response)
+	return r.input(s.id, raw)
 }
 
 func (r *room) runConnection(s *session, messages <-chan incomingMessage) {
@@ -239,10 +166,13 @@ func main() {
 	if game.platformTreasury == "" {
 		game.platformTreasury = platformTreasuryAddress
 	}
-	if observerURL := strings.TrimSpace(os.Getenv("ESCROW_OBSERVER_URL")); isLocalObserverURL(observerURL) && strings.HasPrefix(game.platformTreasury, "addr_test1") {
+	observerURL := strings.TrimSpace(os.Getenv("ESCROW_OBSERVER_URL"))
+	settlementToken := strings.TrimSpace(os.Getenv("SETTLEMENT_SERVICE_TOKEN"))
+	if localSettlementConfigured(observerURL, settlementToken, game.platformTreasury) {
 		game.fundingVerifier = localEscrowVerifier(observerURL)
+		game.settlementSubmitter = localSettlementSubmitter(observerURL, settlementToken)
 	} else {
-		log.Printf("on-chain funding disabled: a local observer and testnet treasury are required")
+		log.Printf("on-chain funding and settlement disabled: configure local Yaci, a testnet treasury, and a 32-character settlement token")
 	}
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

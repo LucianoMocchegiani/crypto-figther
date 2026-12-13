@@ -2,65 +2,103 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"crypto-fighter/game/combat"
 )
 
-func TestResultClaimMessageBindsMatchSeatAndOutcome(t *testing.T) {
+func TestMatchSettlementOutcomeRequiresFinalServerResult(t *testing.T) {
 	winner := 1
-	match := &combat.Match{Done: true, Result: &combat.Result{Winner: &winner}}
-	got, err := resultClaimMessage("match-id", 0, match)
-	if err != nil || string(got) != "crypto-fighter/claim/v1|match-id|player-0|winner-1" {
-		t.Fatalf("unexpected claim message %q (%v)", got, err)
+	for _, test := range []struct {
+		match *combat.Match
+		want  string
+		bad   bool
+	}{
+		{match: &combat.Match{Done: true, Result: &combat.Result{Winner: &winner}}, want: "winner-1"},
+		{match: &combat.Match{Done: true, Result: &combat.Result{}}, want: "draw"},
+		{match: &combat.Match{Done: false, Result: &combat.Result{Winner: &winner}}, bad: true},
+		{match: nil, bad: true},
+	} {
+		got, err := matchSettlementOutcome(test.match)
+		if (err != nil) != test.bad || (!test.bad && got != test.want) {
+			t.Fatalf("matchSettlementOutcome(%+v) = %q, %v; want %q, bad=%v", test.match, got, err, test.want, test.bad)
+		}
 	}
-	match.Result.Winner = nil
-	got, err = resultClaimMessage("match-id", 1, match)
-	if err != nil || string(got) != "crypto-fighter/claim/v1|match-id|player-1|draw" {
-		t.Fatalf("unexpected draw claim %q (%v)", got, err)
-	}
-}
-
-func TestBindWalletKeyRequiresDistinctStableKeys(t *testing.T) {
-	var keys [2]string
-	if err := bindWalletKey(&keys, 0, "wallet-a"); err != nil {
-		t.Fatal(err)
-	}
-	if err := bindWalletKey(&keys, 1, "wallet-a"); err == nil {
-		t.Fatal("the same payment key must not occupy both seats")
-	}
-	if err := bindWalletKey(&keys, 1, "wallet-b"); err != nil {
-		t.Fatal(err)
-	}
-	if err := bindWalletKey(&keys, 0, "wallet-c"); err == nil {
-		t.Fatal("a registered seat must not change its payment key")
+	invalidWinner := 2
+	if _, err := matchSettlementOutcome(&combat.Match{Done: true, Result: &combat.Result{Winner: &invalidWinner}}); err == nil {
+		t.Fatal("invalid winner must not be settled")
 	}
 }
 
-func TestWalletIdentityIsUnavailableInCasualRooms(t *testing.T) {
-	room := newRoom()
-	first, _ := room.join(nil, "")
-	_, _ = room.join(nil, "")
-	err := room.verifyWalletIdentity(first, walletIdentityRequest{Type: "wallet.identity", MatchID: room.matchID})
-	if err == nil || err.Error() != "las declaraciones de wallet solo están disponibles en partidas on-chain" {
-		t.Fatalf("casual room accepted a wallet declaration: %v", err)
+func TestSettlementConfigurationFailsClosedOutsideLocalYaci(t *testing.T) {
+	token := "01234567890123456789012345678901"
+	for _, test := range []struct {
+		observerURL string
+		token       string
+		treasury    string
+		want        bool
+	}{
+		{"http://escrow-observer:8090", token, platformTreasuryAddress, true},
+		{"https://public.example", token, platformTreasuryAddress, false},
+		{"http://escrow-observer:8090", "short", platformTreasuryAddress, false},
+		{"http://escrow-observer:8090", token, "addr1invalid", false},
+	} {
+		if got := localSettlementConfigured(test.observerURL, test.token, test.treasury); got != test.want {
+			t.Errorf("localSettlementConfigured(%q, token, %q) = %v; want %v", test.observerURL, test.treasury, got, test.want)
+		}
 	}
 }
 
-func TestWalletIdentityRejectsInvalidSignatureWithoutBindingKey(t *testing.T) {
-	room := newRoom()
-	first, _ := room.join(nil, "")
-	_, _ = room.join(nil, "")
-	winner := 1
+func waitForSettlementIdle(t *testing.T, room *room) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		room.mu.Lock()
+		inFlight := room.settlementInFlight
+		room.mu.Unlock()
+		if !inFlight {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("settlement request did not finish")
+}
+
+func TestRoomSettlementRetriesAndStopsAfterSuccess(t *testing.T) {
+	winner := 0
+	room := newRoomForMode("onchain")
+	room.matchID = "a-match-id"
 	room.match.Done = true
 	room.match.Result = &combat.Result{Winner: &winner}
-	request := walletIdentityRequest{Type: "wallet.identity", MatchID: room.matchID, Signature: "00", Key: "00"}
-	if err := room.verifyWalletIdentity(first, request); err == nil {
-		t.Fatal("malformed CIP-30 signatures must be rejected")
+	var calls atomic.Int32
+	submit := func(matchID, outcome string) (string, error) {
+		call := calls.Add(1)
+		if matchID != room.matchID || outcome != "winner-0" {
+			t.Errorf("unexpected settlement request: %s %s", matchID, outcome)
+		}
+		if call == 1 {
+			return "", errors.New("temporary")
+		}
+		return "tx-hash", nil
 	}
-	if room.walletKeyHashes != [2]string{} {
-		t.Fatalf("invalid signature changed bound keys: %v", room.walletKeyHashes)
+	start := time.Unix(1, 0)
+	room.trySettlement(submit, start)
+	waitForSettlementIdle(t, room)
+	room.trySettlement(submit, start.Add(14*time.Second))
+	if calls.Load() != 1 {
+		t.Fatalf("retry happened too early: %d calls", calls.Load())
+	}
+	room.trySettlement(submit, start.Add(15*time.Second))
+	waitForSettlementIdle(t, room)
+	room.trySettlement(submit, start.Add(time.Minute))
+	room.mu.Lock()
+	done := room.settlementDone
+	room.mu.Unlock()
+	if calls.Load() != 2 || !done {
+		t.Fatalf("settlement should stop after success: calls=%d done=%v", calls.Load(), done)
 	}
 }
 
