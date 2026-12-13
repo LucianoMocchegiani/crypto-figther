@@ -78,6 +78,73 @@ func TestHitKnockbackStartsMovingNextTick(t *testing.T) {
 	}
 }
 
+func TestLightHitAllowsOneFollowupDuringComboWindow(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 300
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i <= startup; i++ {
+		m.Step([2]Input{})
+	}
+	if m.Players[1].Damage != damagePerHit || m.Players[0].comboStep != 1 || m.Players[1].vy != jumpSpeed/2 {
+		t.Fatal("a confirmed light should open a combo window and apply normal hit launch")
+	}
+	m.Step([2]Input{{Light: true}, {}})
+	if m.Players[0].attackStarted != m.Tick-1 || m.Players[0].comboStep != 2 {
+		t.Fatal("follow-up light did not cancel recovery")
+	}
+	for i := 0; i < startup; i++ {
+		m.Step([2]Input{})
+	}
+	if m.Players[1].Damage != damagePerHit*2 || m.Players[1].vy != jumpSpeed {
+		t.Fatalf("launcher follow-up did not connect: damage=%d vy=%d", m.Players[1].Damage, m.Players[1].vy)
+	}
+	m.Step([2]Input{{Light: true}, {}})
+	if m.Players[0].attackStarted != startup+1 || m.Players[0].comboStep != 2 {
+		t.Fatal("the follow-up must not open a third attack")
+	}
+}
+
+func TestLightComboNeedsAHitAndCanBeEscapedWithDefense(t *testing.T) {
+	m := NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 3_000
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i <= startup; i++ {
+		m.Step([2]Input{})
+	}
+	m.Step([2]Input{{Light: true}, {}})
+	if m.Players[0].attackStarted != 0 {
+		t.Fatal("a whiff must not allow a recovery cancel")
+	}
+
+	m = NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 300
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i <= startup; i++ {
+		m.Step([2]Input{})
+	}
+	for i := 0; i < lightComboWindow; i++ {
+		m.Step([2]Input{})
+	}
+	m.Step([2]Input{{Light: true}, {}})
+	if m.Players[0].attackStarted != 0 {
+		t.Fatal("the combo input must expire after five ticks")
+	}
+
+	m = NewMatch(0)
+	m.Players[0].X, m.Players[1].X = 0, 300
+	m.Step([2]Input{{Light: true}, {}})
+	for i := 1; i <= startup; i++ {
+		m.Step([2]Input{})
+	}
+	m.Step([2]Input{{Light: true}, {Defense: true}})
+	for i := 0; i < startup; i++ {
+		m.Step([2]Input{})
+	}
+	if m.Players[1].Damage != damagePerHit {
+		t.Fatal("defense should escape the combo follow-up")
+	}
+}
+
 func TestHeavyAttackChargesAndReleasesWithScaledDamage(t *testing.T) {
 	m := NewMatch(0)
 	m.Players[0].X, m.Players[1].X = 0, 1_000
@@ -97,7 +164,7 @@ func TestHeavyAttackChargesAndReleasesWithScaledDamage(t *testing.T) {
 	if m.Players[1].Damage != heavyBaseDamage+2 {
 		t.Fatalf("charged heavy dealt %d damage", m.Players[1].Damage)
 	}
-	if want := knockback + m.Players[1].Damage*knockbackPerDamage + 12; m.Players[1].vx != want {
+	if want := heavyKnockback + m.Players[1].Damage*knockbackPerDamage + 24*heavyChargeKnockback; m.Players[1].vx != want {
 		t.Fatalf("charged heavy pushed with %d, want %d", m.Players[1].vx, want)
 	}
 }
@@ -132,8 +199,36 @@ func TestChargedHeavyAddsChargeToKnockback(t *testing.T) {
 		}
 		return m.Players[1].vx
 	}
-	if got, want := knockbackAtCharge(24)-knockbackAtCharge(0), 24/12*knockbackPerDamage+24/2; got != want {
+	if got, want := knockbackAtCharge(24)-knockbackAtCharge(0), 24/12*knockbackPerDamage+24*heavyChargeKnockback; got != want {
 		t.Fatalf("24 ticks of charge should add %d knockback, got %d", want, got)
+	}
+	if got, want := knockbackAtCharge(maxCharge)-knockbackAtCharge(0), maxCharge/12*knockbackPerDamage+maxCharge*heavyChargeKnockback; got != want {
+		t.Fatalf("full charge should add %d knockback, got %d", want, got)
+	}
+	light := NewMatch(0)
+	light.Players[0].X, light.Players[1].X = 0, 300
+	light.Step([2]Input{{Light: true}, {}})
+	for i := 0; i <= startup; i++ {
+		light.Step([2]Input{})
+	}
+	if got := knockbackAtCharge(maxCharge); got <= light.Players[1].vx*5 {
+		t.Fatalf("full charged heavy should push far more than a light: heavy=%d light=%d", got, light.Players[1].vx)
+	}
+}
+
+func TestMoreDamageMakesTargetMoreVulnerableToKnockback(t *testing.T) {
+	knockbackAtDamage := func(damage int) int {
+		m := NewMatch(0)
+		m.Players[0].X, m.Players[1].X = 0, 300
+		m.Players[1].Damage = damage
+		m.Step([2]Input{{Light: true}, {}})
+		for i := 0; i <= startup; i++ {
+			m.Step([2]Input{})
+		}
+		return m.Players[1].vx
+	}
+	if got, want := knockbackAtDamage(20)-knockbackAtDamage(0), 20*knockbackPerDamage; got != want {
+		t.Fatalf("20 accumulated damage should add %d knockback, got %d", want, got)
 	}
 }
 
@@ -163,6 +258,16 @@ func TestTakingHitCancelsHeavyCharge(t *testing.T) {
 	}
 }
 
+func TestWalkingOffUpperPlatformStartsFalling(t *testing.T) {
+	m := NewMatch(0)
+	p := &m.Players[0]
+	p.X, p.Y, p.Grounded = upperMaxX-runSpeed/2, upperY, true
+	m.Step([2]Input{{Move: 1}})
+	if p.Grounded || p.Y >= upperY {
+		t.Fatalf("walking off the upper platform should start falling: %+v", p)
+	}
+}
+
 func TestGroundDownCrouchesButAirDownFastFalls(t *testing.T) {
 	m := NewMatch(0)
 	m.Step([2]Input{{Down: true}, {}})
@@ -172,6 +277,21 @@ func TestGroundDownCrouchesButAirDownFastFalls(t *testing.T) {
 	m.Step([2]Input{{Jump: true}, {}})
 	if m.Players[0].Crouching {
 		t.Fatal("airborne player should not remain crouched")
+	}
+}
+
+func TestLowerBlastZoneAllowsRecoveryUntilBelowMinusTenThousand(t *testing.T) {
+	m := NewMatch(0)
+	p := &m.Players[0]
+	p.Y, p.Grounded = blastY, true
+	m.Step([2]Input{})
+	if p.Stocks != 3 {
+		t.Fatal("standing on the lower blast-zone limit must not cause a KO")
+	}
+	p.Y = blastY - 1
+	m.Step([2]Input{})
+	if m.Players[0].Stocks != 2 {
+		t.Fatal("crossing below the lower blast-zone limit must cause a KO")
 	}
 }
 

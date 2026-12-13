@@ -15,7 +15,7 @@ En escritorio, el hub muestra una navegación persistente con estas vistas, en e
 1. **Jugar** — vista principal; contiene el lobby actual y permite elegir modo, wallet cuando corresponda y buscar partida.
 2. **Equipamiento** — personaje, slots e inventario en una sola vista.
 3. **Mercado** — vista informativa marcada **Próximamente**.
-4. **Préstamos** — simulador local de laboratorio con ADA como colateral y stablecoin ficticia prestada.
+4. **Préstamos** — lista de ofertas financiadas de Preprod (solo lectura) y simulador local con activos ficticios.
 5. **Crear artefacto** — vista informativa marcada **Próximamente**.
 6. **Actividad** — historial local de partidas y, cuando haya datos comprobables, actividad on-chain relacionada.
 7. **Ayuda** — controles, reglas esenciales, estados del prototipo y preguntas frecuentes.
@@ -35,13 +35,13 @@ El cambio de sección no debe cerrar una búsqueda activa, abandonar una sala, c
 
 La sala muestra una etapa enfocada a la vez, con un indicador persistente **Fondos → Preparación → Combate → Resultado**. El servidor determina la fase; el reloj de cliente solo presenta el deadline recibido, nunca autoriza el avance.
 
-- **Fondos:** mostrar el estado observado en Yaci para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
+- **Fondos:** mostrar el estado observado en Preprod para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
 - **Preparación:** mostrar Equipamiento reutilizado, apariencia de ambos jugadores y tiempo restante; la UI refleja el bloqueo que comunica la sala.
 - **Cuenta regresiva:** vista de transición limpia; loadout bloqueado y sin acciones de wallet.
 - **Combate:** arena, HUD y controles sin paneles de depósito o equipamiento encima.
-- **Resultado:** primero resultado y resumen; después, tarjetas separadas para declaración de metadata, claim de escrow y liquidación. La declaración es opcional y no valida el combate. Claim y liquidación dependen del estado/plazos del escrow, que valida la operación; una respuesta de wallet o una transacción enviada no se presenta como confirmación en cadena. La UI no debe fingir que conoce la elegibilidad si no recibió el estado necesario.
+- **Resultado:** mostrar resultado oficial calculado por el servidor y el estado de settlement. No mostrar acciones de declaración ni claims de jugador. Si el servidor no liquida antes del timeout, permitir que cualquier wallet solicite el refund completo; una transacción enviada no se presenta como confirmada hasta observar la cadena.
 
-Las salas canceladas por vencimiento se muestran como un estado terminal de Fondos, no como combate. Las operaciones no se consideran pasos equivalentes: metadata, claim y liquidación se explican por separado. Mientras la interfaz no tenga una consulta de estado suficiente para precalcular la elegibilidad, deja explícita esa limitación y presenta los rechazos del validador como tales, sin anunciar falsamente que una operación está confirmada.
+Las salas canceladas por vencimiento se muestran como estado terminal de Fondos, no como combate. El settlement lo envía el servidor; el único paso manual de fondos tras la partida es el refund permissionless cuando vence el plazo. La interfaz muestra pendiente hasta observar confirmación en Preprod y explica que el operador decide el resultado porque no hay tribunal.
 
 ## Equipamiento: personaje e inventario
 
@@ -64,6 +64,7 @@ La vista es un vestidor, inspirado en la interacción de juegos de combate y no 
 - **Joyería:** un objeto a la vez, compatible con anillo, collar u otra joya catalogada. No se combinan varias joyas.
 - Los presets visuales **Masculino** y **Femenino** siguen siendo una elección de presentación del avatar, no una identidad del jugador ni una diferencia de combate.
 - El equipamiento visual nunca cambia tamaño, hitboxes, velocidad, controles, daño o legibilidad de ataques. Un arma con efecto de combate solo se habilita después de definir e implementar esas reglas, no por aparecer en el inventario.
+- Los ataques muestran un arco de espada y una pose que distinguen ligero/pesado, dirección y suelo/aire usando el estado autoritativo; la carga del pesado intensifica la señal visual, sin alterar las reglas de combate. Con movimiento reducido, el golpe sigue siendo legible sin pulsos ni oscilaciones.
 
 ### Interacción accesible y estados
 
@@ -80,11 +81,13 @@ La primera iteración de esta UI puede mostrar solo objetos gratuitos del catál
 
 La entrada del menú lleva a una vista propia, no a una página vacía ni a un mercado simulado. Por ahora muestra una tarjeta **Próximamente**, una explicación breve de que se está definiendo el catálogo y un enlace de regreso a Equipamiento/Jugar. No muestra precios, listados, saldos, botones de compra activos ni mensajes que impliquen transacciones disponibles.
 
-## Préstamos — simulación local
+## Préstamos — ofertas Preprod y simulación local
 
-La vista conecta el formulario del hub con `simulation/loans.mjs`; los saldos viven solo en memoria de la pestaña y se descartan al recargar. Permite probar apertura con máximo de 40% LTV proyectado (incluye interés del plazo), repago parcial o total y liquidación con cotización ADA/stablecoin editable. La liquidación parcial se habilita desde 60% LTV, apunta a 50% y cubre como máximo la mitad de la deuda por operación; la total, desde 75% o tras 24 horas de gracia. El incentivo de laboratorio es 10% en ADA. Expone deuda estimada, colateral y LTV; los errores (incluidos exceso de LTV, umbral no alcanzado o precio vencido) se muestran en un estado accesible.
+La vista consulta ofertas financiadas desde la dirección de lending configurada para Preprod y solo muestra UTxOs no vencidos que contienen al menos el principal en la unidad estable configurada. Presenta prestamista abreviado, principal, devolución total, vencimiento y referencia de transacción; la lista es pública y requiere configurar `VITE_LENDING_SCRIPT_ADDRESS` y `VITE_LENDING_STABLE_UNIT`. La conexión opcional reutiliza el diálogo CIP-30 del juego. CIP-30 informa un identificador genérico de testnet y no prueba que la wallet esté en Preprod. **Tomar oferta permanece bloqueado**: no se construye, firma ni envía una transacción de préstamo.
 
-El interés ingresado es una tasa simple para el plazo completo (máximo 100%); el plazo de la demo es de 1–365 días. El precio y su antigüedad son simulados. No hay wallet, financiación, pago real, oráculo conectado, Yaci integrado ni NFTs. La vista y sus cantidades no constituyen oferta financiera y no deben presentarse como fondos o transacciones verificadas.
+El simulador local separado conecta su formulario con `simulation/loans.mjs`; sus saldos viven solo en memoria y se descartan al recargar. Permite probar apertura con máximo de 40% LTV proyectado (incluye interés del plazo), repago parcial o total y liquidación con cotización ADA/stablecoin editable. La liquidación parcial se habilita desde 60% LTV, apunta a 50% y cubre como máximo la mitad de la deuda por operación; la total, desde 75% o tras 24 horas de gracia. El incentivo de laboratorio es 10% en ADA. Expone deuda estimada, colateral y LTV; los errores (incluidos exceso de LTV, umbral no alcanzado o precio vencido) se muestran en un estado accesible.
+
+El interés ingresado es una tasa simple para el plazo completo (máximo 100%); el plazo de la demo es de 1–365 días. El precio y su antigüedad son simulados. El simulador no usa wallet, financiación, pagos reales, oráculo, Yaci ni NFTs. La lista Preprod es de solo lectura; ninguna de las dos vistas constituye una oferta financiera ni debe presentar saldos o transacciones como verificados si no se observaron en la cadena.
 
 ## Crear artefacto — Próximamente
 
@@ -97,7 +100,7 @@ La entrada lleva a una vista propia **Próximamente** que distingue crear/diseñ
 La vista agrupa, con filtros claramente rotulados:
 
 - **Partidas:** fecha/hora local, modo, resultado reportado, duración y resumen de stocks/daño cuando el estado final los provea. El identificador de sala se puede mostrar como referencia, no como prueba criptográfica.
-- **Actividad on-chain:** solo operaciones relevantes que el cliente pueda sustentar con una respuesta real de la red, como hash de transacción y estado observado. Separar publicación de metadata, claim en escrow y liquidación; no presentarlos como equivalentes.
+- **Actividad on-chain:** mostrar solo operaciones con respuesta real de red (hash y estado observado); distinguir settlement enviado por servidor de refund solicitado por wallet y de su confirmación efectiva.
 
 ### Transparencia y persistencia
 
@@ -149,4 +152,4 @@ El combate actual requiere teclado; la navegación del hub sí debe funcionar co
 5. Ayuda documenta las teclas implementadas y describe correctamente límites y estado del juego.
 6. Actividad distingue registros locales/reportados de operaciones confirmadas; no inventa transacciones, resultados ni sincronización.
 7. La navegación conserva estados activos y pasa revisión de teclado, lector de pantalla, móvil y movimiento reducido.
-8. Préstamos está etiquetado como simulación local, ejecuta apertura/repago/liquidación con el simulador existente y no inicia conexiones de wallet ni transacciones.
+8. Préstamos muestra ofertas financiadas de Preprod en solo lectura, reusa el diálogo CIP-30 del juego y mantiene separado el simulador local; no inicia transacciones ni habilita tomar ofertas mientras sigan pendientes la autenticación del precio y la cofirma del publisher.

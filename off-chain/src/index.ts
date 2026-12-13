@@ -9,5 +9,7 @@
 // bundle.
 export * from "./contract.js";
 export * from "./match-escrow.js";
+export * from "./lending.js";
+export * from "./loan-price.js";
 export * from "./settings.js";
 export * from "./yaci-provider.js";

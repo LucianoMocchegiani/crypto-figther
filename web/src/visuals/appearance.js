@@ -20,8 +20,17 @@ export const WARDROBE = Object.freeze({
   ]),
   accessory: Object.freeze([
     Object.freeze({ id: "cape", label: "Capa" }),
+    Object.freeze({ id: "wings", label: "Alas" }),
     Object.freeze({ id: "pauldron", label: "Hombrera" }),
     Object.freeze({ id: null, label: "Sin accesorio" }),
+  ]),
+  weapon: Object.freeze([
+    Object.freeze({ id: "sunblade", label: "Espada solar" }),
+    Object.freeze({ id: null, label: "Arma base" }),
+  ]),
+  jewelry: Object.freeze([
+    Object.freeze({ id: "moon-pendant", label: "Colgante lunar" }),
+    Object.freeze({ id: null, label: "Sin joyería" }),
   ]),
 });
 
@@ -32,6 +41,8 @@ export const DEFAULT_LOADOUT = Object.freeze({
   torso: "tunic",
   legs: "pants",
   accessory: "cape",
+  weapon: null,
+  jewelry: null,
 });
 
 const STORAGE_KEY = "crypto-fighter.appearance";

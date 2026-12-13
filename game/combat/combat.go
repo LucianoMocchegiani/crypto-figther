@@ -2,35 +2,38 @@ package combat
 
 // Package combat contains the deterministic, transport-independent combat rules.
 const (
-	TicksPerSecond      = 60
-	MatchTicks          = 10_800
-	mainMinX            = -6_000
-	mainMaxX            = 6_000
-	upperMinX           = -1_000
-	upperMaxX           = 1_000
-	upperY              = 2_000
-	blastX              = 10_000
-	blastY              = -5_000
-	runSpeed            = 240
-	gravity             = 12
-	fastFallGravity     = 24
-	jumpSpeed           = 300
-	defenseSpeed        = 300
-	defenseTicks        = 4
-	defenseCooldown     = 30
-	startup             = 3
-	active              = 2
-	recovery            = 5
-	heavyStartup        = 6
-	heavyActive         = 2
-	heavyRecovery       = 10
-	maxCharge           = 60
-	heavyBaseDamage     = 14
-	damagePerHit        = 10
-	hitstunTicks        = 6
-	knockback           = 120
-	knockbackPerDamage  = 5
-	respawnInvulnerable = 30
+	TicksPerSecond       = 60
+	MatchTicks           = 10_800
+	mainMinX             = -6_000
+	mainMaxX             = 6_000
+	upperMinX            = -1_000
+	upperMaxX            = 1_000
+	upperY               = 2_000
+	blastX               = 10_000
+	blastY               = -10_000
+	runSpeed             = 225
+	gravity              = 12
+	fastFallGravity      = 24
+	jumpSpeed            = 300
+	defenseSpeed         = 300
+	defenseTicks         = 4
+	defenseCooldown      = 30
+	startup              = 3
+	active               = 2
+	recovery             = 5
+	heavyStartup         = 6
+	heavyActive          = 2
+	heavyRecovery        = 10
+	maxCharge            = 60
+	heavyBaseDamage      = 14
+	damagePerHit         = 10
+	hitstunTicks         = 6
+	lightComboWindow     = 5
+	lightKnockback       = 20
+	heavyKnockback       = 300
+	heavyChargeKnockback = 8
+	knockbackPerDamage   = 5
+	respawnInvulnerable  = 30
 )
 
 type Input struct {
@@ -92,36 +95,38 @@ type Result struct {
 }
 
 type Player struct {
-	ID             int    `json:"id"`
-	X              int    `json:"x"`
-	Y              int    `json:"y"`
-	Facing         int    `json:"facing"`
-	Grounded       bool   `json:"grounded"`
-	Jumps          int    `json:"jumps"`
-	Stocks         int    `json:"stocks"`
-	Damage         int    `json:"damage"`
-	Defending      bool   `json:"defending"`
-	Crouching      bool   `json:"crouching"`
-	Charging       bool   `json:"charging"`
-	Charge         int    `json:"charge"`
-	Attack         string `json:"attack"`
-	AttackVariant  string `json:"attackVariant,omitempty"`
-	AttackTick     int    `json:"attackTick"`
-	attackStarted  int
-	attackFacing   int
-	attackHit      bool
-	attackDamage   int
-	heavyChargeAt  int
-	defenseUntil   int
-	defenseReadyAt int
-	hitstunUntil   int
-	invulnerableTo int
-	heldJump       bool
-	heldDefense    bool
-	heldLight      bool
-	heldHeavy      bool
-	vx             int
-	vy             int
+	ID               int    `json:"id"`
+	X                int    `json:"x"`
+	Y                int    `json:"y"`
+	Facing           int    `json:"facing"`
+	Grounded         bool   `json:"grounded"`
+	Jumps            int    `json:"jumps"`
+	Stocks           int    `json:"stocks"`
+	Damage           int    `json:"damage"`
+	Defending        bool   `json:"defending"`
+	Crouching        bool   `json:"crouching"`
+	Charging         bool   `json:"charging"`
+	Charge           int    `json:"charge"`
+	Attack           string `json:"attack"`
+	AttackVariant    string `json:"attackVariant,omitempty"`
+	AttackTick       int    `json:"attackTick"`
+	attackStarted    int
+	attackFacing     int
+	attackHit        bool
+	attackDamage     int
+	heavyChargeAt    int
+	defenseUntil     int
+	defenseReadyAt   int
+	hitstunUntil     int
+	invulnerableTo   int
+	heldJump         bool
+	heldDefense      bool
+	heldLight        bool
+	heldHeavy        bool
+	comboStep        int
+	comboWindowUntil int
+	vx               int
+	vy               int
 }
 
 type Match struct {
@@ -182,7 +187,7 @@ func (m *Match) Step(inputs [2]Input) {
 		if in.Defense && !p.heldDefense && t >= p.defenseReadyAt && !p.inDefense(t) {
 			p.attackStarted, p.attackHit, p.hitstunUntil = -1, false, t
 			p.Attack, p.AttackVariant, p.AttackTick, p.Charging, p.Charge = "", "", 0, false, 0
-			p.heavyChargeAt = -1
+			p.heavyChargeAt, p.comboStep, p.comboWindowUntil = -1, 0, 0
 			p.defenseUntil, p.defenseReadyAt = t+defenseTicks, t+defenseCooldown
 			p.vx = p.Facing * defenseSpeed
 			if !p.Grounded {
@@ -192,6 +197,10 @@ func (m *Match) Step(inputs [2]Input) {
 	}
 	for i := range m.Players {
 		p, in := &m.Players[i], inputs[i]
+		if p.comboStep == 1 && t >= p.comboWindowUntil {
+			p.comboStep = 0
+		}
+		comboInput := p.comboStep == 1 && p.Attack == "light" && t < p.comboWindowUntil && !p.Charging && !p.inDefense(t) && t >= p.hitstunUntil && in.Light && !p.heldLight
 		if canAct(*p, t) && in.Jump && !p.heldJump && p.Jumps > 0 {
 			p.Jumps--
 			p.Grounded, p.vy = false, jumpSpeed
@@ -205,12 +214,15 @@ func (m *Match) Step(inputs [2]Input) {
 			} else {
 				p.Charge = min(t-p.heavyChargeAt, maxCharge)
 			}
+		} else if comboInput {
+			startAttack(p, "light", in, t)
+			p.attackDamage, p.comboStep = damagePerHit, 2
 		} else if canAct(*p, t) {
 			if in.Heavy && !p.heldHeavy {
 				p.Charging, p.heavyChargeAt, p.Charge = true, t, 0
 			} else if in.Light && !p.heldLight {
 				startAttack(p, "light", in, t)
-				p.attackDamage = damagePerHit
+				p.attackDamage, p.comboStep = damagePerHit, 0
 			}
 		}
 	}
@@ -226,6 +238,7 @@ func (m *Match) Step(inputs [2]Input) {
 			p.AttackTick = t - p.attackStarted
 			if p.AttackTick >= attackDuration(*p) {
 				p.Attack, p.AttackVariant, p.AttackTick, p.Charge = "", "", 0, 0
+				p.comboStep, p.comboWindowUntil = 0, 0
 			}
 		}
 	}
@@ -246,11 +259,15 @@ func (m *Match) movePlayer(p *Player, in Input, t int) {
 	} else if t >= p.hitstunUntil && !defending {
 		p.vx = 0
 	}
-	if p.Grounded && (p.X < mainMinX || p.X > mainMaxX) {
-		p.Grounded = false
-	}
 	oldY := p.Y
 	p.X += p.vx
+	minX, maxX := mainMinX, mainMaxX
+	if p.Y == upperY {
+		minX, maxX = upperMinX, upperMaxX
+	}
+	if p.Grounded && (p.X < minX || p.X > maxX) {
+		p.Grounded = false
+	}
 	if !p.Grounded {
 		if in.Down {
 			p.vy -= fastFallGravity
@@ -271,7 +288,7 @@ func (m *Match) movePlayer(p *Player, in Input, t int) {
 }
 
 func (m *Match) resolveHits(t int) {
-	hits := [2]bool{}
+	hits, launchers := [2]bool{}, [2]bool{}
 	for i := range m.Players {
 		a, target := m.Players[i], m.Players[1-i]
 		elapsed := t - a.attackStarted
@@ -283,6 +300,7 @@ func (m *Match) resolveHits(t int) {
 			continue
 		}
 		hits[i] = true
+		launchers[i] = a.Attack == "light" && a.comboStep == 2
 	}
 	for i, hit := range hits {
 		if !hit {
@@ -290,19 +308,28 @@ func (m *Match) resolveHits(t int) {
 		}
 		a, target := &m.Players[i], &m.Players[1-i]
 		a.attackHit = true
+		if a.Attack == "light" && a.comboStep == 0 {
+			a.comboStep, a.comboWindowUntil = 1, t+1+lightComboWindow
+		}
 		damage := a.attackDamage
 		if damage == 0 {
 			damage = damagePerHit
 		}
 		target.Damage += damage
 		target.Charging, target.Charge, target.heavyChargeAt = false, 0, -1
+		target.comboStep, target.comboWindowUntil = 0, 0
 		target.hitstunUntil = t + 1 + hitstunTicks
-		push := knockback + target.Damage*knockbackPerDamage
+		baseKnockback := lightKnockback
 		if a.Attack == "heavy" {
-			push += a.Charge / 2
+			baseKnockback = heavyKnockback + a.Charge*heavyChargeKnockback
 		}
+		push := baseKnockback + target.Damage*knockbackPerDamage
 		target.vx = a.attackFacing * push
-		target.vy, target.Grounded = jumpSpeed/2, false
+		launchSpeed := jumpSpeed / 2
+		if launchers[i] {
+			launchSpeed = jumpSpeed
+		}
+		target.vy, target.Grounded = launchSpeed, false
 	}
 }
 

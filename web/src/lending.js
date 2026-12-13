@@ -1,4 +1,5 @@
 import { LOAN_RULES, liquidateLoan, loanDebt, openLoan, repayLoan } from "../../simulation/loans.mjs";
+import { fetchPreprodLoanOffers } from "./onchain.js";
 
 export function parseUnits(value, precision = 6) {
   if (typeof value !== "string" || !Number.isInteger(precision) || precision < 0 || precision > 18) throw new TypeError("invalid amount");
@@ -15,13 +16,75 @@ export function formatUnits(value, precision = 6) {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
-export function createLendingUI(root) {
+const shortAddress = (address) => `${address.slice(0, 12)}…${address.slice(-8)}`;
+
+function renderOffers(list, offers) {
+  list.replaceChildren();
+  if (!offers.length) {
+    const empty = document.createElement("p");
+    empty.className = "activity-empty";
+    empty.textContent = "No se encontraron ofertas vigentes en Cardano Preprod.";
+    list.append(empty);
+    return;
+  }
+  for (const { lender, principal, repayment, dueAt, utxo } of offers) {
+    const card = document.createElement("article");
+    card.className = "loan-offer";
+    const title = document.createElement("h3");
+    title.textContent = `Prestamista ${shortAddress(lender)}`;
+    const terms = document.createElement("p");
+    terms.textContent = `${formatUnits(principal)} stablecoin · devolución total ${formatUnits(repayment)} stablecoin`;
+    const expiry = document.createElement("p");
+    expiry.textContent = `Vence ${new Date(dueAt).toLocaleString()} · tx ${shortAddress(utxo.input.txHash)}`;
+    const take = document.createElement("button");
+    take.type = "button";
+    take.className = "text-button";
+    take.disabled = true;
+    take.textContent = "Tomar oferta · bloqueado";
+    take.title = "La apertura sigue requiriendo una firma de publisher y el precio no está autenticado en cadena.";
+    card.append(title, terms, expiry, take);
+    list.append(card);
+  }
+}
+
+export function createLendingUI(root, { getWallet = () => null, onConnectWallet = () => {}, loadOffers = fetchPreprodLoanOffers } = {}) {
   const form = root.querySelector("#loan-open-form");
   const priceInput = root.querySelector("#loan-price");
   const priceAgeInput = root.querySelector("#loan-price-age");
   const repaymentInput = root.querySelector("#loan-repayment");
   const message = root.querySelector("#loan-message");
+  const offerList = root.querySelector("#loan-offers");
+  const offersStatus = root.querySelector("#loan-offers-status");
+  const walletStatus = root.querySelector("#loan-wallet-status");
+  const connectButton = root.querySelector("#loan-wallet-connect");
+  const refreshButton = root.querySelector("#loan-refresh-offers");
   let loan = null;
+
+  const syncWallet = () => {
+    const wallet = getWallet();
+    connectButton.textContent = wallet ? `${wallet.name} conectada` : "Conectar wallet existente";
+    connectButton.disabled = Boolean(wallet);
+    walletStatus.textContent = !wallet
+      ? "La lista es pública; conectá la misma wallet CIP-30 del juego para preparar futuras acciones."
+      : wallet.networkId === 0
+        ? `${wallet.name} conectada. CIP-30 informa testnet, pero no distingue Preprod, Preview ni Yaci.`
+        : `${wallet.name} está en mainnet; el mercado solo lee Preprod.`;
+  };
+
+  const refreshOffers = async () => {
+    refreshButton.disabled = true;
+    offersStatus.textContent = "Consultando ofertas en Cardano Preprod…";
+    try {
+      const offers = await loadOffers();
+      renderOffers(offerList, offers);
+      offersStatus.textContent = `${offers.length} oferta${offers.length === 1 ? "" : "s"} vigente${offers.length === 1 ? "" : "s"} en Preprod.`;
+    } catch (error) {
+      offerList.replaceChildren();
+      offersStatus.textContent = `No se pudieron consultar ofertas: ${error.message}`;
+    } finally {
+      refreshButton.disabled = false;
+    }
+  };
 
   const quote = (now) => {
     const ageMinutes = Number(priceAgeInput.value);
@@ -33,7 +96,7 @@ export function createLendingUI(root) {
     const open = loan?.status === "open";
     const now = Math.floor(Date.now() / 1000);
     const debt = open ? loanDebt(loan, now) : 0n;
-    root.querySelector("#loan-state").textContent = loan ? loan.status === "open" ? "Abierto · local" : loan.status === "repaid" ? "Pagado · local" : "Liquidado · local" : "Sin préstamo";
+    root.querySelector("#loan-state").textContent = loan ? loan.status === "open" ? "Abierto · simulación" : loan.status === "repaid" ? "Pagado · simulación" : "Liquidado · simulación" : "Sin préstamo";
     root.querySelector("#loan-debt").textContent = open ? `${formatUnits(debt)} stablecoin` : "—";
     root.querySelector("#loan-collateral").textContent = open ? `${formatUnits(loan.collateralLovelace)} ADA` : "—";
     let ltv = "—";
@@ -50,6 +113,8 @@ export function createLendingUI(root) {
     root.querySelector("#loan-liquidate").disabled = !open;
   };
 
+  connectButton.addEventListener("click", onConnectWallet);
+  refreshButton.addEventListener("click", () => { void refreshOffers(); });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     try {
@@ -68,7 +133,7 @@ export function createLendingUI(root) {
         now,
         price: quote(now),
       });
-      message.textContent = "Préstamo creado solo en memoria. ADA y stablecoin son valores ficticios; nada se envió a una wallet.";
+      message.textContent = "Préstamo simulado. Los valores son ilustrativos; no se enviaron activos ni transacciones.";
     } catch (error) {
       message.textContent = `No se pudo abrir: ${error.message}`;
     }
@@ -78,7 +143,7 @@ export function createLendingUI(root) {
   root.querySelector("#loan-repay").addEventListener("click", () => {
     try {
       const result = repayLoan(loan, parseUnits(repaymentInput.value), Math.floor(Date.now() / 1000));
-      message.textContent = result.status === "repaid" ? `Préstamo pagado. Se devolverían ${formatUnits(result.adaReturned)} ADA en el modelo.` : `Pago simulado: ${formatUnits(result.stablePaid)} stablecoin; deuda restante ${formatUnits(result.debtRemaining)}.`;
+      message.textContent = result.status === "repaid" ? `Simulación completada. Se devolverían ${formatUnits(result.adaReturned)} ADA.` : `Pago simulado: ${formatUnits(result.stablePaid)} stablecoin; deuda restante ${formatUnits(result.debtRemaining)}.`;
     } catch (error) { message.textContent = `No se pudo pagar: ${error.message}`; }
     render();
   });
@@ -87,7 +152,7 @@ export function createLendingUI(root) {
     try {
       const now = Math.floor(Date.now() / 1000);
       const result = repayLoan(loan, loanDebt(loan, now), now);
-      message.textContent = `Préstamo pagado. Se devolverían ${formatUnits(result.adaReturned)} ADA en el modelo.`;
+      message.textContent = `Simulación completada. Se devolverían ${formatUnits(result.adaReturned)} ADA.`;
     } catch (error) { message.textContent = `No se pudo pagar: ${error.message}`; }
     render();
   });
@@ -97,12 +162,13 @@ export function createLendingUI(root) {
       const now = Math.floor(Date.now() / 1000);
       const result = liquidateLoan(loan, { price: quote(now), now });
       message.textContent = result.kind === "partial"
-        ? `Liquidación parcial simulada: el liquidador pagaría ${formatUnits(result.stablePaid)} stablecoin y recibiría ${formatUnits(result.adaToLiquidator)} ADA.`
-        : `Liquidación total simulada: ${formatUnits(result.stablePaid)} stablecoin recuperada; ${formatUnits(result.adaToLiquidator)} ADA al liquidador; pérdida del prestamista ${formatUnits(result.lenderLoss)} stablecoin.`;
+        ? `Liquidación parcial simulada: se pagarían ${formatUnits(result.stablePaid)} stablecoin y se recibirían ${formatUnits(result.adaToLiquidator)} ADA.`
+        : `Liquidación total simulada: ${formatUnits(result.stablePaid)} stablecoin recuperada; ${formatUnits(result.adaToLiquidator)} ADA recibidas; pérdida del prestamista ${formatUnits(result.lenderLoss)} stablecoin.`;
     } catch (error) { message.textContent = `No se pudo liquidar: ${error.message}`; }
     render();
   });
 
   root.querySelectorAll("#loan-price, #loan-price-age").forEach((input) => input.addEventListener("input", render));
   render();
+  return { refreshOffers, syncWallet };
 }

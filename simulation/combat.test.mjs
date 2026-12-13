@@ -53,6 +53,14 @@ test("the upper platform catches falls from above but not jumps from below", () 
   assert.equal(rising.players[0].grounded, false);
 });
 
+test("walking off the upper platform starts falling", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { x: LAB.upperPlatform.maxX - LAB.runSpeed / 2, y: LAB.upperPlatform.y, grounded: true });
+  step(match, [{ move: 1 }, {}]);
+  assert.equal(match.players[0].grounded, false);
+  assert.ok(match.players[0].y < LAB.upperPlatform.y);
+});
+
 test("a sword light attack connects after startup", () => {
   const match = createMatch();
   Object.assign(match.players[0], { x: 0, facing: 1 });
@@ -61,6 +69,54 @@ test("a sword light attack connects after startup", () => {
   for (let tick = 1; tick <= LAB.startup; tick++) step(match, empty());
   assert.equal(match.players[1].damage, LAB.damagePerHit);
   assert.equal(match.players[1].hitstunUntil, LAB.startup + 1 + LAB.hitstunTicks);
+});
+
+test("a confirmed light opens a five-tick window for one follow-up that can connect", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { x: 0 });
+  Object.assign(match.players[1], { x: 300 });
+  step(match, [{ light: true }, {}]);
+  for (let tick = 1; tick <= LAB.startup; tick++) step(match, empty());
+  assert.equal(match.players[1].damage, LAB.damagePerHit);
+  assert.equal(match.players[1].vy, LAB.jumpSpeed / 2);
+  assert.equal(match.players[0].comboStep, 1);
+
+  step(match, [{ light: true }, {}]);
+  assert.equal(match.players[0].attackStarted, LAB.startup + 1);
+  assert.equal(match.players[0].comboStep, 2);
+  for (let tick = 0; tick < LAB.startup; tick++) step(match, empty());
+  assert.equal(match.players[1].damage, LAB.damagePerHit * 2);
+  assert.equal(match.players[1].vy, LAB.jumpSpeed, "the combo follow-up launches upward");
+  step(match, [{ light: true }, {}]);
+  assert.equal(match.players[0].attackStarted, LAB.startup + 1);
+  assert.equal(match.players[0].comboStep, 2);
+});
+
+test("a whiff cannot combo, and defense escapes a confirmed follow-up", () => {
+  const miss = createMatch();
+  miss.players[1].x = 3_000;
+  step(miss, [{ light: true }, {}]);
+  for (let tick = 1; tick <= LAB.startup; tick++) step(miss, empty());
+  step(miss, [{ light: true }, {}]);
+  assert.equal(miss.players[0].attackStarted, 0);
+
+  const expired = createMatch();
+  Object.assign(expired.players[0], { x: 0 });
+  Object.assign(expired.players[1], { x: 300 });
+  step(expired, [{ light: true }, {}]);
+  for (let tick = 1; tick <= LAB.startup; tick++) step(expired, empty());
+  for (let tick = 0; tick < LAB.lightComboWindow; tick++) step(expired, empty());
+  step(expired, [{ light: true }, {}]);
+  assert.equal(expired.players[0].attackStarted, 0);
+
+  const match = createMatch();
+  Object.assign(match.players[0], { x: 0 });
+  Object.assign(match.players[1], { x: 300 });
+  step(match, [{ light: true }, {}]);
+  for (let tick = 1; tick <= LAB.startup; tick++) step(match, empty());
+  step(match, [{ light: true }, { defense: true }]);
+  for (let tick = 0; tick < LAB.startup; tick++) step(match, empty());
+  assert.equal(match.players[1].damage, LAB.damagePerHit);
 });
 
 test("sword direction selection prioritizes down and variants use distinct hitboxes", () => {
@@ -96,7 +152,7 @@ test("heavy charges on press, executes on release, and scales damage and push", 
   assert.equal(match.players[0].charge, 24);
   for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
   assert.equal(match.players[1].damage, LAB.heavyBaseDamage + 2);
-  assert.equal(match.players[1].vx, LAB.knockback + match.players[1].damage * LAB.knockbackPerDamage + 12);
+  assert.equal(match.players[1].vx, LAB.heavyKnockback + match.players[1].damage * LAB.knockbackPerDamage + 24 * LAB.heavyChargeKnockback);
 });
 
 test("charged heavy knockback scales with charge", () => {
@@ -109,7 +165,27 @@ test("charged heavy knockback scales with charge", () => {
     for (let tick = 0; tick < LAB.heavyStartup; tick++) step(match, empty());
     return match.players[1].vx;
   };
-  assert.equal(knockbackAtCharge(24) - knockbackAtCharge(0), 24 / 12 * LAB.knockbackPerDamage + 24 / 2);
+  assert.equal(knockbackAtCharge(24) - knockbackAtCharge(0), 24 / 12 * LAB.knockbackPerDamage + 24 * LAB.heavyChargeKnockback);
+  assert.equal(knockbackAtCharge(LAB.maxCharge) - knockbackAtCharge(0), Math.floor(LAB.maxCharge / 12) * LAB.knockbackPerDamage + LAB.maxCharge * LAB.heavyChargeKnockback);
+
+  const light = createMatch();
+  Object.assign(light.players[0], { x: 0 });
+  Object.assign(light.players[1], { x: 300 });
+  step(light, [{ light: true }, {}]);
+  for (let tick = 0; tick <= LAB.startup; tick++) step(light, empty());
+  assert.ok(knockbackAtCharge(LAB.maxCharge) > light.players[1].vx * 5, "full charge should push far more than a light");
+});
+
+test("more accumulated damage makes the target more vulnerable to knockback", () => {
+  const knockbackAtDamage = (damage) => {
+    const match = createMatch();
+    Object.assign(match.players[0], { x: 0 });
+    Object.assign(match.players[1], { x: 300, damage });
+    step(match, [{ light: true }, {}]);
+    for (let tick = 0; tick <= LAB.startup; tick++) step(match, empty());
+    return match.players[1].vx;
+  };
+  assert.equal(knockbackAtDamage(20) - knockbackAtDamage(0), 20 * LAB.knockbackPerDamage);
 });
 
 test("both attacks that connect on the same tick are applied", () => {
@@ -139,6 +215,17 @@ test("a KO consumes one stock and respawns in the assigned zone", () => {
   assert.equal(match.players[1].damage, 0);
   assert.equal(match.players[1].x, -3_000);
   assert.ok(match.players[1].invulnerableUntil > match.tick);
+});
+
+test("the lower blast zone allows recovery until the player falls below -10,000", () => {
+  const match = createMatch();
+  Object.assign(match.players[0], { y: LAB.blastY, grounded: true });
+  step(match);
+  assert.equal(match.players[0].stocks, 3);
+
+  match.players[0].y = LAB.blastY - 1;
+  step(match);
+  assert.equal(match.players[0].stocks, 2);
 });
 
 test("simultaneous loss of the final stock is a draw", () => {

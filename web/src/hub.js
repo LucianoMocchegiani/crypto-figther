@@ -5,9 +5,23 @@ export const HISTORY_KEY = "crypto-fighter.activity";
 const armorItems = {
   "armor-guardian": { head: "crest", torso: "tunic", legs: "pants", label: "Armadura del guardián" },
   "armor-scout": { head: "horns", torso: "jacket", legs: "greaves", label: "Armadura exploradora" },
+  "armor-vanguard": { head: "crest", torso: "jacket", legs: "greaves", label: "Armadura de vanguardia" },
 };
-const itemSlots = { ...Object.fromEntries(Object.keys(armorItems).map((id) => [id, "armor"])), cape: "cape" };
+const itemSlots = {
+  ...Object.fromEntries(Object.keys(armorItems).map((id) => [id, "armor"])),
+  cape: "cape", wings: "cape", "sunblade": "weapon", "moon-pendant": "jewelry",
+};
+const slotLabels = { armor: "armadura completa", cape: "capa o alas", weapon: "artefacto (arma)", jewelry: "joyería" };
 const safeNumber = (value) => Number.isFinite(value) && value >= 0 ? value : 0;
+
+export function getEquipped(loadout) {
+  return {
+    armor: Object.keys(armorItems).find((id) => ["head", "torso", "legs"].every((slot) => loadout[slot] === armorItems[id][slot])) || null,
+    cape: ["cape", "wings"].includes(loadout.accessory) ? loadout.accessory : null,
+    weapon: loadout.weapon,
+    jewelry: loadout.jewelry,
+  };
+}
 
 export function equipItem(loadout, slot, itemId) {
   if (itemSlots[itemId] !== slot) return null;
@@ -15,13 +29,17 @@ export function equipItem(loadout, slot, itemId) {
     const { label, ...appearance } = armorItems[itemId];
     return { ...loadout, ...appearance };
   }
-  if (slot === "cape" && itemId === "cape") return { ...loadout, accessory: "cape" };
+  if (slot === "cape" && ["cape", "wings"].includes(itemId)) return { ...loadout, accessory: itemId };
+  if (slot === "weapon" && itemId === "sunblade") return { ...loadout, weapon: itemId };
+  if (slot === "jewelry" && itemId === "moon-pendant") return { ...loadout, jewelry: itemId };
   return null;
 }
 
 export function unequipSlot(loadout, slot) {
   if (slot === "armor") return { ...loadout, head: DEFAULT_LOADOUT.head, torso: DEFAULT_LOADOUT.torso, legs: DEFAULT_LOADOUT.legs };
   if (slot === "cape") return { ...loadout, accessory: null };
+  if (slot === "weapon") return { ...loadout, weapon: null };
+  if (slot === "jewelry") return { ...loadout, jewelry: null };
   return null;
 }
 
@@ -59,22 +77,20 @@ export function saveMatchRecord(record, storage) {
   }
 }
 
-export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
+export function createHubUI({ appearance, onLoadoutChange = () => {}, getWallet, onConnectWallet }) {
   const nav = document.querySelector("#hub-nav");
   const panels = [...document.querySelectorAll("[data-view-panel]")];
   const wardrobe = document.querySelector("#wardrobe");
   const inventory = wardrobe.querySelector(".inventory-grid");
   const message = document.querySelector("#equipment-message");
   const activityList = document.querySelector("#activity-list");
-  createLendingUI(document.querySelector('[data-view-panel="lending"]'));
+  const lendingUI = createLendingUI(document.querySelector('[data-view-panel="lending"]'), { getWallet, onConnectWallet });
   let selectedItem = null;
   let locked = false;
   let activeView = "play";
 
   const renderEquipment = () => {
-    const loadout = appearance.getLoadout();
-    const armorId = Object.keys(armorItems).find((id) => ["head", "torso", "legs"].every((slot) => loadout[slot] === armorItems[id][slot]));
-    const equipped = { armor: armorId, cape: loadout.accessory === "cape" ? "cape" : null };
+    const equipped = getEquipped(appearance.getLoadout());
     for (const slot of wardrobe.querySelectorAll("[data-equipment-slot]")) {
       const name = slot.dataset.equipmentSlot;
       const label = slot.querySelector("[data-equipped-label]");
@@ -88,19 +104,24 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
     inventory.querySelectorAll("[data-item-id]").forEach((item) => {
       const id = item.dataset.itemId;
       const isEquipped = Object.values(equipped).includes(id);
-      item.hidden = isEquipped;
+      item.hidden = false;
       item.disabled = locked;
+      item.querySelector("[data-item-state]").textContent = isEquipped ? "Equipado" : "Disponible";
+      item.classList.toggle("is-equipped", isEquipped);
       item.setAttribute("aria-pressed", String(id === selectedItem));
       item.classList.toggle("is-selected", id === selectedItem);
       item.draggable = !locked;
     });
     wardrobe.querySelector('[data-wardrobe-slot="body"]').disabled = locked;
     wardrobe.querySelector("[data-reset-loadout]").disabled = locked;
-    wardrobe.querySelector("[data-equipped-label='armor']").textContent = armorId ? armorItems[armorId].label : "Conjunto personalizado · local";
-    wardrobe.querySelector("[data-equipped-label='cape']").textContent = loadout.accessory === "cape" ? "Capa del guardián" : loadout.accessory === "pauldron" ? "Accesorio anterior · local" : "Vacío";
+    const labels = { cape: "Capa del guardián", wings: "Alas del vendaval", sunblade: "Espada solar", "moon-pendant": "Colgante lunar" };
+    for (const [slot, item] of Object.entries(equipped)) {
+      const label = wardrobe.querySelector(`[data-equipped-label='${slot}']`);
+      if (label) label.textContent = item ? (slot === "armor" ? armorItems[item].label : labels[item]) : "Vacío";
+    }
     message.textContent = selectedItem
-      ? `Objeto seleccionado. Elegí el slot resaltado de ${itemSlots[selectedItem] === "armor" ? "armadura completa" : "capa o alas"}.`
-      : "Estos aspectos son locales y solo cosméticos. No se comparten con el rival.";
+      ? `Objeto seleccionado. Elegí el slot resaltado de ${slotLabels[itemSlots[selectedItem]]}.`
+      : "Objetos cosméticos gratuitos. Tu apariencia se comparte al entrar a una partida; no acredita propiedad de NFT.";
   };
 
   const setView = (view) => {
@@ -120,7 +141,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
     if (!records.length) {
       const empty = document.createElement("p");
       empty.className = "activity-empty";
-      empty.textContent = "Todavía no hay partidas terminadas guardadas en este dispositivo.";
+      empty.textContent = "No hay partidas finalizadas en el historial de este dispositivo.";
       activityList.append(empty);
       return;
     }
@@ -130,7 +151,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
       const title = document.createElement("h2");
       title.textContent = record.outcome === "win" ? "Victoria" : record.outcome === "loss" ? "Derrota" : "Empate";
       const meta = document.createElement("p");
-      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain local · reportado por la sala" : "Casual · reportado por la sala"}`;
+      meta.textContent = `${new Date(record.at).toLocaleString()} · ${record.mode === "onchain" ? "On-chain · Yaci local · reportado por la sala" : "Casual · reportado por la sala"}`;
       const detail = document.createElement("p");
       detail.textContent = `Duración aprox. ${Math.floor(record.duration / 60)}:${String(record.duration % 60).padStart(2, "0")} · stocks: ${record.players.map((player) => player.stocks).join("–")} · daño: ${record.players.map((player) => `${player.damage}%`).join("–")}`;
       card.append(title, meta, detail);
@@ -219,6 +240,7 @@ export function createHubUI({ appearance, onLoadoutChange = () => {} }) {
 
   return {
     setView,
+    syncWallet: lendingUI.syncWallet,
     enterMatch() { nav.hidden = true; panels.forEach((panel) => { panel.hidden = true; }); },
     returnToHub() { nav.hidden = false; setView("play"); },
     setLocked(value) { locked = value; renderEquipment(); },

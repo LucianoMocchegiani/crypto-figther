@@ -6,8 +6,8 @@ export const LAB = Object.freeze({
   mainPlatform: { minX: -6_000, maxX: 6_000, y: 0 },
   upperPlatform: { minX: -1_000, maxX: 1_000, y: 2_000 },
   blastX: 10_000,
-  blastY: -5_000,
-  runSpeed: 240,
+  blastY: -10_000,
+  runSpeed: 225,
   gravity: 12,
   fastFallGravity: 24,
   jumpSpeed: 300,
@@ -24,7 +24,10 @@ export const LAB = Object.freeze({
   heavyBaseDamage: 14,
   damagePerHit: 10,
   hitstunTicks: 6,
-  knockback: 120,
+  lightComboWindow: 5,
+  lightKnockback: 20,
+  heavyKnockback: 300,
+  heavyChargeKnockback: 8,
   knockbackPerDamage: 5,
   respawnInvulnerability: 30,
 });
@@ -88,6 +91,8 @@ function createPlayer(id, leftPlayer) {
     defenseUntil: 0,
     defenseReadyAt: 0,
     hitstunUntil: 0,
+    comboStep: 0,
+    comboWindowUntil: 0,
     invulnerableUntil: 0,
     held: { jump: false, defense: false, light: false, heavy: false },
   };
@@ -157,11 +162,10 @@ function movePlayer(player, input, tick) {
     player.vx = 0;
   }
 
-  if (player.grounded && (player.x < LAB.mainPlatform.minX || player.x > LAB.mainPlatform.maxX)) {
-    player.grounded = false;
-  }
   const oldY = player.y;
   player.x += player.vx;
+  const { minX, maxX } = player.y === LAB.upperPlatform.y ? LAB.upperPlatform : LAB.mainPlatform;
+  if (player.grounded && (player.x < minX || player.x > maxX)) player.grounded = false;
   if (!player.grounded) {
     player.vy -= input.down ? LAB.fastFallGravity : LAB.gravity;
     player.y += player.vy;
@@ -184,20 +188,30 @@ function resolveHits(players, tick) {
     if (elapsed < attackStartup(attacker) || elapsed >= attackStartup(attacker) + (attacker.attack === "heavy" ? LAB.heavyActive : LAB.active)) continue;
     const target = players[1 - attacker.id];
     if (tick < target.invulnerableUntil || activeDefense(target, tick) || !overlapsHitbox(attacker, target)) continue;
-    hits.push({ attacker, target });
+    hits.push({ attacker, target, launcher: attacker.attack === "light" && attacker.comboStep === 2 });
   }
 
-  for (const { attacker, target } of hits) {
+  for (const { attacker, target, launcher } of hits) {
     attacker.attackHit = true;
+    if (attacker.attack === "light" && attacker.comboStep === 0) {
+      attacker.comboStep = 1;
+      attacker.comboWindowUntil = tick + 1 + LAB.lightComboWindow;
+    }
+    target.comboStep = 0;
+    target.comboWindowUntil = 0;
     target.damage += attacker.attackDamage;
     target.charging = false;
     target.charge = 0;
     target.heavyChargeAt = null;
     target.hitstunUntil = tick + 1 + LAB.hitstunTicks;
-    const push = LAB.knockback + target.damage * LAB.knockbackPerDamage
-      + (attacker.attack === "heavy" ? Math.floor(attacker.charge / 2) : 0);
+    const baseKnockback = attacker.attack === "heavy"
+      ? LAB.heavyKnockback + attacker.charge * LAB.heavyChargeKnockback
+      : LAB.lightKnockback;
+    const push = baseKnockback + target.damage * LAB.knockbackPerDamage;
     target.vx = attacker.attackFacing * push;
-    target.vy = LAB.jumpSpeed / 2;
+    target.vy = attacker.attack === "light" && attacker.comboStep === 2
+      ? LAB.jumpSpeed
+      : LAB.jumpSpeed / 2;
     target.grounded = false;
   }
 }
@@ -256,6 +270,8 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
       player.charge = 0;
       player.heavyChargeAt = null;
       player.hitstunUntil = tick;
+      player.comboStep = 0;
+      player.comboWindowUntil = 0;
       player.defenseUntil = tick + LAB.defenseTicks;
       player.defenseReadyAt = tick + LAB.defenseCooldown;
       player.vx = player.facing * LAB.defenseSpeed;
@@ -266,6 +282,10 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
   // Process directional sword attacks and charged heavies after defense.
   for (const [index, player] of match.players.entries()) {
     const input = inputs[index];
+    if (player.comboStep === 1 && tick >= player.comboWindowUntil) player.comboStep = 0;
+    const comboInput = player.comboStep === 1 && player.attack === "light"
+      && tick < player.comboWindowUntil && !player.charging && !activeDefense(player, tick)
+      && tick >= player.hitstunUntil && input.light && !player.held.light;
     const canAct = canStartAction(player, tick);
     if (canAct && input.jump && !player.held.jump && player.jumps > 0) {
       player.jumps--;
@@ -281,6 +301,9 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
       } else {
         player.charge = Math.min(tick - player.heavyChargeAt, LAB.maxCharge);
       }
+    } else if (comboInput) {
+      startAttack(player, "light", input, tick);
+      player.comboStep = 2;
     } else if (canAct) {
       if (input.heavy && !player.held.heavy) {
         player.charging = true;
@@ -288,6 +311,7 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
         player.charge = 0;
       } else if (input.light && !player.held.light) {
         startAttack(player, "light", input, tick);
+        player.comboStep = 0;
       }
     }
   }
@@ -308,6 +332,8 @@ export function step(match, rawInputs = [EMPTY_INPUT, EMPTY_INPUT]) {
       player.attackVariant = "";
       player.attackStarted = null;
       player.charge = 0;
+      player.comboStep = 0;
+      player.comboWindowUntil = 0;
     }
   }
   match.tick++;

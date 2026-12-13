@@ -6,7 +6,8 @@ services:
       MAX_ROOMS: "32"
       ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
       ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
-      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qpptqpcrqpjjj0t4x8lrhn3cfd59g2jv4fmfltcun6ed90h356kslg06mzwkx6j32hjcjphmhfed4yfnzzk3ax74teyq2ysccn}"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c}"
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=payment-authorization-protocol_default"
@@ -21,6 +22,9 @@ services:
     image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
     depends_on:
       - game-server
+    environment:
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
+      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.game.rule=Host(`lucianomocchegiani.tech`)"
@@ -32,14 +36,18 @@ services:
 
   escrow-observer:
     image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
-    depends_on:
-      - yaci
     environment:
-      INDEXER_URL: "https://yaci.lucianomocchegiani.tech/api/v1"
+      CARDANO_NETWORK: preprod
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
       ESCROW_OBSERVER_PORT: "8090"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c}"
+      SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?set the public payment-key hash of the dedicated settlement wallet}"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
+      SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?set a dedicated Preprod settlement wallet mnemonic}"
     restart: unless-stopped
 
   yaci:
+    profiles: [devnet]
     image: bloxbean/yaci-cli:0.10.6
     entrypoint:
       - bash
@@ -72,6 +80,7 @@ services:
     restart: unless-stopped
 
   yaci-viewer:
+    profiles: [devnet]
     image: node:22-slim
     depends_on:
       - yaci

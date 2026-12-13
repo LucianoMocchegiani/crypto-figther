@@ -39,26 +39,32 @@ type appearanceLoadout struct {
 	Torso     *string `json:"torso"`
 	Legs      *string `json:"legs"`
 	Accessory *string `json:"accessory"`
+	Weapon    *string `json:"weapon"`
+	Jewelry   *string `json:"jewelry"`
 }
 
 type room struct {
-	mu                sync.Mutex
-	match             *combat.Match
-	matchID           string
-	mode              string
-	clients           [2]*session
-	tokens            [2]string
-	walletKeyHashes   [2]string
-	walletAddresses   [2]string
-	disconnectedUntil [2]time.Time
-	lastFundingCheck  time.Time
-	fundingReady      bool
-	inputs            [2]combat.Input
-	appearances       [2]appearanceLoadout
-	phase             string
-	phaseDeadline     time.Time
-	started           bool
-	closed            bool
+	mu                 sync.Mutex
+	match              *combat.Match
+	matchID            string
+	mode               string
+	clients            [2]*session
+	tokens             [2]string
+	walletKeyHashes    [2]string
+	walletAddresses    [2]string
+	disconnectedUntil  [2]time.Time
+	lastFundingCheck   time.Time
+	fundingReady       bool
+	settlementInFlight bool
+	settlementDone     bool
+	lastSettlementTry  time.Time
+	inputs             [2]combat.Input
+	appearances        [2]appearanceLoadout
+	appearanceSet      [2]bool
+	phase              string
+	phaseDeadline      time.Time
+	started            bool
+	closed             bool
 }
 
 type roomAssignment struct {
@@ -75,12 +81,13 @@ type queuedClient struct {
 }
 
 type roomManager struct {
-	mu               sync.Mutex
-	rooms            map[*room]struct{}
-	queue            []*queuedClient
-	maxRooms         int
-	fundingVerifier  escrowFundingVerifier
-	platformTreasury string
+	mu                  sync.Mutex
+	rooms               map[*room]struct{}
+	queue               []*queuedClient
+	maxRooms            int
+	fundingVerifier     escrowFundingVerifier
+	settlementSubmitter settlementSubmitter
+	platformTreasury    string
 }
 
 const (
@@ -93,7 +100,7 @@ const (
 	phaseDone        = "done"
 	fundingTime      = 2 * time.Minute
 	preparationTime  = 2 * time.Minute
-	countdownTime    = time.Minute
+	countdownTime    = 30 * time.Second
 )
 
 func newRoom() *room { return newRoomForMode("casual") }
@@ -120,7 +127,11 @@ func validAppearanceItem(slot string, value *string) bool {
 	case "legs":
 		return *value == "pants" || *value == "greaves"
 	case "accessory":
-		return *value == "cape" || *value == "pauldron"
+		return *value == "cape" || *value == "wings" || *value == "pauldron"
+	case "weapon":
+		return *value == "sunblade"
+	case "jewelry":
+		return *value == "moon-pendant"
 	default:
 		return false
 	}
@@ -129,7 +140,8 @@ func validAppearanceItem(slot string, value *string) bool {
 func validateAppearance(loadout appearanceLoadout) error {
 	if loadout.Version != 1 || (loadout.Body != "masculine" && loadout.Body != "feminine") ||
 		!validAppearanceItem("head", loadout.Head) || !validAppearanceItem("torso", loadout.Torso) ||
-		!validAppearanceItem("legs", loadout.Legs) || !validAppearanceItem("accessory", loadout.Accessory) {
+		!validAppearanceItem("legs", loadout.Legs) || !validAppearanceItem("accessory", loadout.Accessory) ||
+		!validAppearanceItem("weapon", loadout.Weapon) || !validAppearanceItem("jewelry", loadout.Jewelry) {
 		return errors.New("loadout inválido")
 	}
 	return nil
@@ -243,6 +255,7 @@ func (m *roomManager) advance() {
 			continue
 		}
 		r.advance()
+		r.trySettlement(m.settlementSubmitter, now)
 	}
 }
 
@@ -443,10 +456,18 @@ func (r *room) setAppearance(s *session, loadout appearanceLoadout) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.mode != "onchain" || s.id < 0 || s.id > 1 || r.clients[s.id] != s || r.phase != phasePreparation || !time.Now().Before(r.phaseDeadline) {
-		return errors.New("el loadout solo puede cambiarse durante la preparación on-chain")
+	if s.id < 0 || s.id > 1 || r.clients[s.id] != s {
+		return errors.New("jugador de apariencia inválido")
+	}
+	if r.mode == "onchain" {
+		if r.phase != phasePreparation || !time.Now().Before(r.phaseDeadline) {
+			return errors.New("el loadout solo puede cambiarse durante la preparación on-chain")
+		}
+	} else if r.phase != phaseCombat || r.appearanceSet[s.id] {
+		return errors.New("la apariencia casual solo puede sincronizarse una vez al comenzar la partida")
 	}
 	r.appearances[s.id] = loadout
+	r.appearanceSet[s.id] = true
 	return nil
 }
 

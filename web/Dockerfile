@@ -9,9 +9,14 @@ COPY blueprint/ ../blueprint/
 RUN npm run build
 
 FROM node:22-alpine AS build
-ARG VITE_YACI_INDEXER_URL=http://localhost:18080/api/v1/
-ARG VITE_PLATFORM_TREASURY=addr_test1qqe3y4mhhknw3pgz508gfc3truxq24xx3je84fzvc0pqt68mxzmnsw8lmd9a9kxude7twv30s4f4gdc3xksv50fnk8vsfvruem
-ENV VITE_YACI_INDEXER_URL=$VITE_YACI_INDEXER_URL VITE_PLATFORM_TREASURY=$VITE_PLATFORM_TREASURY
+ARG VITE_PLATFORM_TREASURY=addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c
+ARG VITE_LENDING_SCRIPT_ADDRESS=
+ARG VITE_LENDING_STABLE_UNIT=
+ARG VITE_CARDANO_NETWORK=preprod
+ARG VITE_CARDANO_API_URL=/cardano-api/
+ARG VITE_SETTLEMENT_KEY_HASH=
+ENV VITE_PLATFORM_TREASURY=$VITE_PLATFORM_TREASURY VITE_CARDANO_NETWORK=$VITE_CARDANO_NETWORK VITE_CARDANO_API_URL=$VITE_CARDANO_API_URL VITE_SETTLEMENT_KEY_HASH=$VITE_SETTLEMENT_KEY_HASH
+ENV VITE_LENDING_SCRIPT_ADDRESS=$VITE_LENDING_SCRIPT_ADDRESS VITE_LENDING_STABLE_UNIT=$VITE_LENDING_STABLE_UNIT
 WORKDIR /app
 COPY web/package*.json ./web/
 COPY --from=offchain /app/off-chain/package*.json ./off-chain/
@@ -23,6 +28,6 @@ COPY simulation/loans.mjs /app/simulation/loans.mjs
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist /usr/share/nginx/html
 EXPOSE 80
