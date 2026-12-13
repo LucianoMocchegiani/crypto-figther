@@ -4,7 +4,9 @@ use aiken/interval
 use cardano/address.{Address, VerificationKey}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction, placeholder}
+use helpers.{mock_settings_input, test_settings_policy, test_settings_token_name}
 use loan_math
+use protocol_settings
 
 const grace_ms = 86_400_000
 const max_price_age_ms = 300_000
@@ -85,13 +87,19 @@ fn continuing_output(input: Output, tx: Transaction) -> Output {
   output
 }
 
-fn trusted_price(tx: Transaction, publisher: VerificationKeyHash) -> Int {
+fn trusted_price(
+  tx: Transaction,
+  publisher: VerificationKeyHash,
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
+) -> Int {
   expect list.has(tx.extra_signatories, publisher)
   expect Some(reference) = list.find(
     tx.reference_inputs,
     fn(input) {
       when input.output.datum is {
-        InlineDatum(_) -> True
+        InlineDatum(_) ->
+          assets.quantity_of(input.output.value, settings_policy, settings_token_name) == 0
         _ -> False
       }
     },
@@ -117,6 +125,8 @@ validator lending(
   stable_policy: PolicyId,
   stable_name: AssetName,
   oracle_publisher: VerificationKeyHash,
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
 ) {
   spend(
     datum: Option<LoanDatum>,
@@ -149,7 +159,9 @@ validator lending(
         expect signed_by(lender, tx.extra_signatories)
         expect signed_by(borrower, tx.extra_signatories)
         expect input.output.value == offered_value(principal, stable_policy, stable_name)
-        let price = trusted_price(tx, oracle_publisher)
+        let settings = protocol_settings.read(tx, settings_policy, settings_token_name)
+        expect !settings.pause_protocol
+        let price = trusted_price(tx, oracle_publisher, settings_policy, settings_token_name)
         let loan_output = continuing_output(input.output, tx)
         expect InlineDatum(next) = loan_output.datum
         expect Active { lender: next_lender, borrower: next_borrower, debt, collateral, due_at: next_due } = next
@@ -186,7 +198,7 @@ validator lending(
         expect is_key_address(liquidator)
         expect liquidator != lender && liquidator != borrower
         expect signed_by(liquidator, tx.extra_signatories)
-        let price = trusted_price(tx, oracle_publisher)
+        let price = trusted_price(tx, oracle_publisher, settings_policy, settings_token_name)
         let overdue = interval.is_entirely_after(tx.validity_range, due_at + grace_ms)
         let full = overdue || loan_math.ltv_reached(debt, collateral, price, loan_math.full_ltv_bps)
         expect full || loan_math.ltv_reached(debt, collateral, price, loan_math.partial_ltv_bps)
@@ -289,24 +301,24 @@ fn test_offer_input(offer: LoanDatum) -> Input {
   }
 }
 
-test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
+fn test_open_tx(collateral: Int, paused: Bool) -> Transaction {
   let offer = test_offer()
   let borrower = address.from_verification_key(borrower_test)
   let active = Active {
     lender: address.from_verification_key(lender_test),
     borrower,
     debt: 525_000_000,
-    collateral: 1_400_000_000,
+    collateral,
     due_at: 2_000_000,
   }
-  let tx = Transaction {
+  Transaction {
     ..placeholder,
     inputs: [test_offer_input(offer)],
-    reference_inputs: [test_price(1_000_000)],
+    reference_inputs: [mock_settings_input(paused), test_price(1_000_000)],
     outputs: [
       Output {
         address: address.from_script(loan_script_test),
-        value: active_value(1_400_000_000),
+        value: active_value(collateral),
         datum: InlineDatum(active),
         reference_script: None,
       },
@@ -320,11 +332,51 @@ test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
     extra_signatories: [lender_test, borrower_test, oracle_test],
     validity_range: interval.between(1_000_001, 1_000_100),
   }
+}
+
+test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
+  let borrower = address.from_verification_key(borrower_test)
   lending.spend(
     stable_policy_test,
     stable_name_test,
     oracle_test,
-    Some(offer),
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    test_open_tx(1_400_000_000, False),
+  )
+}
+
+test reject_opening_when_settings_pause_is_active() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    test_open_tx(1_400_000_000, True),
+  )
+}
+
+test reject_opening_without_settings_reference() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let tx = Transaction {
+    ..test_open_tx(1_400_000_000, False),
+    reference_inputs: [test_price(1_000_000)],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
     Open(borrower),
     test_ref(0),
     tx,
@@ -332,44 +384,17 @@ test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
 }
 
 test reject_opening_above_40_percent_total_debt_ltv() fail {
-  let offer = test_offer()
   let borrower = address.from_verification_key(borrower_test)
-  let active = Active {
-    lender: address.from_verification_key(lender_test),
-    borrower,
-    debt: 525_000_000,
-    collateral: 1_300_000_000,
-    due_at: 2_000_000,
-  }
-  let tx = Transaction {
-    ..placeholder,
-    inputs: [test_offer_input(offer)],
-    reference_inputs: [test_price(1_000_000)],
-    outputs: [
-      Output {
-        address: address.from_script(loan_script_test),
-        value: active_value(1_300_000_000),
-        datum: InlineDatum(active),
-        reference_script: None,
-      },
-      Output {
-        address: borrower,
-        value: assets.from_asset(stable_policy_test, stable_name_test, 500_000_000),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-    ],
-    extra_signatories: [lender_test, borrower_test, oracle_test],
-    validity_range: interval.between(1_000_001, 1_000_100),
-  }
   lending.spend(
     stable_policy_test,
     stable_name_test,
     oracle_test,
-    Some(offer),
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
     Open(borrower),
     test_ref(0),
-    tx,
+    test_open_tx(1_300_000_000, False),
   )
 }
 
@@ -415,6 +440,8 @@ test borrower_can_fully_repay_without_price_reference() {
     stable_policy_test,
     stable_name_test,
     oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
     Some(active),
     Repay(525_000_000),
     test_ref(1),
@@ -446,6 +473,8 @@ test reject_liquidation_below_60_percent_ltv() fail {
     stable_policy_test,
     stable_name_test,
     oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
     Some(active),
     Liquidate(liquidator),
     test_ref(2),
@@ -508,6 +537,8 @@ test liquidator_can_partially_liquidate_at_60_percent() {
     stable_policy_test,
     stable_name_test,
     oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
     Some(active),
     Liquidate(liquidator),
     test_ref(3),
@@ -563,6 +594,8 @@ test liquidator_can_fully_liquidate_at_75_percent() {
     stable_policy_test,
     stable_name_test,
     oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
     Some(active),
     Liquidate(liquidator),
     test_ref(4),
