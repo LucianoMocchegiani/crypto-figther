@@ -49,7 +49,10 @@ type room struct {
 	clients           [2]*session
 	tokens            [2]string
 	walletKeyHashes   [2]string
+	walletAddresses   [2]string
 	disconnectedUntil [2]time.Time
+	lastFundingCheck  time.Time
+	fundingReady      bool
 	inputs            [2]combat.Input
 	appearances       [2]appearanceLoadout
 	phase             string
@@ -72,18 +75,23 @@ type queuedClient struct {
 }
 
 type roomManager struct {
-	mu       sync.Mutex
-	rooms    map[*room]struct{}
-	queue    []*queuedClient
-	maxRooms int
+	mu               sync.Mutex
+	rooms            map[*room]struct{}
+	queue            []*queuedClient
+	maxRooms         int
+	fundingVerifier  escrowFundingVerifier
+	platformTreasury string
 }
 
 const (
 	phaseWaiting     = "waiting"
+	phaseFunding     = "funding"
+	phaseCancelled   = "cancelled"
 	phasePreparation = "preparation"
 	phaseCountdown   = "countdown"
 	phaseCombat      = "combat"
 	phaseDone        = "done"
+	fundingTime      = 2 * time.Minute
 	preparationTime  = 2 * time.Minute
 	countdownTime    = time.Minute
 )
@@ -128,7 +136,7 @@ func validateAppearance(loadout appearanceLoadout) error {
 }
 
 func newRoomManager(maxRooms int) *roomManager {
-	return &roomManager{rooms: make(map[*room]struct{}), maxRooms: maxRooms}
+	return &roomManager{rooms: make(map[*room]struct{}), maxRooms: maxRooms, platformTreasury: platformTreasuryAddress}
 }
 
 func (m *roomManager) join(conn *websocket.Conn, mode, walletKeyHash string) (*room, *session, *queuedClient, error) {
@@ -225,7 +233,9 @@ func (m *roomManager) advance() {
 	}
 	m.mu.Unlock()
 	for _, r := range rooms {
-		if other, expired := r.expire(time.Now()); expired {
+		now := time.Now()
+		r.checkFunding(m.fundingVerifier, now, m.platformTreasury)
+		if other, expired := r.expire(now); expired {
 			if other != nil {
 				_ = other.send(message{Type: "match.cancelled", Message: "Se agotó el plazo de reconexión. La partida fue anulada sin penalización."})
 			}
@@ -272,7 +282,7 @@ func (r *room) join(conn *websocket.Conn, walletKeyHash string) (*session, error
 			r.started = r.clients[0] != nil && r.clients[1] != nil
 			if r.started {
 				if r.mode == "onchain" {
-					r.phase, r.phaseDeadline = phasePreparation, time.Now().Add(preparationTime)
+					r.phase, r.phaseDeadline = phaseFunding, time.Now().Add(fundingTime)
 				} else {
 					r.phase = phaseCombat
 				}
@@ -380,14 +390,20 @@ func (r *room) advanceAt(now time.Time) {
 		r.mu.Unlock()
 		return
 	}
-	if r.mode == "onchain" && !r.phaseDeadline.IsZero() && !now.Before(r.phaseDeadline) {
-		switch r.phase {
-		case phasePreparation:
-			r.phase, r.phaseDeadline = phaseCountdown, r.phaseDeadline.Add(countdownTime)
-			r.inputs = [2]combat.Input{}
-		case phaseCountdown:
-			r.phase, r.phaseDeadline = phaseCombat, time.Time{}
-			r.inputs = [2]combat.Input{}
+	if r.mode == "onchain" {
+		if r.phase == phaseFunding && r.fundingReady {
+			r.phase, r.phaseDeadline = phasePreparation, now.Add(preparationTime)
+		} else if !r.phaseDeadline.IsZero() && !now.Before(r.phaseDeadline) {
+			switch r.phase {
+			case phaseFunding:
+				r.phase, r.phaseDeadline = phaseCancelled, time.Time{}
+			case phasePreparation:
+				r.phase, r.phaseDeadline = phaseCountdown, r.phaseDeadline.Add(countdownTime)
+				r.inputs = [2]combat.Input{}
+			case phaseCountdown:
+				r.phase, r.phaseDeadline = phaseCombat, time.Time{}
+				r.inputs = [2]combat.Input{}
+			}
 		}
 	}
 	if r.phase == phaseCombat && r.clients[0] != nil && r.clients[1] != nil {
@@ -405,11 +421,16 @@ func (r *room) advanceAt(now time.Time) {
 		deadline = r.phaseDeadline.UnixMilli()
 	}
 	appearances := r.appearances
+	walletAddresses := r.walletAddresses
 	mode := r.mode
 	r.mu.Unlock()
 	for _, client := range clients {
 		if client != nil && client.conn != nil {
-			if err := client.send(message{Type: "state", Match: &state, MatchID: matchID, Mode: mode, Phase: phase, Deadline: deadline, Appearance: &appearances}); err != nil {
+			var addresses *[2]string
+			if mode == "onchain" {
+				addresses = &walletAddresses
+			}
+			if err := client.send(message{Type: "state", Match: &state, MatchID: matchID, Mode: mode, Phase: phase, Deadline: deadline, Appearance: &appearances, WalletAddresses: addresses}); err != nil {
 				_ = client.conn.Close()
 			}
 		}

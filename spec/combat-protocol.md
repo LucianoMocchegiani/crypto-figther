@@ -1,6 +1,6 @@
 # Registro de resultados y posible validación por lote
 
-> Las peleas casuales son off-chain y no ofrecen declaraciones. Ya existe un modo on-chain de prueba con wallet obligatoria, salas separadas y declaración CIP-30; no mueve fondos ni valida combate. El diseño de fondos en juego está en [funds-in-play.md](funds-in-play.md); escrow y tribunal siguen sin implementar.
+> Las peleas casuales son off-chain y no ofrecen declaraciones. Ya existe un modo on-chain de prueba con wallet obligatoria y salas separadas; no mueve fondos ni valida combate. Hay un validador Aiken para transición de claims y un builder off-chain para actualizar el datum de un escrow existente; ninguno está conectado al flujo activo. El diseño de fondos está en [funds-in-play.md](funds-in-play.md); creación/depósitos, plazos, refunds, liquidación y tribunal siguen sin implementar.
 
 ## Objetivo
 
@@ -14,13 +14,13 @@ El modo de prueba actual autentica wallets y registra declaraciones. En el futur
 - **Frontend:** separa modos, firma un desafío CIP-30 para entrar a salas on-chain y reserva publicación/tribunal para esas salas.
 - **Servidor de partida:** valida el modo, autentica la clave de pago antes del matchmaking, separa salas y rechaza que una clave ocupe ambos puestos.
 - **Cardano:** no participa en la simulación. La declaración puede registrarse con metadata; todavía no hay gestión de fondos ni revisión contractual del combate.
-- **Validator futuro:** podría reproducir un registro determinista si tamaño, costo y modelo de confianza resultan viables. No hay escrow ni validator de partidas implementado.
+- **Aiken/off-chain:** `on-chain/validators/match_escrow.ak` valida claims inmutables por puesto y `off-chain/src/match-escrow.ts` puede construir esa transición para un UTxO escrow ya existente. No hay creación o depósito de escrow y el builder aún no se usa desde la aplicación; no valida plazos, reembolsos ni liquidación.
 
 ## Modo on-chain de prueba y declaración
 
 El lobby ofrece salas `onchain` separadas y solo permite entrar tras conectar wallet testnet y firmar el desafío de acceso descrito en [wallet.md](wallet.md). La firma autentica la clave de pago antes de crear sala o cola; no es transacción ni tiene fee. Casual no transmite identidad ni ofrece declaraciones.
 
-Al final, el jugador puede firmar `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` y publicar metadata CIP-20 (label `674`) con MeshJS/Yaci. El server comprueba que la declaración usa la misma clave autenticada para el puesto y no acepta la misma clave en ambos puestos. Esto registra una declaración; no prueba que la pelea ocurrió ni que el resultado sea correcto. No hay escrow, fondos en juego, liquidación o validator de combate. Tribunal está visible solo en on-chain, pero deshabilitado.
+Al final, el flujo activo todavía publica `crypto-fighter/claim/v1|<matchId>|player-<seat>|<result>` como metadata CIP-20 (label `674`) con MeshJS/Yaci. El servidor comprueba la clave autenticada del puesto y rechaza que la misma clave ocupe ambos puestos. El prototipo Aiken no está conectado a esa transacción: su claim requiere gastar y recrear un UTxO con datum inline. Ninguna de estas declaraciones prueba que la pelea ocurrió ni que el resultado sea correcto. No hay depósitos ni liquidación; tribunal sigue deshabilitado.
 
 ## Validación completa propuesta (etapa futura)
 

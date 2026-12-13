@@ -113,6 +113,31 @@ func TestRoomWaitsForTwoPlayersBeforeAdvancing(t *testing.T) {
 	}
 }
 
+func TestOnchainRoomRequiresExactChainFundingBeforePreparation(t *testing.T) {
+	room := newRoomForMode("onchain")
+	_, _ = room.join(nil, "wallet-a")
+	_, _ = room.join(nil, "wallet-b")
+	room.walletAddresses = [2]string{"addr_test_player0", "addr_test_player1"}
+	room.phaseDeadline = time.Now().Add(fundingTime)
+	deadline := room.phaseDeadline.UnixMilli()
+	verify := func(status escrowFundingStatus) escrowFundingVerifier {
+		return func(string) (escrowFundingStatus, error) { return status, nil }
+	}
+	base := escrowFundingStatus{Found: true, Player0: room.walletAddresses[0], Player1: room.walletAddresses[1], Treasury: platformTreasuryAddress, Deposited0: true, Deposited1: true, FundingDeadline: deadline, Lovelace: "6300000"}
+	bad := base
+	bad.Lovelace = "6300001"
+	room.checkFunding(verify(bad), time.Now(), platformTreasuryAddress)
+	room.advanceAt(time.Now())
+	if room.phase != phaseFunding || room.match.Tick != 0 {
+		t.Fatal("room advanced with a non-exact escrow amount")
+	}
+	room.checkFunding(verify(base), time.Now().Add(time.Second), platformTreasuryAddress)
+	room.advanceAt(time.Now().Add(time.Second))
+	if room.phase != phasePreparation || room.match.Tick != 0 {
+		t.Fatal("fully funded escrow did not start preparation")
+	}
+}
+
 func TestOnchainRoomWaitsThroughPreparationAndCountdown(t *testing.T) {
 	room := newRoomForMode("onchain")
 	if _, err := room.join(nil, "wallet-a"); err != nil {
@@ -123,6 +148,7 @@ func TestOnchainRoomWaitsThroughPreparationAndCountdown(t *testing.T) {
 	if _, err := room.join(nil, "wallet-b"); err != nil {
 		t.Fatal(err)
 	}
+	room.phase = phasePreparation
 	room.phaseDeadline = start.Add(preparationTime)
 	if err := room.input(0, []byte(`{"type":"input","input":{"move":1}}`)); err != nil {
 		t.Fatal(err)
@@ -150,6 +176,7 @@ func TestOnchainPreparationDeadlineContinuesAcrossReconnect(t *testing.T) {
 	second, _ := room.join(nil, "wallet-b")
 	start := time.Now()
 	prepDeadline := start.Add(5 * time.Second)
+	room.phase = phasePreparation
 	room.phaseDeadline = prepDeadline
 	if _, retained := room.disconnect(first, start); !retained {
 		t.Fatal("on-chain room was not retained for reconnect")
@@ -171,6 +198,8 @@ func TestOnchainAppearanceIsAllowlistedAndLockedAtDeadline(t *testing.T) {
 	room := newRoomForMode("onchain")
 	first, _ := room.join(nil, "wallet-a")
 	_, _ = room.join(nil, "wallet-b")
+	room.phase = phasePreparation
+	room.phaseDeadline = time.Now().Add(time.Minute)
 	valid := []byte(`{"type":"appearance.set","loadout":{"version":1,"body":"feminine","head":"horns","torso":"jacket","legs":"greaves","accessory":null}}`)
 	if err := room.handleClientMessage(first, valid); err != nil {
 		t.Fatal(err)

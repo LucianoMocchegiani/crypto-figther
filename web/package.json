@@ -11,6 +11,7 @@
   "dependencies": {
     "@meshsdk/core": "2.0.1",
     "buffer": "6.0.3",
+    "crypto-fighter-off-chain": "file:../off-chain",
     "events": "^3.3.0",
     "pbkdf2": "3.1.7",
     "process": "0.11.10",

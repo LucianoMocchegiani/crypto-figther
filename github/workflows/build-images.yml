@@ -1,0 +1,47 @@
+name: Build Docker images
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesión en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar web
+        run: |
+          docker build \
+            -f web/Dockerfile \
+            -t ghcr.io/lucianomocchegiani/payment-authorization-web:develop \
+            -t ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }} \
+            ./web
+
+          docker push ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+          docker push ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}
+
+      - name: Construir y publicar game-server
+        run: |
+          docker build \
+            -f game/server/Dockerfile \
+            -t ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop \
+            -t ghcr.io/lucianomocchegiani/payment-authorization-game-server:${{ github.sha }} \
+            ./game/server
+
+          docker push ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+          docker push ghcr.io/lucianomocchegiani/payment-authorization-game-server:${{ github.sha }}

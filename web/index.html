@@ -21,7 +21,7 @@
         <div class="start-copy">
           <span class="eyebrow">ENFRENTAMIENTOS 1 VS 1</span>
           <h1 id="start-title">TU PRÓXIMA PELEA<br /><em>EMPIEZA ACÁ</em></h1>
-          <p>Elegí una pelea casual o una sala on-chain de prueba. El modo on-chain exige wallet testnet y permite publicar una declaración; todavía no mueve fondos ni verifica el combate.</p>
+          <p>Elegí una pelea casual o un combate on-chain local en Yaci. El modo on-chain exige wallet testnet, bloquea aportes de prueba y permite registrar claims; no uses wallets ni fondos reales.</p>
         </div>
         <div class="lobby-panel">
           <div class="lobby-heading"><span class="eyebrow">ELEGÍ EL MODO</span><span class="prototype-tag">PROTOTIPO</span></div>
@@ -33,7 +33,7 @@
             </button>
             <button id="onchain-mode" class="mode-card" type="button" aria-pressed="false">
               <span class="mode-icon wallet-icon" aria-hidden="true">◇</span>
-              <span class="mode-copy"><strong>ON-CHAIN DE PRUEBA</strong><small>Wallet testnet obligatoria · sin fondos</small></span>
+              <span class="mode-copy"><strong>ON-CHAIN DE PRUEBA</strong><small>Wallet testnet · escrow de prueba solo en Yaci local</small></span>
               <span class="mode-status">BETA</span>
             </button>
           </div>
@@ -65,15 +65,16 @@
             <div><strong id="queue-title">BUSCANDO RIVAL</strong><p id="queue-description">Te emparejamos con el siguiente jugador disponible.</p><small>Tiempo buscando: <time id="queue-time">00:00</time></small></div>
             <button id="cancel-button" class="text-button" type="button">Cancelar</button>
           </div>
-          <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">Una región de prueba. El modo on-chain no deposita ADA.</p>
+          <p id="lobby-message" class="lobby-message" role="status" aria-live="polite">Modo on-chain solo con ADA de prueba en Yaci local; no uses fondos reales.</p>
         </div>
         <div class="lobby-footnote"><span class="live-dot"></span> Casual y on-chain usan colas separadas · fondos en juego todavía no implementados</div>
       </section>
 
       <section id="arena-screen" class="arena" aria-label="Partida de Crypto Fighter" hidden>
         <section id="phase-panel" class="phase-panel" aria-live="polite" hidden>
-          <div class="phase-heading"><div><span class="eyebrow">ON-CHAIN DE PRUEBA · SIN FONDOS</span><h2 id="phase-title">PREPARACIÓN</h2></div><time id="phase-time">02:00</time></div>
+          <div class="phase-heading"><div><span class="eyebrow">ESCROW DE PRUEBA · YACI LOCAL</span><h2 id="phase-title">PREPARACIÓN</h2></div><time id="phase-time">02:00</time></div>
           <p id="phase-description">Elegí tu apariencia y observá en vivo la del rival.</p>
+          <section id="funding-controls" aria-live="polite" hidden><p id="funding-status"></p><button id="fund-match" class="text-button" type="button" hidden>Crear escrow y aportar 3 ADA</button><button id="refund-funding" class="text-button" type="button" hidden>Recuperar depósito expirado</button></section>
           <div id="phase-wardrobe"></div>
         </section>
         <div class="hud">
@@ -105,7 +106,7 @@
           <span class="control-group"><kbd>J</kbd><span>LIGERO</span></span>
           <span class="control-group"><kbd>K</kbd><span>PESADO · MANTENER / SOLTAR</span></span>
         </section>
-        <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="arena-wallet-button" class="text-button" type="button" hidden>Conectar wallet</button><button id="publish-result" class="text-button" type="button" hidden>Publicar declaración</button><button id="request-tribunal" class="text-button" type="button" disabled hidden>Tribunal · próximamente</button><button id="return-button" class="text-button" type="button" hidden>Volver al lobby</button></div>
+        <div class="arena-actions"><span id="match-message" role="status" aria-live="polite">Enfrentamiento casual · sin wallet</span><button id="arena-wallet-button" class="text-button" type="button" hidden>Conectar wallet</button><button id="publish-result" class="text-button" type="button" hidden>Publicar declaración</button><button id="claim-result" class="text-button" type="button" hidden>Registrar claim en escrow</button><button id="settle-match" class="text-button" type="button" hidden>Liquidar escrow</button><button id="request-tribunal" class="text-button" type="button" disabled hidden>Tribunal · próximamente</button><button id="return-button" class="text-button" type="button" hidden>Volver al lobby</button></div>
         <p id="chain-status" class="chain-status" role="status" aria-live="polite" hidden></p>
       </section>
       <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-dialog-title">

@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasSharedWalletUtxo, publishResultDeclaration, resultClaimMessage, resultDeclarationMetadata, signResultClaim, RESULT_METADATA_LABEL } from "./onchain.js";
+import { hasSharedWalletUtxo, matchClaimOutcome, publishResultDeclaration, resultClaimMessage, resultDeclarationMetadata, signResultClaim, submitMatchClaim, RESULT_METADATA_LABEL } from "./onchain.js";
 
 const match = { done: true, matchId: "a".repeat(64), result: { winner: 1 } };
 const proof = { key: "ab".repeat(40), signature: "cd".repeat(180) };
+
+test("maps finalized combat results to escrow claims", () => {
+  assert.deepEqual(matchClaimOutcome(match), { type: "winner", seat: 1 });
+  assert.deepEqual(matchClaimOutcome({ ...match, result: { winner: null } }), { type: "draw" });
+  assert.throws(() => matchClaimOutcome({ ...match, done: false }), /identificador final válido/);
+});
 
 test("signs and formats a wallet-bound result claim within Cardano metadata limits", async () => {
   assert.equal(resultClaimMessage(match, 0), `crypto-fighter/claim/v1|${match.matchId}|player-0|winner-1`);
@@ -35,7 +41,9 @@ test("rejects unfinished or malformed matches, seats, results, and signatures", 
 });
 
 test("blocks mainnet wallet IDs before contacting Yaci or signing", async () => {
-  await assert.rejects(publishResultDeclaration({ getNetworkId: async () => 1 }, match, 0, proof), /solo permite wallets en una red testnet/);
+  const mainnetWallet = { getNetworkId: async () => 1 };
+  await assert.rejects(publishResultDeclaration(mainnetWallet, match, 0, proof), /solo permite wallets en una red testnet/);
+  await assert.rejects(submitMatchClaim(mainnetWallet, match, 0), /solo permite wallets en una red testnet/);
 });
 
 test("requires a wallet UTxO to also exist on the configured Yaci chain", () => {

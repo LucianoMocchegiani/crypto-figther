@@ -14,6 +14,10 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
+    },
+    "./escrow": {
+      "types": "./dist/escrow.d.ts",
+      "import": "./dist/escrow.js"
     }
   },
   "files": [
@@ -30,6 +34,7 @@
     "typecheck": "tsc --noEmit",
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
+    "start:observer": "tsx src/observer.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },

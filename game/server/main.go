@@ -19,18 +19,19 @@ import (
 )
 
 type message struct {
-	Type       string                `json:"type"`
-	Player     *int                  `json:"player,omitempty"`
-	Match      *combat.Match         `json:"match,omitempty"`
-	Message    string                `json:"message,omitempty"`
-	Token      string                `json:"token,omitempty"`
-	MatchID    string                `json:"matchId,omitempty"`
-	Mode       string                `json:"mode,omitempty"`
-	Phase      string                `json:"phase,omitempty"`
-	Deadline   int64                 `json:"deadline,omitempty"`
-	Appearance *[2]appearanceLoadout `json:"appearance,omitempty"`
-	Challenge  string                `json:"challenge,omitempty"`
-	Accepted   bool                  `json:"accepted,omitempty"`
+	Type            string                `json:"type"`
+	Player          *int                  `json:"player,omitempty"`
+	Match           *combat.Match         `json:"match,omitempty"`
+	Message         string                `json:"message,omitempty"`
+	Token           string                `json:"token,omitempty"`
+	MatchID         string                `json:"matchId,omitempty"`
+	Mode            string                `json:"mode,omitempty"`
+	Phase           string                `json:"phase,omitempty"`
+	Deadline        int64                 `json:"deadline,omitempty"`
+	Appearance      *[2]appearanceLoadout `json:"appearance,omitempty"`
+	WalletAddresses *[2]string            `json:"walletAddresses,omitempty"`
+	Challenge       string                `json:"challenge,omitempty"`
+	Accepted        bool                  `json:"accepted,omitempty"`
 }
 
 type incomingMessage struct {
@@ -234,6 +235,15 @@ func main() {
 		return false
 	}}
 	game := newRoomManager(maxRooms)
+	game.platformTreasury = strings.TrimSpace(os.Getenv("PLATFORM_TREASURY"))
+	if game.platformTreasury == "" {
+		game.platformTreasury = platformTreasuryAddress
+	}
+	if observerURL := strings.TrimSpace(os.Getenv("ESCROW_OBSERVER_URL")); isLocalObserverURL(observerURL) && strings.HasPrefix(game.platformTreasury, "addr_test1") {
+		game.fundingVerifier = localEscrowVerifier(observerURL)
+	} else {
+		log.Printf("on-chain funding disabled: a local observer and testnet treasury are required")
+	}
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok\n"))
@@ -259,6 +269,7 @@ func main() {
 		var queued *queuedClient
 		var joinErr error
 		var walletKeyHash string
+		var walletIdentity queueWalletIdentity
 		resuming := resumeToken != ""
 		if resuming {
 			r, s = game.reconnect(conn, resumeToken, time.Now())
@@ -284,7 +295,8 @@ func main() {
 					_ = conn.Close()
 					return
 				}
-				walletKeyHash, err = verifyQueueIdentity(mode, challenge, raw)
+				walletIdentity, err = verifyQueueWalletIdentity(mode, challenge, raw)
+				walletKeyHash = walletIdentity.KeyHash
 				if err != nil {
 					_ = conn.WriteJSON(message{Type: "error", Message: err.Error()})
 					_ = conn.Close()
@@ -311,6 +323,9 @@ func main() {
 				return
 			}
 			queued = nil
+		}
+		if !resuming && mode == "onchain" {
+			r.bindWalletAddress(s.id, walletIdentity.Address)
 		}
 		defer func() {
 			if other, retained := r.disconnect(s, time.Now()); retained {

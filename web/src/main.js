@@ -5,7 +5,7 @@ import { createAppearanceSelector } from "./visuals/appearance.js";
 import { createWardrobePreview } from "./visuals/preview.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
-import { publishResultDeclaration, signResultClaim } from "./onchain.js";
+import { matchFundingStatus, publishResultDeclaration, refundMatchFunding, settleMatch, signResultClaim, submitMatchClaim, submitMatchFunding } from "./onchain.js";
 
 const $ = (selector) => document.querySelector(selector);
 const viewport = $("#viewport");
@@ -22,6 +22,12 @@ const returnButton = $("#return-button");
 const walletButton = $("#wallet-button");
 const arenaWalletButton = $("#arena-wallet-button");
 const publishResultButton = $("#publish-result");
+const claimResultButton = $("#claim-result");
+const settleMatchButton = $("#settle-match");
+const fundingControls = $("#funding-controls");
+const fundingStatusText = $("#funding-status");
+const fundMatchButton = $("#fund-match");
+const refundFundingButton = $("#refund-funding");
 const tribunalButton = $("#request-tribunal");
 const chainStatus = $("#chain-status");
 const walletStatus = $("#wallet-status");
@@ -71,6 +77,12 @@ let authenticatedWallet = null;
 let selectedMode = "casual";
 let publishedDeclaration = null;
 let publishingDeclaration = false;
+let submittedClaim = null;
+let claimingResult = false;
+let fundingStatus = null;
+let fundingBusy = false;
+let settlementBusy = false;
+let lastFundingPoll = 0;
 let pendingWalletIdentity = null;
 let resumeToken = null;
 let reconnectDeadline = 0;
@@ -122,12 +134,12 @@ function syncWalletButtons() {
   for (const button of [walletButton, arenaWalletButton]) {
     button.textContent = connectedWallet ? `${connectedWallet.name} · ${connectedWallet.networkId === 0 ? "Testnet" : networkName(connectedWallet.networkId)}` : "Conectar wallet";
     button.setAttribute("aria-label", connectedWallet ? `Desconectar ${connectedWallet.name}` : "Conectar wallet");
-    button.disabled = publishingDeclaration || seeking;
+    button.disabled = publishingDeclaration || claimingResult || fundingBusy || settlementBusy || seeking;
   }
 }
 
 function toggleWallet() {
-  if (publishingDeclaration || seeking) return;
+  if (publishingDeclaration || claimingResult || fundingBusy || settlementBusy || seeking) return;
   if (connectedWallet) {
     if (match?.mode === "onchain" && authenticatedWallet === connectedWallet) {
       walletStatus.textContent = "Esta sala quedó vinculada a la wallet que firmó el acceso; no se puede cambiar su identidad.";
@@ -160,9 +172,10 @@ async function authenticateQueue(connection, challenge) {
   try {
     const wallet = connectedWallet;
     if (!wallet || wallet.networkId !== 0) throw new Error("Conectá una wallet testnet antes de entrar a esta cola.");
+    const address = await wallet.api.getChangeAddress();
     const proof = await signMessage(wallet.api, `crypto-fighter/queue/v1|onchain|${challenge}`);
     if (connection !== socket || connection.readyState !== WebSocket.OPEN) return;
-    connection.send(JSON.stringify({ type: "wallet.authenticate", challenge, signature: proof.signature, key: proof.key }));
+    connection.send(JSON.stringify({ type: "wallet.authenticate", challenge, signature: proof.signature, key: proof.key, address }));
     $("#queue-title").textContent = "VALIDANDO WALLET";
     $("#queue-description").textContent = "El servidor verifica la firma antes de asignar sala o cola.";
   } catch (error) {
@@ -199,19 +212,82 @@ function sendAppearance() {
 
 function updatePhaseUI() {
   const phase = match?.phase;
-  const onchainPhase = match?.mode === "onchain" && ["preparation", "countdown"].includes(phase);
+  const onchainPhase = match?.mode === "onchain" && ["funding", "cancelled", "preparation", "countdown"].includes(phase);
   arenaScreen.dataset.stage = phase || "combat";
   phasePanel.hidden = !onchainPhase;
   appearanceSelector.setLocked(match?.mode === "onchain" && phase !== "preparation");
   if (!onchainPhase) return;
-  if (wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
-  phaseTitle.textContent = phase === "preparation" ? "PREPARACIÓN" : "CUENTA REGRESIVA";
-  phaseDescription.textContent = phase === "preparation"
-    ? "Elegí tu apariencia y observá en vivo la del rival. Estas opciones son cosméticas; no modifican el combate."
-    : "Equipamiento bloqueado. Al terminar el contador comienza el combate.";
+  phaseTitle.textContent = phase === "funding" ? "DEPÓSITOS" : phase === "cancelled" ? "PLAZO VENCIDO" : phase === "preparation" ? "PREPARACIÓN" : "CUENTA REGRESIVA";
+  phaseDescription.textContent = phase === "funding"
+    ? "Cada jugador debe revisar los términos y aprobar su depósito en su wallet. El combate comienza solo tras confirmar ambos depósitos en Yaci."
+    : phase === "cancelled" ? "No se confirmaron ambos depósitos a tiempo. El combate no comenzará; cada depósito confirmado puede recuperarse."
+      : phase === "preparation" ? "Elegí tu apariencia y observá en vivo la del rival. Estas opciones son cosméticas; no modifican el combate."
+        : "Equipamiento bloqueado. Al terminar el contador comienza el combate.";
+  const fundingPhase = phase === "funding" || phase === "cancelled";
+  fundingControls.hidden = !fundingPhase;
+  if (fundingPhase) renderFundingControls();
+  if (phase === "preparation" && wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
   const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
   phaseTime.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+function renderFundingControls() {
+  const datum = fundingStatus;
+  const ownDeposited = playerId === 0 ? datum?.deposited0 : datum?.deposited1;
+  fundingStatusText.textContent = datum
+    ? `Jugador 1: ${datum.deposited0 ? "confirmado" : "pendiente"} · Jugador 2: ${datum.deposited1 ? "confirmado" : "pendiente"}. ${datum.lovelace} lovelace bloqueados.`
+    : "Esperando que el jugador 1 inicialice el escrow. La aprobación de wallet no cuenta hasta aparecer en la cadena.";
+  const mayCreate = match.phase === "funding" && !datum && match.walletAddresses?.every(Boolean);
+  const mayDeposit = match.phase === "funding" && datum && !ownDeposited;
+  fundMatchButton.hidden = !(mayCreate || mayDeposit);
+  fundMatchButton.disabled = fundingBusy;
+  fundMatchButton.textContent = mayCreate ? "Crear escrow y aportar 3 ADA" : "Aportar 3 ADA";
+  refundFundingButton.hidden = match.phase !== "cancelled" || !datum || !ownDeposited;
+  refundFundingButton.disabled = fundingBusy;
+  if (Date.now() - lastFundingPoll > 2000) void refreshFundingStatus();
+}
+
+async function refreshFundingStatus() {
+  if (!match || match.mode !== "onchain" || !connectedWallet || !["funding", "cancelled"].includes(match.phase) || Date.now() - lastFundingPoll < 1800) return;
+  lastFundingPoll = Date.now();
+  try {
+    fundingStatus = await matchFundingStatus(connectedWallet.api, match.matchId);
+    renderFundingControls();
+  } catch (error) {
+    fundingStatusText.textContent = `No se pudo consultar Yaci; el combate permanece bloqueado: ${error?.message || "sin conexión"}.`;
+  }
+}
+
+fundMatchButton.addEventListener("click", async () => {
+  if (!match || !authenticatedWallet || authenticatedWallet !== connectedWallet || fundingBusy) return;
+  fundingBusy = true;
+  renderFundingControls();
+  try {
+    const txHash = await submitMatchFunding(authenticatedWallet.api, match, playerId);
+    fundingStatusText.textContent = `Transacción enviada (${txHash}); esperando confirmación en Yaci. El combate sigue bloqueado.`;
+  } catch (error) {
+    fundingStatusText.textContent = `No se pudo enviar el depósito: ${error?.message || "error desconocido"}.`;
+  } finally {
+    fundingBusy = false;
+    syncWalletButtons();
+    lastFundingPoll = 0;
+    void refreshFundingStatus();
+  }
+});
+
+refundFundingButton.addEventListener("click", async () => {
+  if (!match || !authenticatedWallet || authenticatedWallet !== connectedWallet || fundingBusy) return;
+  fundingBusy = true;
+  try {
+    const txHash = await refundMatchFunding(authenticatedWallet.api, match.matchId);
+    fundingStatusText.textContent = `Refund enviado (${txHash}); verificá la devolución en Yaci.`;
+  } catch (error) {
+    fundingStatusText.textContent = `No se pudo devolver el depósito: ${error?.message || "error desconocido"}.`;
+  } finally {
+    fundingBusy = false;
+    syncWalletButtons();
+  }
+});
 
 wardrobe.addEventListener("change", sendAppearance);
 wardrobe.addEventListener("click", (event) => {
@@ -253,6 +329,58 @@ publishResultButton.addEventListener("click", async () => {
     publishingDeclaration = false;
     returnButton.disabled = false;
     publishResultButton.disabled = publishedDeclaration?.matchId === match?.matchId;
+    syncWalletButtons();
+  }
+});
+claimResultButton.addEventListener("click", async () => {
+  if (!match?.done || match.mode !== "onchain" || claimingResult || submittedClaim?.matchId === match.matchId) return;
+  if (!authenticatedWallet || authenticatedWallet !== connectedWallet) {
+    chainStatus.hidden = false;
+    chainStatus.textContent = "El claim requiere la misma wallet testnet que autenticó la sala.";
+    return;
+  }
+  const submittedMatch = match;
+  const submittedPlayer = playerId;
+  const wallet = authenticatedWallet.api;
+  const connection = socket;
+  claimingResult = true;
+  syncWalletButtons();
+  returnButton.disabled = true;
+  claimResultButton.disabled = true;
+  chainStatus.hidden = false;
+  chainStatus.textContent = "Firmá la prueba del puesto y luego aprobá la transacción del claim en tu wallet.";
+  try {
+    const proof = await signResultClaim(wallet, submittedMatch, submittedPlayer);
+    const identity = await verifyMatchWallet(connection, submittedMatch.matchId, proof);
+    if (!identity.accepted) throw new Error(identity.message || "El servidor rechazó la identidad de wallet.");
+    const txHash = await submitMatchClaim(wallet, submittedMatch, submittedPlayer);
+    submittedClaim = { matchId: submittedMatch.matchId, txHash };
+    claimResultButton.textContent = "Claim enviado";
+    chainStatus.textContent = `Yaci aceptó el claim (pendiente de confirmación): ${txHash}. Requiere un escrow ya financiado en Yaci local y que haya comenzado el plazo de juzgamiento.`;
+  } catch (error) {
+    chainStatus.textContent = `No se registró el claim: ${error?.message || "error desconocido"}. Podés reintentar.`;
+  } finally {
+    claimingResult = false;
+    returnButton.disabled = false;
+    claimResultButton.disabled = submittedClaim?.matchId === match?.matchId;
+    syncWalletButtons();
+  }
+});
+settleMatchButton.addEventListener("click", async () => {
+  if (!match?.done || match.mode !== "onchain" || !authenticatedWallet || authenticatedWallet !== connectedWallet || settlementBusy) return;
+  settlementBusy = true;
+  settleMatchButton.disabled = true;
+  syncWalletButtons();
+  chainStatus.hidden = false;
+  chainStatus.textContent = "Aprobá la liquidación en tu wallet. El validador verificará los claims, el plazo y el fee real.";
+  try {
+    const txHash = await settleMatch(authenticatedWallet.api, match.matchId);
+    chainStatus.textContent = `Liquidación enviada (${txHash}); esperando inclusión en Yaci.`;
+  } catch (error) {
+    chainStatus.textContent = `No se pudo liquidar: ${error?.message || "error desconocido"}.`;
+  } finally {
+    settlementBusy = false;
+    settleMatchButton.disabled = false;
     syncWalletButtons();
   }
 });
@@ -336,6 +464,12 @@ function searchForMatch() {
     authenticatedWallet = null;
     for (const button of Object.values(modeButtons)) button.disabled = true;
     publishedDeclaration = null;
+    submittedClaim = null;
+    fundingStatus = null;
+    fundingBusy = false;
+    settlementBusy = false;
+    claimResultButton.disabled = false;
+    claimResultButton.textContent = "Registrar claim en escrow";
     chainStatus.hidden = true;
   }
   keys.clear();
@@ -451,9 +585,14 @@ function searchForMatch() {
       } else if (message.type === "state" && message.match?.players?.length === 2) {
         const previousMatchId = match?.matchId;
         const wasDone = match?.done;
-        match = { ...message.match, matchId: message.matchId, mode: message.mode, phase: message.phase || "combat", deadline: message.deadline || 0, appearance: message.appearance };
+        match = { ...message.match, matchId: message.matchId, mode: message.mode, phase: message.phase || "combat", deadline: message.deadline || 0, appearance: message.appearance, walletAddresses: message.walletAddresses };
         if (match.matchId !== previousMatchId) {
           publishedDeclaration = null;
+          submittedClaim = null;
+          fundingStatus = null;
+          lastFundingPoll = 0;
+          claimResultButton.disabled = false;
+          claimResultButton.textContent = "Registrar claim en escrow";
           publishResultButton.disabled = false;
           publishResultButton.textContent = "Publicar declaración";
           chainStatus.textContent = "";
@@ -477,10 +616,12 @@ function searchForMatch() {
         const onchainMatch = match.mode === "onchain";
         arenaWalletButton.hidden = !match.done || !onchainMatch || Boolean(authenticatedWallet);
         publishResultButton.hidden = !match.done || !onchainMatch;
+        claimResultButton.hidden = !match.done || !onchainMatch;
+        settleMatchButton.hidden = !match.done || !onchainMatch;
         tribunalButton.hidden = !match.done || !onchainMatch;
         chainStatus.hidden = !match.done || !onchainMatch;
         if (match.done && !wasDone && onchainMatch) {
-          chainStatus.textContent = "La declaración no liquida fondos ni valida el combate. El tribunal aún no está implementado.";
+          chainStatus.textContent = "El resultado del combate no determina por sí solo la validez del claim. Los claims y la liquidación requieren un escrow financiado; el tribunal sigue deshabilitado.";
         }
         if (match.done) {
           resumeToken = null;
@@ -494,11 +635,11 @@ function searchForMatch() {
         arenaScreen.hidden = false;
         queuePanel.hidden = true;
         returnButton.hidden = !match.done;
-        const stageLabel = match.phase === "preparation" ? "Preparación on-chain" : match.phase === "countdown" ? "Cuenta regresiva" : match.done ? "Partida finalizada" : `En partida · jugador ${playerId + 1}`;
-        const connectionState = match.done ? "done" : match.phase === "preparation" || match.phase === "countdown" ? "waiting" : "live";
+        const stageLabel = match.phase === "funding" ? "Esperando depósitos confirmados" : match.phase === "cancelled" ? "Plazo de depósitos vencido" : match.phase === "preparation" ? "Preparación on-chain" : match.phase === "countdown" ? "Cuenta regresiva" : match.done ? "Partida finalizada" : `En partida · jugador ${playerId + 1}`;
+        const connectionState = match.done ? "done" : ["funding", "cancelled", "preparation", "countdown"].includes(match.phase) ? "waiting" : "live";
         if (status.textContent !== stageLabel || status.dataset.state !== connectionState) setConnection(stageLabel, connectionState);
         const identity = authenticatedWallet ? `Wallet testnet verificada · ${authenticatedWallet.name}` : connectedWallet ? `Wallet local · ${connectedWallet.name} · no verificada` : "Invitado";
-        $("#match-message").textContent = match.done ? (onchainMatch ? "Modo on-chain de prueba · sin depósitos ni liquidación" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "preparation" ? "Preparación on-chain de prueba · sin fondos · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
+        $("#match-message").textContent = match.done ? (onchainMatch ? "Resultado on-chain local · claims y settlement requieren el escrow financiado" : "Resultado casual · sin declaraciones ni fondos en juego") : match.phase === "funding" ? "Aportes 1 ADA + 2 ADA de garantía por jugador · solo ADA de prueba" : match.phase === "cancelled" ? "El escrow no se financió a tiempo · no se inicia combate" : match.phase === "preparation" ? "Preparación on-chain · loadout cosmético sincronizado" : match.phase === "countdown" ? "Equipamiento bloqueado · comienza la pelea" : `${identity} · jugador ${playerId + 1} · región de prueba`;
         updateHud(match);
       } else if (message.type === "opponent.disconnected") {
         $("#match-message").textContent = message.message;
@@ -536,7 +677,7 @@ function searchForMatch() {
   });
 }
 
-function showLobby(message = "Una región de prueba. Sin depósitos ni fondos en juego.") {
+function showLobby(message = "Elegí modo casual o escrow local de prueba; no uses fondos reales.") {
   resumeToken = null;
   reconnectDeadline = 0;
   clearTimeout(reconnectTimer);
@@ -579,7 +720,7 @@ returnButton.addEventListener("click", () => showLobby("Volviste al inicio. La p
 setInterval(sendInput, 50);
 setInterval(updatePhaseUI, 250);
 setInterval(() => {
-  if (((seeking && queueReady) || match?.done || (match?.mode === "onchain" && ["preparation", "countdown"].includes(match.phase))) && socket?.readyState === WebSocket.OPEN) socket.send('{"type":"keepalive"}');
+  if (((seeking && queueReady) || match?.done || (match?.mode === "onchain" && ["funding", "cancelled", "preparation", "countdown"].includes(match.phase))) && socket?.readyState === WebSocket.OPEN) socket.send('{"type":"keepalive"}');
 }, 10_000);
 setInterval(() => {
   if (seeking && queueStartedAt) {
@@ -598,7 +739,7 @@ function updateHud(state) {
   }
   if (state.done) {
     const winner = state.result?.winner;
-    resultsMode.textContent = state.mode === "onchain" ? "ON-CHAIN DE PRUEBA · SIN FONDOS" : "PELEA CASUAL · RESULTADO OFF-CHAIN";
+    resultsMode.textContent = state.mode === "onchain" ? "ON-CHAIN LOCAL · ESCROW DE PRUEBA" : "PELEA CASUAL · RESULTADO OFF-CHAIN";
     resultsTitle.textContent = winner == null ? "EMPATE" : winner === playerId ? "¡VICTORIA!" : "DERROTA";
     resultsSummary.textContent = winner == null ? "La pelea termina igualada." : `Jugador ${winner + 1} gana el enfrentamiento.`;
     resultCards.forEach(({ card, status: label, stocks: remainingStocks, damage }, id) => {
