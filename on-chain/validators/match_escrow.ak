@@ -15,10 +15,6 @@ pub const deposit = funds + guarantee
 
 pub const inline_datum_reserve = 300_000
 
-pub const agreed_charge_multiplier = 2
-
-pub const silence_charge_multiplier = 4
-
 pub type Seat {
   Player0
   Player1
@@ -41,17 +37,15 @@ pub type MatchDatum {
     funding_deadline: Int,
     judging_start: Int,
     judging_deadline: Int,
-    claim0: Option<Outcome>,
-    claim1: Option<Outcome>,
   }
 }
 
 pub type Action {
   Deposit(Seat)
-  Claim(Seat, Outcome)
   RefundFunding
   CancelByAgreement
-  Settle
+  Settle(Outcome)
+  RefundAfterTimeout
 }
 
 fn is_key_address(addr: Address) -> Bool {
@@ -88,10 +82,12 @@ fn reserve_for(datum: MatchDatum, seat: Seat) -> Int {
   }
 }
 
-fn valid_terms(datum: MatchDatum) -> Bool {
+fn valid_terms(datum: MatchDatum, settlement_key: VerificationKeyHash) -> Bool {
   and {
     datum.match_id != #"",
     datum.player0 != datum.player1,
+    !signed_by(datum.player0, [settlement_key]),
+    !signed_by(datum.player1, [settlement_key]),
     datum.player0 != datum.treasury,
     datum.player1 != datum.treasury,
     is_key_address(datum.player0),
@@ -135,75 +131,35 @@ fn output_to(addr: Address, amount: Int, tx: Transaction) -> Bool {
   lovelace_to(addr, tx) >= amount
 }
 
-fn output_at_least(addr: Address, minimum: Int, tx: Transaction) -> Bool {
-  lovelace_to(addr, tx) >= minimum
-}
-
-fn treasury_output(addr: Address, minimum: Int, tx: Transaction) -> Bool {
-  lovelace_to(addr, tx) >= minimum
-}
-
-// change can create multiple outputs at a player's address; the validator checks their combined ADA.
-
-fn settle_agreed(datum: MatchDatum, tx: Transaction) -> Bool {
-  let charge = agreed_charge_multiplier * tx.fee
-  expect charge <= guarantee
-  expect Some(_) = datum.claim0
-  expect Some(result) = datum.claim1
-  let (p0funds, p1funds) = when result is {
-    Draw -> (funds, funds)
-    Winner(Player0) -> (2 * funds, 0)
-    Winner(Player1) -> (0, 2 * funds)
-  }
-  and {
-    output_at_least(datum.player0, guarantee - charge + p0funds + reserve_for(datum, Player0), tx),
-    output_at_least(datum.player1, guarantee - charge + p1funds + reserve_for(datum, Player1), tx),
-    treasury_output(datum.treasury, 3 * tx.fee, tx),
-  }
-}
-
-fn settle_silence(datum: MatchDatum, tx: Transaction) -> Bool {
-  let charge = silence_charge_multiplier * tx.fee
-  expect charge <= guarantee
-  and {
-    output_at_least(datum.player0, funds + guarantee - charge + reserve_for(datum, Player0), tx),
-    output_at_least(datum.player1, funds + guarantee - charge + reserve_for(datum, Player1), tx),
-    treasury_output(datum.treasury, 2 * charge - tx.fee, tx),
-  }
-}
-
-fn refund_both(datum: MatchDatum, tx: Transaction) -> Bool {
-  and {
-    output_to(datum.player0, deposit + reserve_for(datum, Player0), tx),
-    output_to(datum.player1, deposit + reserve_for(datum, Player1), tx),
-  }
-}
-
-fn valid_settlement(datum: MatchDatum, input: Output, tx: Transaction) -> Bool {
+// The server pays the transaction fee separately; escrowed guarantees are returned in full.
+fn settle_server(datum: MatchDatum, settlement_key: VerificationKeyHash, result: Outcome, input: Output, tx: Transaction) -> Bool {
   expect input.value == assets.from_lovelace(expected_locked(datum))
-  let after_deadline = interval.is_entirely_after(
-    tx.validity_range,
-    datum.judging_deadline,
-  )
+  let (p0, p1) = when result is {
+    Draw -> (deposit, deposit)
+    Winner(Player0) -> (guarantee + 2 * funds, guarantee)
+    Winner(Player1) -> (guarantee, guarantee + 2 * funds)
+  }
   and {
-    when (datum.claim0, datum.claim1) is {
-      (None, None) -> after_deadline && settle_silence(datum, tx)
-      (Some(a), Some(b)) ->
-        if a == b {
-          interval.is_entirely_after(tx.validity_range, datum.judging_start) && settle_agreed(
-            datum,
-            tx,
-          )
-        } else {
-          after_deadline && refund_both(datum, tx)
-        }
-      _ -> after_deadline && refund_both(datum, tx)
-    },
+    interval.is_entirely_after(tx.validity_range, datum.judging_start),
+    interval.is_entirely_before(tx.validity_range, datum.judging_deadline),
+    list.has(tx.extra_signatories, settlement_key),
+    output_to(datum.player0, p0 + reserve_for(datum, Player0), tx),
+    output_to(datum.player1, p1 + reserve_for(datum, Player1), tx),
     list.filter(tx.outputs, fn(o) { o.address == input.address }) == [],
   }
 }
 
-validator match_escrow {
+fn refund_both(datum: MatchDatum, input: Output, tx: Transaction) -> Bool {
+  and {
+    input.value == assets.from_lovelace(expected_locked(datum)),
+    interval.is_entirely_after(tx.validity_range, datum.judging_deadline),
+    output_to(datum.player0, deposit + reserve_for(datum, Player0), tx),
+    output_to(datum.player1, deposit + reserve_for(datum, Player1), tx),
+    list.filter(tx.outputs, fn(o) { o.address == input.address }) == [],
+  }
+}
+
+validator match_escrow(settlement_key: VerificationKeyHash) {
   spend(
     datum: Option<MatchDatum>,
     action: Action,
@@ -211,7 +167,7 @@ validator match_escrow {
     tx: Transaction,
   ) {
     expect Some(current) = datum
-    expect valid_terms(current)
+    expect valid_terms(current, settlement_key)
     expect Some(input) = list.find(
       tx.inputs,
       fn(input) { input.output_reference == own_ref },
@@ -239,26 +195,6 @@ validator match_escrow {
         output.value == assets.from_lovelace(expected_locked(next)) && input.output.value == assets.from_lovelace(
           expected_locked(current),
         )
-      }
-      Claim(seat, outcome) -> {
-        expect current.deposited0 && current.deposited1
-        expect now_after(tx.validity_range, current.judging_start)
-        expect now_before(tx.validity_range, current.judging_deadline)
-        let (next, signer) = when seat is {
-          Player0 -> {
-            expect current.claim0 == None
-            (MatchDatum { ..current, claim0: Some(outcome) }, current.player0)
-          }
-          Player1 -> {
-            expect current.claim1 == None
-            (MatchDatum { ..current, claim1: Some(outcome) }, current.player1)
-          }
-        }
-        expect signed_by(signer, tx.extra_signatories)
-        let output = continuing_output(input.output, tx)
-        expect InlineDatum(next_data) = output.datum
-        expect next_data == next
-        input.output.value == assets.from_lovelace(expected_locked(current)) && output.value == input.output.value
       }
       RefundFunding -> {
         expect current.deposited0 != current.deposited1
@@ -294,9 +230,13 @@ validator match_escrow {
           fn(o) { o.address == input.output.address },
         ) == []
       }
-      Settle -> {
+      Settle(result) -> {
         expect current.deposited0 && current.deposited1
-        valid_settlement(current, input.output, tx)
+        settle_server(current, settlement_key, result, input.output, tx)
+      }
+      RefundAfterTimeout -> {
+        expect current.deposited0 && current.deposited1
+        refund_both(current, input.output, tx)
       }
     }
   }
@@ -318,6 +258,8 @@ const test_treasury =
 
 const test_script = #"22222222222222222222222222222222222222222222222222222222"
 
+const test_settlement_key = #"55555555555555555555555555555555555555555555555555555555"
+
 fn initial_datum(deposited0: Bool, deposited1: Bool) -> MatchDatum {
   MatchDatum {
     match_id: test_match_id,
@@ -330,8 +272,6 @@ fn initial_datum(deposited0: Bool, deposited1: Bool) -> MatchDatum {
     funding_deadline: 1_000_000,
     judging_start: 1_360_000,
     judging_deadline: 1_960_000,
-    claim0: None,
-    claim1: None,
   }
 }
 
@@ -384,8 +324,7 @@ test player1_can_fund_after_player0_before_deadline() {
   let current = initial_datum(True, False)
   let next = MatchDatum { ..current, deposited1: True }
   let tx = tx_with_range([state_output(next)], [test_player1], 100, 200)
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
     test_ref(),
     Transaction {
@@ -395,29 +334,11 @@ test player1_can_fund_after_player0_before_deadline() {
   )
 }
 
-test player0_can_record_a_claim() {
-  let current = initial_datum(True, True)
-  let next = MatchDatum { ..current, claim0: Some(Winner(Player1)) }
-  let tx = tx_with_range(
-    [state_output(next)],
-    [test_player0],
-    1_360_001,
-    1_360_100,
-  )
-  match_escrow.spend(
-    Some(current),
-    Claim(Player0, Winner(Player1)),
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
 test fail_deposit_signed_by_wrong_player() fail {
   let current = initial_datum(True, False)
   let next = MatchDatum { ..current, deposited1: True }
   let tx = tx_with_range([state_output(next)], [test_player0], 100, 200)
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -433,26 +354,8 @@ test fail_late_deposit() fail {
     1_000_001,
     1_000_100,
   )
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     Deposit(Player1),
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
-test fail_claim_before_judging() fail {
-  let current = initial_datum(True, True)
-  let next = MatchDatum { ..current, claim0: Some(Draw) }
-  let tx = tx_with_range(
-    [state_output(next)],
-    [test_player0],
-    1_000_001,
-    1_000_100,
-  )
-  match_escrow.spend(
-    Some(current),
-    Claim(Player0, Draw),
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
   )
@@ -473,8 +376,7 @@ test fail_refund_before_funding_deadline() fail {
     999_900,
     999_999,
   )
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -496,8 +398,7 @@ test refund_unfunded_match_to_original_player() {
     1_000_001,
     1_000_100,
   )
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -510,8 +411,7 @@ test fail_if_reserve_owner_is_not_the_initial_depositor() fail {
     reserve_owner: Player1,
   }
   let tx = tx_with_range([], [], 1_000_001, 1_000_100)
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -533,8 +433,7 @@ test fail_if_refund_redirects_deposit() fail {
     1_000_001,
     1_000_100,
   )
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     RefundFunding,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
@@ -568,164 +467,31 @@ test cancel_accepts_player_change_alongside_full_refunds() {
     1_000,
     1_100,
   )
-  match_escrow.spend(
-    Some(current),
+  match_escrow.spend(test_settlement_key, Some(current),
     CancelByAgreement,
     test_ref(),
     Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
   )
 }
 
-test fail_agreed_settlement_without_both_claims() fail {
-  let current = MatchDatum {
-    ..initial_datum(True, True),
-    claim0: Some(Winner(Player0)),
-  }
-  let tx = tx_with_range([], [], 1_360_001, 1_360_100)
-  match_escrow.spend(
-    Some(current),
-    Settle,
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
-test fail_agreed_settlement_for_conflicting_claims_before_timeout() fail {
-  let current = MatchDatum {
-    ..initial_datum(True, True),
-    claim0: Some(Winner(Player0)),
-    claim1: Some(Winner(Player1)),
-  }
-  let tx = tx_with_range([], [], 1_360_001, 1_360_100)
-  match_escrow.spend(
-    Some(current),
-    Settle,
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
-test output_lookup_for_unilateral_refund() {
+test settlement_requires_the_server_key_and_returns_the_full_guarantee() {
   let current = initial_datum(True, True)
   let tx = tx_with_range(
     [
       Output {
         address: current.player0,
-        value: assets.from_lovelace(deposit + inline_datum_reserve),
+        value: assets.from_lovelace(2 * funds + guarantee + inline_datum_reserve),
         datum: transaction.NoDatum,
         reference_script: None,
       },
       Output {
         address: current.player1,
-        value: assets.from_lovelace(deposit),
+        value: assets.from_lovelace(guarantee),
         datum: transaction.NoDatum,
         reference_script: None,
       },
     ],
-    [],
-    1_960_001,
-    1_960_100,
-  )
-  output_to(current.player0, deposit + inline_datum_reserve, tx) && output_to(
-    current.player1,
-    deposit,
-    tx,
-  )
-}
-
-test unilateral_claim_refunds_both_players_after_deadline() {
-  let current = MatchDatum {
-    ..initial_datum(True, True),
-    claim0: Some(Winner(Player0)),
-  }
-  let tx = tx_with_range(
-    [
-      Output {
-        address: current.player0,
-        value: assets.from_lovelace(deposit + inline_datum_reserve),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-      Output {
-        address: current.player1,
-        value: assets.from_lovelace(deposit),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-    ],
-    [],
-    1_960_001,
-    1_960_100,
-  )
-  match_escrow.spend(
-    Some(current),
-    Settle,
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
-test conflicting_claims_refund_both_players_after_deadline() {
-  let current = MatchDatum {
-    ..initial_datum(True, True),
-    claim0: Some(Winner(Player0)),
-    claim1: Some(Winner(Player1)),
-  }
-  let tx = tx_with_range(
-    [
-      Output {
-        address: current.player0,
-        value: assets.from_lovelace(deposit + inline_datum_reserve),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-      Output {
-        address: current.player1,
-        value: assets.from_lovelace(deposit),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-    ],
-    [],
-    1_960_001,
-    1_960_100,
-  )
-  match_escrow.spend(
-    Some(current),
-    Settle,
-    test_ref(),
-    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
-  )
-}
-
-test settle_agreed_winner_and_route_fee_revenue() {
-  let current = MatchDatum {
-    ..initial_datum(True, True),
-    claim0: Some(Winner(Player0)),
-    claim1: Some(Winner(Player0)),
-  }
-  let tx = tx_with_range(
-    [
-      Output {
-        address: current.player0,
-        value: assets.from_lovelace(2 * funds + guarantee - 2 * 100_000 + inline_datum_reserve),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-      Output {
-        address: current.player1,
-        value: assets.from_lovelace(guarantee - 2 * 100_000),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-      Output {
-        address: current.treasury,
-        value: assets.from_lovelace(1_000_000),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-    ],
-    [],
+    [test_settlement_key],
     1_360_001,
     1_360_100,
   )
@@ -734,28 +500,95 @@ test settle_agreed_winner_and_route_fee_revenue() {
     fee: 100_000,
     inputs: [escrow_input(test_ref(), current)],
   }
-  match_escrow.spend(Some(current), Settle, test_ref(), tx)
+  match_escrow.spend(test_settlement_key, Some(current),
+    Settle(Winner(Player0)),
+    test_ref(),
+    tx,
+  )
 }
 
-test settle_silence_after_judging_deadline() {
+test settlement_draw_returns_both_guarantees_and_contributions() {
   let current = initial_datum(True, True)
   let tx = tx_with_range(
     [
       Output {
         address: current.player0,
-        value: assets.from_lovelace(funds + guarantee - 4 * 500_000 + inline_datum_reserve),
+        value: assets.from_lovelace(deposit + inline_datum_reserve),
         datum: transaction.NoDatum,
         reference_script: None,
       },
       Output {
         address: current.player1,
-        value: assets.from_lovelace(funds + guarantee - 4 * 500_000),
+        value: assets.from_lovelace(deposit),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+    [test_settlement_key],
+    1_360_001,
+    1_360_100,
+  )
+  match_escrow.spend(test_settlement_key, Some(current),
+    Settle(Draw),
+    test_ref(),
+    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
+  )
+}
+
+test fail_player_cannot_be_the_settlement_wallet() fail {
+  let current = MatchDatum {
+    ..initial_datum(True, True),
+    player0: address.from_verification_key(test_settlement_key),
+  }
+  let tx = tx_with_range([], [], 1_360_001, 1_360_100)
+  match_escrow.spend(test_settlement_key, Some(current),
+    Settle(Draw),
+    test_ref(),
+    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
+  )
+}
+
+test fail_settlement_without_server_signature() fail {
+  let current = initial_datum(True, True)
+  let tx = tx_with_range(
+    [
+      Output {
+        address: current.player0,
+        value: assets.from_lovelace(2 * funds + guarantee + inline_datum_reserve),
         datum: transaction.NoDatum,
         reference_script: None,
       },
       Output {
-        address: current.treasury,
-        value: assets.from_lovelace(3_500_000),
+        address: current.player1,
+        value: assets.from_lovelace(guarantee),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+    [test_player0],
+    1_360_001,
+    1_360_100,
+  )
+  match_escrow.spend(test_settlement_key, Some(current),
+    Settle(Winner(Player0)),
+    test_ref(),
+    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
+  )
+}
+
+test timeout_refund_returns_all_deposits_and_reserve_without_server() {
+  let current = initial_datum(True, True)
+  let tx = tx_with_range(
+    [
+      Output {
+        address: current.player0,
+        value: assets.from_lovelace(deposit + inline_datum_reserve),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+      Output {
+        address: current.player1,
+        value: assets.from_lovelace(deposit),
         datum: transaction.NoDatum,
         reference_script: None,
       },
@@ -764,10 +597,9 @@ test settle_silence_after_judging_deadline() {
     1_960_001,
     1_960_100,
   )
-  let tx = Transaction {
-    ..tx,
-    fee: 500_000,
-    inputs: [escrow_input(test_ref(), current)],
-  }
-  match_escrow.spend(Some(current), Settle, test_ref(), tx)
+  match_escrow.spend(test_settlement_key, Some(current),
+    RefundAfterTimeout,
+    test_ref(),
+    Transaction { ..tx, inputs: [escrow_input(test_ref(), current)] },
+  )
 }
