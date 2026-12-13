@@ -107,7 +107,7 @@ const opponentWardrobePreview = createWardrobePreview(opponentWardrobe.querySele
 
 let playerId = null;
 const appearanceSelector = createAppearanceSelector(fighters, undefined, wardrobePreview);
-const hubUI = createHubUI({ appearance: appearanceSelector, onLoadoutChange: sendAppearance });
+const hubUI = createHubUI({ appearance: appearanceSelector, onLoadoutChange: sendAppearance, getWallet: () => connectedWallet, onConnectWallet: openWalletDialog });
 let match = null;
 let socket = null;
 let seeking = false;
@@ -160,6 +160,7 @@ async function connectSelectedWallet(wallet) {
     const { name, networkId, api } = await connectWallet(wallet.id);
     connectedWallet = { name, networkId, api };
     syncWalletButtons();
+    hubUI.syncWallet();
     if (match?.done && match.mode === "onchain") refundTimeoutButton.hidden = false;
     walletStatus.textContent = `${networkName(networkId)}. Conexión local; identidad no verificada.`;
     walletDialog.close();
@@ -187,6 +188,7 @@ function toggleWallet() {
     connectedWallet = null;
     if (match?.done && match.mode === "onchain") authenticatedWallet = null;
     syncWalletButtons();
+    hubUI.syncWallet();
     walletStatus.textContent = "Desconectada en este juego; el permiso de la extensión puede seguir activo.";
   } else {
     openWalletDialog();

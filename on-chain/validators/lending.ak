@@ -156,7 +156,6 @@ validator lending(
         expect principal > 0 && repayment >= principal && due_at > 0
         expect is_key_address(borrower)
         expect borrower != lender
-        expect signed_by(lender, tx.extra_signatories)
         expect signed_by(borrower, tx.extra_signatories)
         expect input.output.value == offered_value(principal, stable_policy, stable_name)
         let settings = protocol_settings.read(tx, settings_policy, settings_token_name)
@@ -346,6 +345,44 @@ test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
     Open(borrower),
     test_ref(0),
     test_open_tx(1_400_000_000, False),
+  )
+}
+
+test borrower_opens_without_lender_signature() {
+  let borrower = address.from_verification_key(borrower_test)
+  let tx = Transaction {
+    ..test_open_tx(1_400_000_000, False),
+    extra_signatories: [borrower_test, oracle_test],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    tx,
+  )
+}
+
+test reject_opening_without_borrower_signature() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let tx = Transaction {
+    ..test_open_tx(1_400_000_000, False),
+    extra_signatories: [lender_test, oracle_test],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    tx,
   )
 }
 

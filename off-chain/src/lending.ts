@@ -241,7 +241,6 @@ export class LendingContract {
       referenceInput({ utxo: input.priceUtxo, label: "loanPrice" }),
       output({ address: this.address, value: { lovelace: input.collateral + RESERVE }, datum: { type: "inline", data: encodeLoanDatum(datum) }, label: "activeLoan" }),
       output({ address: borrower, value: { [this.stableUnit]: offer.principal }, label: "loanPrincipal" }),
-      guard.pubKey({ address: offer.lender }),
       guard.pubKey({ address: borrower }),
       guard.pubKey({ address: this.publisher }),
       validity(bounds),
