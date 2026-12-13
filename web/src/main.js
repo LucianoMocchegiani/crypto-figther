@@ -4,6 +4,7 @@ import { createFighter } from "./visuals/fighter.js";
 import { createAppearanceSelector } from "./visuals/appearance.js";
 import { createWardrobePreview } from "./visuals/preview.js";
 import { createHubUI } from "./hub.js";
+import { getMatchStage } from "./stage-ui.js";
 import { createStage } from "./visuals/stage.js";
 import { availableWallets, connectWallet, networkName, signMessage } from "./wallet.js";
 import { matchFundingStatus, publishResultDeclaration, refundMatchFunding, settleMatch, signResultClaim, submitMatchClaim, submitMatchFunding } from "./onchain.js";
@@ -29,7 +30,6 @@ const fundingControls = $("#funding-controls");
 const fundingStatusText = $("#funding-status");
 const fundMatchButton = $("#fund-match");
 const refundFundingButton = $("#refund-funding");
-const tribunalButton = $("#request-tribunal");
 const chainStatus = $("#chain-status");
 const walletStatus = $("#wallet-status");
 const walletDialog = $("#wallet-dialog");
@@ -45,6 +45,12 @@ const phaseTitle = $("#phase-title");
 const phaseTime = $("#phase-time");
 const phaseDescription = $("#phase-description");
 const phaseWardrobe = $("#phase-wardrobe");
+const fundingTerms = $("#funding-terms");
+const cancelledNotice = $("#cancelled-notice");
+const countdownNotice = $("#countdown-notice");
+const stageSteps = [...document.querySelectorAll("[data-stage-step]")];
+const depositStatuses = [$("#deposit-status-0"), $("#deposit-status-1")];
+const onchainOperations = $("#onchain-operations");
 const wardrobe = $("#wardrobe");
 const lobbyWardrobeParent = wardrobe.parentElement;
 const resultCards = [0, 1].map((id) => ({
@@ -82,6 +88,7 @@ let publishingDeclaration = false;
 let submittedClaim = null;
 let claimingResult = false;
 let fundingStatus = null;
+let fundingMessage = "";
 let fundingBusy = false;
 let settlementBusy = false;
 let lastFundingPoll = 0;
@@ -213,39 +220,51 @@ function sendAppearance() {
 }
 
 function updatePhaseUI() {
-  const phase = match?.phase;
-  const onchainPhase = match?.mode === "onchain" && ["funding", "cancelled", "preparation", "countdown"].includes(phase);
-  arenaScreen.dataset.stage = phase || "combat";
-  phasePanel.hidden = !onchainPhase;
-  const equipmentLocked = match?.mode === "onchain" && phase !== "preparation";
+  const stage = getMatchStage(match);
+  arenaScreen.dataset.stage = stage?.name || "combat";
+  phasePanel.hidden = !stage?.onchain;
+  if (stage?.onchain) phasePanel.dataset.stage = stage.name;
+  const equipmentLocked = match?.mode === "onchain" && match.phase !== "preparation";
   appearanceSelector.setLocked(equipmentLocked);
   hubUI.setLocked(equipmentLocked);
-  if (!onchainPhase) return;
-  phaseTitle.textContent = phase === "funding" ? "DEPÓSITOS" : phase === "cancelled" ? "PLAZO VENCIDO" : phase === "preparation" ? "PREPARACIÓN" : "CUENTA REGRESIVA";
-  phaseDescription.textContent = phase === "funding"
-    ? "Cada jugador debe revisar los términos y aprobar su depósito en su wallet. El combate comienza solo tras confirmar ambos depósitos en Yaci."
-    : phase === "cancelled" ? "No se confirmaron ambos depósitos a tiempo. El combate no comenzará; cada depósito confirmado puede recuperarse."
-      : phase === "preparation" ? "Elegí tu apariencia y observá en vivo la del rival. Estas opciones son cosméticas; no modifican el combate."
-        : "Equipamiento bloqueado. Al terminar el contador comienza el combate.";
-  const fundingPhase = phase === "funding" || phase === "cancelled";
-  fundingControls.hidden = !fundingPhase;
-  if (fundingPhase) renderFundingControls();
-  if (phase === "preparation" && wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
-  const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
-  phaseTime.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  if (!stage?.onchain) return;
+
+  phaseTitle.textContent = stage.title;
+  phaseDescription.textContent = stage.description;
+  phaseDescription.hidden = ["combat", "result"].includes(stage.name);
+  phaseTime.hidden = !stage.timed;
+  fundingTerms.hidden = stage.name !== "funding";
+  fundingControls.hidden = !["funding", "cancelled"].includes(stage.name);
+  cancelledNotice.hidden = stage.name !== "cancelled";
+  countdownNotice.hidden = stage.name !== "countdown";
+  stageSteps.forEach((item, index) => {
+    item.classList.toggle("is-complete", index < stage.step);
+    if (index === stage.step) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  });
+  if (stage.name === "preparation" && wardrobe.parentElement !== phaseWardrobe) phaseWardrobe.append(wardrobe);
+  else if (stage.name !== "preparation" && wardrobe.parentElement !== lobbyWardrobeParent) lobbyWardrobeParent.append(wardrobe);
+  if (["funding", "cancelled"].includes(stage.name)) renderFundingControls();
+  if (stage.timed) {
+    const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
+    phaseTime.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
 }
 
 function renderFundingControls() {
   const datum = fundingStatus;
   const ownDeposited = playerId === 0 ? datum?.deposited0 : datum?.deposited1;
-  fundingStatusText.textContent = datum
-    ? `Jugador 1: ${datum.deposited0 ? "confirmado" : "pendiente"} · Jugador 2: ${datum.deposited1 ? "confirmado" : "pendiente"}. ${datum.lovelace} lovelace bloqueados.`
-    : "Esperando que el jugador 1 inicialice el escrow. La aprobación de wallet no cuenta hasta aparecer en la cadena.";
+  fundingStatusText.textContent = fundingMessage || (datum
+    ? `Estado observado en Yaci local · ${datum.lovelace} lovelace bloqueados.`
+    : "Aún no se observa un escrow en Yaci local. La aprobación de wallet no confirma un depósito.");
+  depositStatuses.forEach((label, seat) => {
+    label.textContent = datum ? (seat === 0 ? datum.deposited0 : datum.deposited1) ? "Confirmado en Yaci" : "Pendiente de confirmación" : "Sin observación";
+  });
   const mayCreate = match.phase === "funding" && !datum && match.walletAddresses?.every(Boolean);
   const mayDeposit = match.phase === "funding" && datum && !ownDeposited;
   fundMatchButton.hidden = !(mayCreate || mayDeposit);
   fundMatchButton.disabled = fundingBusy;
-  fundMatchButton.textContent = mayCreate ? "Crear escrow y aportar 3 ADA" : "Aportar 3 ADA";
+  fundMatchButton.textContent = mayCreate ? "Crear escrow · aportar 3,3 ADA + fee" : "Aportar 3 ADA + fee";
   refundFundingButton.hidden = match.phase !== "cancelled" || !datum || !ownDeposited;
   refundFundingButton.disabled = fundingBusy;
   if (Date.now() - lastFundingPoll > 2000) void refreshFundingStatus();
@@ -256,9 +275,11 @@ async function refreshFundingStatus() {
   lastFundingPoll = Date.now();
   try {
     fundingStatus = await matchFundingStatus(connectedWallet.api, match.matchId);
+    fundingMessage = "";
     renderFundingControls();
   } catch (error) {
-    fundingStatusText.textContent = `No se pudo consultar Yaci; el combate permanece bloqueado: ${error?.message || "sin conexión"}.`;
+    fundingMessage = `No se pudo consultar Yaci; el combate permanece bloqueado: ${error?.message || "sin conexión"}.`;
+    renderFundingControls();
   }
 }
 
@@ -268,9 +289,9 @@ fundMatchButton.addEventListener("click", async () => {
   renderFundingControls();
   try {
     const txHash = await submitMatchFunding(authenticatedWallet.api, match, playerId);
-    fundingStatusText.textContent = `Transacción enviada (${txHash}); esperando confirmación en Yaci. El combate sigue bloqueado.`;
+    fundingMessage = `Transacción enviada (${txHash}); esperando confirmación en Yaci. El combate sigue bloqueado.`;
   } catch (error) {
-    fundingStatusText.textContent = `No se pudo enviar el depósito: ${error?.message || "error desconocido"}.`;
+    fundingMessage = `No se pudo enviar el depósito: ${error?.message || "error desconocido"}.`;
   } finally {
     fundingBusy = false;
     syncWalletButtons();
@@ -282,14 +303,18 @@ fundMatchButton.addEventListener("click", async () => {
 refundFundingButton.addEventListener("click", async () => {
   if (!match || !authenticatedWallet || authenticatedWallet !== connectedWallet || fundingBusy) return;
   fundingBusy = true;
+  renderFundingControls();
   try {
     const txHash = await refundMatchFunding(authenticatedWallet.api, match.matchId);
-    fundingStatusText.textContent = `Refund enviado (${txHash}); verificá la devolución en Yaci.`;
+    fundingMessage = `Refund enviado (${txHash}); verificá la devolución en Yaci.`;
   } catch (error) {
-    fundingStatusText.textContent = `No se pudo devolver el depósito: ${error?.message || "error desconocido"}.`;
+    fundingMessage = `No se pudo devolver el depósito: ${error?.message || "error desconocido"}.`;
   } finally {
     fundingBusy = false;
+    renderFundingControls();
     syncWalletButtons();
+    lastFundingPoll = 0;
+    void refreshFundingStatus();
   }
 });
 
@@ -470,6 +495,7 @@ function searchForMatch() {
     publishedDeclaration = null;
     submittedClaim = null;
     fundingStatus = null;
+    fundingMessage = "";
     fundingBusy = false;
     settlementBusy = false;
     claimResultButton.disabled = false;
@@ -594,6 +620,7 @@ function searchForMatch() {
           publishedDeclaration = null;
           submittedClaim = null;
           fundingStatus = null;
+          fundingMessage = "";
           lastFundingPoll = 0;
           claimResultButton.disabled = false;
           claimResultButton.textContent = "Registrar claim en escrow";
@@ -618,11 +645,8 @@ function searchForMatch() {
         resultsScreen.hidden = !match.done;
         updatePhaseUI();
         const onchainMatch = match.mode === "onchain";
+        onchainOperations.hidden = !match.done || !onchainMatch;
         arenaWalletButton.hidden = !match.done || !onchainMatch || Boolean(authenticatedWallet);
-        publishResultButton.hidden = !match.done || !onchainMatch;
-        claimResultButton.hidden = !match.done || !onchainMatch;
-        settleMatchButton.hidden = !match.done || !onchainMatch;
-        tribunalButton.hidden = !match.done || !onchainMatch;
         chainStatus.hidden = !match.done || !onchainMatch;
         if (match.done && !wasDone && onchainMatch) {
           chainStatus.textContent = "El resultado del combate no determina por sí solo la validez del claim. Los claims y la liquidación requieren un escrow financiado; el tribunal sigue deshabilitado.";
@@ -706,6 +730,8 @@ function showLobby(message = "Elegí modo casual o escrow local de prueba; no us
   hubUI.returnToHub();
   if (wardrobe.parentElement !== lobbyWardrobeParent) lobbyWardrobeParent.append(wardrobe);
   phasePanel.hidden = true;
+  onchainOperations.hidden = true;
+  delete phasePanel.dataset.stage;
   delete arenaScreen.dataset.stage;
   sentAppearance = "";
   renderedOpponentAppearance = "";

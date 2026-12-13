@@ -31,6 +31,18 @@ El cambio de sección no debe cerrar una búsqueda activa, abandonar una sala, c
 - La wallet sigue siendo opcional para casual. El acceso on-chain solo se describe según lo que el cliente y servidor implementan hoy; no prometer fondos, verificaciones o liquidaciones no disponibles.
 - Durante preparación de una sala se reutiliza Equipamiento, no se crea un segundo vestidor. La selección se bloquea o habilita de acuerdo con el estado autoritativo actual de la sala.
 
+## Etapas de una sala on-chain de prueba
+
+La sala muestra una etapa enfocada a la vez, con un indicador persistente **Fondos → Preparación → Combate → Resultado**. El servidor determina la fase; el reloj de cliente solo presenta el deadline recibido, nunca autoriza el avance.
+
+- **Fondos:** mostrar el estado observado en Yaci para cada jugador y el plazo compartido. Antes de abrir la wallet, informar 3 ADA por jugador (1 ADA en juego + 2 ADA de garantía), reserva adicional de 0,3 ADA para quien inicializa y fees de red aparte. Una firma o envío no equivale a depósito confirmado. Si vence el plazo, indicar que no habrá combate y ofrecer reembolso solo cuando el depósito propio sea observado.
+- **Preparación:** mostrar Equipamiento reutilizado, apariencia de ambos jugadores y tiempo restante; la UI refleja el bloqueo que comunica la sala.
+- **Cuenta regresiva:** vista de transición limpia; loadout bloqueado y sin acciones de wallet.
+- **Combate:** arena, HUD y controles sin paneles de depósito o equipamiento encima.
+- **Resultado:** primero resultado y resumen; después, tarjetas separadas para declaración de metadata, claim de escrow y liquidación. La declaración es opcional y no valida el combate. Claim y liquidación dependen del estado/plazos del escrow, que valida la operación; una respuesta de wallet o una transacción enviada no se presenta como confirmación en cadena. La UI no debe fingir que conoce la elegibilidad si no recibió el estado necesario.
+
+Las salas canceladas por vencimiento se muestran como un estado terminal de Fondos, no como combate. Las operaciones no se consideran pasos equivalentes: metadata, claim y liquidación se explican por separado. Mientras la interfaz no tenga una consulta de estado suficiente para precalcular la elegibilidad, deja explícita esa limitación y presenta los rechazos del validador como tales, sin anunciar falsamente que una operación está confirmada.
+
 ## Equipamiento: personaje e inventario
 
 ### Composición
