@@ -11,7 +11,7 @@ const (
 	upperY              = 2_000
 	blastX              = 10_000
 	blastY              = -5_000
-	runSpeed            = 240
+	runSpeed            = 225
 	gravity             = 12
 	fastFallGravity     = 24
 	jumpSpeed           = 300
