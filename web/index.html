@@ -147,7 +147,19 @@
           <section id="funding-controls" class="funding-controls" aria-live="polite" hidden><p id="funding-status"></p><div class="deposit-status"><span>Jugador 1 <strong id="deposit-status-0">Pendiente de observación</strong></span><span>Jugador 2 <strong id="deposit-status-1">Pendiente de observación</strong></span></div><button id="fund-match" class="text-button" type="button" hidden>Crear escrow · aportar 3,3 ADA + fee</button><button id="refund-funding" class="text-button" type="button" hidden>Recuperar depósito expirado</button></section>
           <p id="cancelled-notice" class="stage-note" hidden>El plazo venció. No se iniciará el combate; el reembolso solo estará disponible si hay un depósito confirmado.</p>
           <p id="countdown-notice" class="stage-note" hidden>Equipamiento bloqueado. Al terminar la cuenta regresiva comienza el combate.</p>
-          <div id="phase-wardrobe"></div>
+          <section id="preparation-inventories" class="preparation-inventories" aria-label="Inventario de ambos jugadores" hidden>
+            <div id="phase-wardrobe"></div>
+            <section class="preparation-inventory opponent-inventory" aria-labelledby="opponent-inventory-title">
+              <div class="wardrobe-heading"><div><span class="eyebrow">EQUIPAMIENTO DEL RIVAL</span><h2 id="opponent-inventory-title">Inventario rival</h2></div></div>
+              <p id="opponent-inventory-status" class="equipment-message">Esperando el equipamiento del rival.</p>
+              <dl class="opponent-equipment-list">
+                <div><dt>Armadura completa</dt><dd id="opponent-armor">—</dd></div>
+                <div><dt>Capa o alas</dt><dd id="opponent-cape">—</dd></div>
+                <div><dt>Artefacto (arma)</dt><dd>No disponible en esta versión</dd></div>
+                <div><dt>Joyería</dt><dd>No disponible en esta versión</dd></div>
+              </dl>
+            </section>
+          </section>
         </section>
         <div class="hud">
           <div class="fighter cyan">

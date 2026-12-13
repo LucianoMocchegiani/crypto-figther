@@ -45,6 +45,7 @@ const phaseTitle = $("#phase-title");
 const phaseTime = $("#phase-time");
 const phaseDescription = $("#phase-description");
 const phaseWardrobe = $("#phase-wardrobe");
+const preparationInventories = $("#preparation-inventories");
 const fundingTerms = $("#funding-terms");
 const cancelledNotice = $("#cancelled-notice");
 const countdownNotice = $("#countdown-notice");
@@ -219,6 +220,22 @@ function sendAppearance() {
   sentAppearance = encoded;
 }
 
+function renderOpponentInventory() {
+  const opponent = match?.appearance?.[1 - playerId];
+  const armor = opponent?.head === "crest" && opponent?.torso === "tunic" && opponent?.legs === "pants"
+    ? "Armadura del guardián"
+    : opponent?.head === "horns" && opponent?.torso === "jacket" && opponent?.legs === "greaves"
+      ? "Armadura exploradora"
+      : opponent && [opponent.head, opponent.torso, opponent.legs].every((item) => item == null)
+        ? "Sin armadura"
+        : opponent ? "Conjunto personalizado" : "—";
+  const accessory = opponent?.accessory === "cape" ? "Capa del guardián" : opponent?.accessory === "pauldron" ? "Hombrera" : opponent ? "Vacío" : "—";
+  $("#opponent-inventory-title").textContent = `Inventario · Jugador ${playerId === 0 ? 2 : 1}`;
+  $("#opponent-inventory-status").textContent = opponent ? "Se muestra el equipamiento compartido por la sala; el inventario completo del rival no está disponible." : "Esperando el equipamiento del rival.";
+  $("#opponent-armor").textContent = armor;
+  $("#opponent-cape").textContent = accessory;
+}
+
 function updatePhaseUI() {
   const stage = getMatchStage(match);
   arenaScreen.dataset.stage = stage?.name || "combat";
@@ -237,6 +254,7 @@ function updatePhaseUI() {
   fundingControls.hidden = !["funding", "cancelled"].includes(stage.name);
   cancelledNotice.hidden = stage.name !== "cancelled";
   countdownNotice.hidden = stage.name !== "countdown";
+  preparationInventories.hidden = stage.name !== "preparation";
   stageSteps.forEach((item, index) => {
     item.classList.toggle("is-complete", index < stage.step);
     if (index === stage.step) item.setAttribute("aria-current", "step");
@@ -640,6 +658,7 @@ function searchForMatch() {
           fighters[1 - playerId].setLoadout(opponentAppearance);
           renderedOpponentAppearance = encodedOpponentAppearance;
         }
+        renderOpponentInventory();
         arenaScreen.dataset.state = match.done ? "done" : "live";
         arenaScreen.dataset.stage = match.phase;
         resultsScreen.hidden = !match.done;
