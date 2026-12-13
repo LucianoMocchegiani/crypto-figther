@@ -218,8 +218,9 @@ export class MatchEscrowClaims {
   constructor(input: { provider: GiftCardProvider; network: NetworkInput; wallet: TxWallet; treasury?: string; blueprint?: Blueprint }) {
     if (!(input.provider instanceof YaciProvider)) throw new Error("El escrow de partidas solo funciona en Yaci local.");
     const providerUrl = (input.provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } })._axiosInstance?.defaults?.baseURL;
-    const host = providerUrl ? new URL(providerUrl).hostname : "";
-    if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host)) throw new Error("Se rechazó una conexión que no apunta a Yaci local.");
+    const url = providerUrl ? new URL(providerUrl) : undefined;
+    const host = url?.hostname ?? "";
+    if (!["localhost", "127.0.0.1", "::1", "yaci"].includes(host) && !(url?.protocol === "https:" && host === "yaci.lucianomocchegiani.tech")) throw new Error("Se rechazó una conexión que no apunta a Yaci local.");
     this.provider = input.provider;
     this.network = input.network;
     this.wallet = input.wallet;
