@@ -12,7 +12,7 @@ Let a player choose a masculine- or feminine-presenting fighter body and customi
 
 Use DDTank as a reference for the *idea* of selecting a male/female character and dressing that avatar with outfits and accessories: [character creation guide](https://ddt.ngames.com/guides?id=418), [outfits and accessories guide](https://ddt.ngames.com/guides?id=503). Do not copy its characters, art, UI, assets, names, or branding.
 
-Crypto Fighter should retain its own low-poly, readable 3D style, dark arena, and cyan/orange player accents. Clothing should read clearly at the current side-view combat camera and be distinguishable from attack/defense effects.
+Crypto Fighter should retain its own low-poly, readable 3D style with a kawaii dark-fantasy edge: deep violet and rose-pink armor, cute expressive features, and a few rough details. Keep both players distinguishable at the current side-view combat camera and preserve clear attack/defense effects.
 
 ## Player experience
 
@@ -46,7 +46,7 @@ The current project does not specify a cosmetic collection, policy ID, network, 
 ## Accessibility and readability
 
 - Equipment controls are keyboard-operable, have visible focus, and expose selected/equipped state to assistive technology; drag-and-drop is not the only interaction.
-- Do not communicate selection or player identity by color alone; retain the existing player-side cyan/orange cues.
+- Do not communicate selection or player identity by color alone; retain distinct player-side cues in the interface.
 - Preview and outfit changes must respect reduced-motion preferences.
 - Keep the fighter silhouette and attack/defense cues readable at the existing arena scale and on small screens.
 
