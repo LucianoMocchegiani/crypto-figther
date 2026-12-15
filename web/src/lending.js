@@ -1,5 +1,5 @@
 import { LOAN_RULES, liquidateLoan, loanDebt, openLoan, repayLoan } from "../../simulation/loans.mjs";
-import { fetchPreprodLoanOffers } from "./onchain.js";
+import { cancelLendingOffer, fetchPreprodLoanOffers, lendingOperationsStatus, submitLendingOffer } from "./onchain.js";
 
 export function parseUnits(value, precision = 6) {
   if (typeof value !== "string" || !Number.isInteger(precision) || precision < 0 || precision > 18) throw new TypeError("invalid amount");
@@ -16,59 +16,93 @@ export function formatUnits(value, precision = 6) {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
+export function parseOfferTerms(fields, now = Date.now()) {
+  const principal = parseUnits(String(fields.get("principal")));
+  const repayment = parseUnits(String(fields.get("repayment")));
+  const days = Number(fields.get("duration"));
+  if (principal <= 0n) throw new RangeError("El préstamo debe ser mayor que cero.");
+  if (repayment < principal) throw new RangeError("La devolución total no puede ser menor que el importe prestado.");
+  if (!Number.isSafeInteger(days) || days < 1 || days > 365) throw new RangeError("El plazo debe ser de 1 a 365 días.");
+  const dueAt = now + days * 86_400_000;
+  if (!Number.isSafeInteger(dueAt)) throw new RangeError("La fecha de vencimiento no es válida.");
+  return { principal, repayment, dueAt };
+}
+
 const shortAddress = (address) => `${address.slice(0, 12)}…${address.slice(-8)}`;
 
-function renderOffers(list, offers) {
+function renderOffers(list, offers, { lender, ready, busy, onCancel }) {
   list.replaceChildren();
   if (!offers.length) {
     const empty = document.createElement("p");
     empty.className = "activity-empty";
-    empty.textContent = "No se encontraron ofertas vigentes en Cardano Preprod.";
+    empty.textContent = lender ? "Esta wallet todavía no tiene ofertas vigentes." : "No se encontraron ofertas vigentes en Cardano Preprod.";
     list.append(empty);
     return;
   }
-  for (const { lender, principal, repayment, dueAt, utxo } of offers) {
+  for (const offer of offers) {
     const card = document.createElement("article");
     card.className = "loan-offer";
     const title = document.createElement("h3");
-    title.textContent = `Prestamista ${shortAddress(lender)}`;
+    const own = lender && offer.lender === lender;
+    title.textContent = own ? "Tu oferta" : `Prestamista ${shortAddress(offer.lender)}`;
     const terms = document.createElement("p");
-    terms.textContent = `${formatUnits(principal)} stablecoin · devolución total ${formatUnits(repayment)} stablecoin`;
+    terms.textContent = `${formatUnits(offer.principal)} stablecoin · devolución total ${formatUnits(offer.repayment)} stablecoin`;
     const expiry = document.createElement("p");
-    expiry.textContent = `Vence ${new Date(dueAt).toLocaleString()} · tx ${shortAddress(utxo.input.txHash)}`;
-    const take = document.createElement("button");
-    take.type = "button";
-    take.className = "text-button";
-    take.disabled = true;
-    take.textContent = "Tomar oferta · bloqueado";
-    take.title = "La apertura sigue requiriendo una firma de publisher y el precio no está autenticado en cadena.";
-    card.append(title, terms, expiry, take);
+    expiry.textContent = `Vence ${new Date(offer.dueAt).toLocaleString()} · tx ${shortAddress(offer.utxo.input.txHash)}`;
+    card.append(title, terms, expiry);
+    if (own) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "text-button";
+      cancel.disabled = !ready || busy;
+      cancel.textContent = "Cancelar oferta y recuperar fondos";
+      cancel.title = ready ? "Retira la oferta; recuperás el principal y la reserva ADA, y la wallet paga el fee de red aparte." : "Falta completar la configuración de lending para habilitar transacciones.";
+      cancel.addEventListener("click", () => onCancel(offer));
+      card.append(cancel);
+    }
     list.append(card);
   }
 }
 
-export function createLendingUI(root, { getWallet = () => null, onConnectWallet = () => {}, loadOffers = fetchPreprodLoanOffers } = {}) {
+export function createLendingUI(root, {
+  getWallet = () => null,
+  onConnectWallet = () => {},
+  loadOffers = fetchPreprodLoanOffers,
+  createOffer = submitLendingOffer,
+  cancelOffer = cancelLendingOffer,
+  getSetupStatus = lendingOperationsStatus,
+  confirmAction = (message) => window.confirm(message),
+} = {}) {
   const form = root.querySelector("#loan-open-form");
+  const offerForm = root.querySelector("#loan-create-offer-form");
   const priceInput = root.querySelector("#loan-price");
   const priceAgeInput = root.querySelector("#loan-price-age");
   const repaymentInput = root.querySelector("#loan-repayment");
   const message = root.querySelector("#loan-message");
+  const offerMessage = root.querySelector("#loan-create-message");
   const offerList = root.querySelector("#loan-offers");
   const offersStatus = root.querySelector("#loan-offers-status");
+  const setupStatus = root.querySelector("#loan-setup-status");
   const walletStatus = root.querySelector("#loan-wallet-status");
   const connectButton = root.querySelector("#loan-wallet-connect");
   const refreshButton = root.querySelector("#loan-refresh-offers");
   let loan = null;
+  let busy = false;
 
+  const setup = () => getSetupStatus();
   const syncWallet = () => {
     const wallet = getWallet();
+    const operations = setup();
     connectButton.textContent = wallet ? `${wallet.name} conectada` : "Conectar wallet existente";
     connectButton.disabled = Boolean(wallet);
     walletStatus.textContent = !wallet
-      ? "La lista es pública; conectá la misma wallet CIP-30 del juego para preparar futuras acciones."
+      ? "La lista es pública; conectá la wallet CIP-30 que financiará las ofertas."
       : wallet.networkId === 0
-        ? `${wallet.name} conectada. CIP-30 informa testnet, pero no distingue Preprod, Preview ni Yaci.`
-        : `${wallet.name} está en mainnet; el mercado solo lee Preprod.`;
+        ? `${wallet.name} conectada. Antes de firmar se verifican fondos y red contra Preprod.`
+        : `${wallet.name} está en mainnet; el mercado opera solo en Preprod.`;
+    setupStatus.textContent = operations.stableUnit ? `${operations.message} Activo stablecoin (policy + nombre en hex): ${operations.stableUnit}.` : operations.message;
+    offerForm.querySelector("button[type=submit]").disabled = busy || !wallet || wallet.networkId !== 0 || !operations.ready;
+    void refreshOffers();
   };
 
   const refreshOffers = async () => {
@@ -76,7 +110,33 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
     offersStatus.textContent = "Consultando ofertas en Cardano Preprod…";
     try {
       const offers = await loadOffers();
-      renderOffers(offerList, offers);
+      const wallet = getWallet();
+      const lender = wallet?.api ? await wallet.api.getChangeAddress() : null;
+      renderOffers(offerList, offers, {
+        lender,
+        ready: setup().ready && wallet?.networkId === 0,
+        busy,
+        onCancel: async (offer) => {
+          if (busy || !wallet?.api || wallet.networkId !== 0) {
+            offerMessage.textContent = "Conectá una wallet testnet para cancelar tu oferta.";
+            return;
+          }
+          if (!confirmAction(`Cancelar ${formatUnits(offer.principal)} del activo ${setup().stableUnit}. Recuperás el principal y la reserva de 2 ADA; la wallet paga el fee de red aparte.`)) return;
+          busy = true;
+          renderOffers(offerList, offers, { lender, ready: setup().ready, busy, onCancel: async () => {} });
+          offerMessage.textContent = "Esperando firma de la wallet para cancelar la oferta…";
+          try {
+            const txHash = await cancelOffer(wallet.api, offer.utxo);
+            offerMessage.textContent = `Cancelación enviada · tx ${txHash}. La devolución queda sujeta a confirmación en Preprod.`;
+          } catch (error) {
+            offerMessage.textContent = `No se pudo cancelar: ${error.message}`;
+          } finally {
+            busy = false;
+            syncWalletControls();
+            void refreshOffers();
+          }
+        },
+      });
       offersStatus.textContent = `${offers.length} oferta${offers.length === 1 ? "" : "s"} vigente${offers.length === 1 ? "" : "s"} en Preprod.`;
     } catch (error) {
       offerList.replaceChildren();
@@ -84,6 +144,11 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
     } finally {
       refreshButton.disabled = false;
     }
+  };
+
+  const syncWalletControls = () => {
+    const wallet = getWallet();
+    offerForm.querySelector("button[type=submit]").disabled = busy || !wallet || wallet.networkId !== 0 || !setup().ready;
   };
 
   const quote = (now) => {
@@ -115,6 +180,33 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
 
   connectButton.addEventListener("click", onConnectWallet);
   refreshButton.addEventListener("click", () => { void refreshOffers(); });
+  offerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const wallet = getWallet();
+    if (!wallet?.api || wallet.networkId !== 0) {
+      offerMessage.textContent = "Conectá una wallet CIP-30 testnet antes de publicar una oferta.";
+      return;
+    }
+    let terms;
+    try { terms = parseOfferTerms(new FormData(offerForm)); }
+    catch (error) { offerMessage.textContent = `Revisá los términos: ${error.message}`; return; }
+    if (!setup().ready) { offerMessage.textContent = setup().message; return; }
+    if (!confirmAction(`Publicar oferta: ${formatUnits(terms.principal)} del activo ${setup().stableUnit}; devolución total ${formatUnits(terms.repayment)} de ese mismo activo. Se bloquean principal + reserva de 2 ADA; el fee de red se paga aparte.`)) return;
+    busy = true;
+    syncWalletControls();
+    offerMessage.textContent = "Esperando firma de la wallet para publicar la oferta…";
+    try {
+      const txHash = await createOffer(wallet.api, terms);
+      offerMessage.textContent = `Oferta enviada · tx ${txHash}. Se mostrará cuando Preprod confirme e indexe la transacción.`;
+    } catch (error) {
+      offerMessage.textContent = `No se pudo publicar la oferta: ${error.message}`;
+    } finally {
+      busy = false;
+      syncWalletControls();
+      void refreshOffers();
+    }
+  });
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     try {
@@ -170,5 +262,6 @@ export function createLendingUI(root, { getWallet = () => null, onConnectWallet 
 
   root.querySelectorAll("#loan-price, #loan-price-age").forEach((input) => input.addEventListener("input", render));
   render();
+  syncWallet();
   return { refreshOffers, syncWallet };
 }
