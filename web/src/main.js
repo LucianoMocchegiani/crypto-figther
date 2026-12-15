@@ -107,6 +107,7 @@ const wardrobePreview = createWardrobePreview($("#wardrobe-preview"), { base: "#
 const opponentWardrobePreview = createWardrobePreview(opponentWardrobe.querySelector(".wardrobe-preview"), { base: "#3d2d58", accent: "#c38cff", skin: "#d9a8b8", variant: "ember" });
 
 let playerId = null;
+let connectedWallet = null; // createHubUI synchronously calls getWallet during initialization.
 const appearanceSelector = createAppearanceSelector(fighters, undefined, wardrobePreview);
 const hubUI = createHubUI({ appearance: appearanceSelector, onLoadoutChange: sendAppearance, getWallet: () => connectedWallet, onConnectWallet: openWalletDialog });
 let match = null;
@@ -115,7 +116,6 @@ let seeking = false;
 let queueReady = false;
 let queueStartedAt = 0;
 let matchActive = false;
-let connectedWallet = null;
 let authenticatedWallet = null;
 let selectedMode = "casual";
 let fundingStatus = null;
