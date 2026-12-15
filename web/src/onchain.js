@@ -18,7 +18,7 @@ export async function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
     if (utxo?.output?.address !== scriptAddress || !utxo.output.plutusData) return [];
     try {
       const datum = decodeLoanDatum(utxo.output.plutusData);
-      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
+      const funded = utxo.output.amount?.some(({ unit, quantity }) => unit === stableUnit && /^(0|[1-9]\\d*)$/.test(String(quantity)) && BigInt(quantity) >= datum.principal);
       return datum.kind === "offer" && datum.dueAt > now && funded ? [{ utxo, ...datum }] : [];
     } catch { return []; }
   });
@@ -33,7 +33,7 @@ function lendingConfig(config = CONFIG) {
   const authKeyHash = config.VITE_SETTINGS_AUTH_KEY_HASH;
   const applyDelay = config.VITE_SETTINGS_APPLY_DELAY_MS;
   if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Falta la configuración pública de lending de Preprod (validator y stablecoin).");
-  if (!/^addr_test1[0-9a-z]+$/.test(publisher ?? "") || !/^[0-9a-f]{64}$/i.test(txHash ?? "") || !/^(0|[1-9]\d*)$/.test(outputIndex ?? "") || !Number.isSafeInteger(Number(outputIndex)) || !/^[0-9a-f]{56}$/i.test(authKeyHash ?? "") || !/^(0|[1-9]\d*)$/.test(applyDelay ?? "") || !Number.isSafeInteger(Number(applyDelay))) {
+  if (!/^addr_test1[0-9a-z]+$/.test(publisher ?? "") || !/^[0-9a-f]{64}$/i.test(txHash ?? "") || !/^(0|[1-9]\\d*)$/.test(outputIndex ?? "") || !Number.isSafeInteger(Number(outputIndex)) || !/^[0-9a-f]{56}$/i.test(authKeyHash ?? "") || !/^(0|[1-9]\\d*)$/.test(applyDelay ?? "") || !Number.isSafeInteger(Number(applyDelay))) {
     throw new Error("Falta la configuración pública del publisher o del deployment Settings de Preprod.");
   }
   return {
@@ -81,6 +81,7 @@ async function preprodLendingContext(wallet) {
   if (CHAIN.localYaci) throw new Error("Las operaciones de préstamos están configuradas solo para Cardano Preprod, no Yaci local.");
   if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets testnet en Cardano Preprod.");
   const { settingsDeployment, ...config } = lendingConfig();
+  // Keep this heavy module out of the initial UI bundle; load it only when a lender submits an operation.
   const [{ LendingContract, settingsRefFor }, { BlockfrostProvider }] = await Promise.all([
     import("crypto-fighter-off-chain/lending"),
     import("@meshsdk/core"),
