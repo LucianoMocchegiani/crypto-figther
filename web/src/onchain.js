@@ -1,4 +1,3 @@
-import { LendingContract, settingsRefFor } from "crypto-fighter-off-chain/lending";
 import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
@@ -43,7 +42,7 @@ function lendingConfig(config = CONFIG) {
     stablePolicy: stableUnit.slice(0, 56).toLowerCase(),
     stableTokenName: stableUnit.slice(56).toLowerCase(),
     oraclePublisher: publisher,
-    settings: settingsRefFor({ seedUtxo: { txHash, outputIndex: Number(outputIndex) }, authKeyHash, applyDelay: Number(applyDelay) }, 0),
+    settingsDeployment: { seedUtxo: { txHash, outputIndex: Number(outputIndex) }, authKeyHash, applyDelay: Number(applyDelay) },
   };
 }
 
@@ -81,8 +80,13 @@ function lendingConfigForMarket(config) {
 async function preprodLendingContext(wallet) {
   if (CHAIN.localYaci) throw new Error("Las operaciones de préstamos están configuradas solo para Cardano Preprod, no Yaci local.");
   if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets testnet en Cardano Preprod.");
-  const config = lendingConfig();
-  const { BlockfrostProvider } = await import("@meshsdk/core");
+  const { settingsDeployment, ...config } = lendingConfig();
+  // Keep this heavy module out of the initial UI bundle; load it only when a lender submits an operation.
+  const [{ LendingContract, settingsRefFor }, { BlockfrostProvider }] = await Promise.all([
+    import("crypto-fighter-off-chain/lending"),
+    import("@meshsdk/core"),
+  ]);
+  config.settings = settingsRefFor(settingsDeployment, 0);
   const provider = new BlockfrostProvider(preprodApiUrl());
   const changeAddress = await wallet.getChangeAddress();
   assertWalletUtxosOnChain(await wallet.getUtxos(), await provider.fetchAddressUTxOs(changeAddress), "Preprod");
