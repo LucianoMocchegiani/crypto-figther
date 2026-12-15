@@ -15,7 +15,7 @@ On desktop, the hub has persistent navigation with these views, in order:
 1. **Play** — main view; contains the current lobby and mode choice, wallet when required, and matchmaking.
 2. **Equipment** — character, slots, and inventory in one view.
 3. **Market** — informational view marked **Coming soon**.
-4. **Loans** — read-only list of Preprod offers and a local simulator with fictional assets.
+4. **Loans** — Preprod P2P lender offers (publish/cancel) plus a local simulator with fictional assets; borrower acceptance remains disabled.
 5. **Create artefact** — informational view marked **Coming soon**.
 6. **Activity** — local match history and, when verifiable data exists, related on-chain activity.
 7. **Help** — controls, essential rules, prototype status, and FAQs.
@@ -83,11 +83,11 @@ The menu entry opens its own view, not a blank page or simulated market. For now
 
 ## Loans — Preprod offers and local simulation
 
-The view reads funded offers from the configured Preprod lending address and only displays unexpired UTxOs containing at least the principal in the configured stable unit. Show abbreviated lender, principal, total repayment, due date, and transaction reference; the list is public and requires `VITE_LENDING_SCRIPT_ADDRESS` and `VITE_LENDING_STABLE_UNIT`. Optional connection reuses the game's CIP-30 dialog. CIP-30 returns a generic testnet identifier and does not prove the wallet is on Preprod. **Taking an offer remains disabled**: no loan transaction is built, signed, or submitted.
+The view reads funded offers from the configured Preprod lending address and only displays unexpired UTxOs containing at least the principal in the configured stable unit. Show abbreviated lender, principal, total repayment, due date, and transaction reference. A lender can publish principal/repayment/expiry terms and cancel their own offer; publishing locks the principal plus 2 ADA reserve, and cancellation returns them less the fee. Reuse the game's CIP-30 dialog. Before signing, require complete public validator/Settings/publisher configuration, derive the lending address and compare it with the deployed address, and confirm wallet UTxOs are visible through the Preprod provider. CIP-30 returns a generic testnet identifier and does not prove the wallet is on Preprod. **Taking an offer remains disabled** until publisher signature and price authentication are resolved.
 
 A separate local simulator connects its form to `simulation/loans.mjs`; balances exist only in memory and are discarded on reload. It allows testing an opening capped at 40% projected LTV (including term interest), partial/full repayment, and liquidation with editable ADA/stablecoin price. Partial liquidation is available from 60% LTV, aims for 50%, and covers at most half the debt per operation; full liquidation is available from 75% or after a 24-hour grace period. Lab incentive is 10% in ADA. Show estimated debt, collateral, and LTV; accessible error states explain excess LTV, an unreached threshold, or stale price.
 
-Entered interest is simple interest for the full term (maximum 100%); demo term is 1–365 days. Price and age are simulated. The simulator uses no wallet, funding, real payment, oracle, Yaci, or NFTs. The Preprod list is read-only; neither view is a financial offer, and balances/transactions must not be presented as verified unless observed on-chain.
+Entered interest is simple interest for the full term (maximum 100%); demo term is 1–365 days. Price and age are simulated. The simulator uses no wallet, funding, real payment, oracle, Yaci, or NFTs. The Preprod lender view can submit real test-network transactions; clearly show terms and confirmation status, and do not present balances/transactions as verified unless observed on-chain or imply these test offers have real-world value.
 
 ## Create artefact — Coming soon
 
@@ -152,4 +152,4 @@ Current combat requires a keyboard; hub navigation must work with keyboard, mous
 5. Help documents implemented keys and accurately describes game limits/status.
 6. Activity distinguishes local/reported records from confirmed operations; no transaction/result/sync is fabricated.
 7. Navigation preserves active state and passes keyboard, screen-reader, mobile, and reduced-motion review.
-8. Loans shows funded Preprod offers read-only, reuses game CIP-30 dialog, and keeps local simulation separate; it does not submit transactions or enable offer acceptance while price authentication and publisher-signature requirements remain unresolved.
+8. Loans lets a lender publish and cancel funded Preprod offers through the game's CIP-30 wallet, keeps local simulation separate, and leaves borrower acceptance disabled while price authentication and publisher-signature requirements remain unresolved.

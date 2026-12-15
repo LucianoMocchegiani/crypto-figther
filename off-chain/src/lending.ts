@@ -32,6 +32,8 @@ import { deriveWeaponRequestMarker, deriveWeaponSeed } from "./weapon-randomness
 import { chainTime } from "./chain.js";
 import { findValidator, LANGUAGE_VERSION, type Blueprint, type ChainProvider, type SettingsRef } from "./contract.js";
 import { findSettingsUtxo } from "./contract.js";
+import { settingsRefFor } from "./settings.js";
+export { settingsRefFor } from "./settings.js";
 
 const RESERVE = 2_000_000n;
 const MAX_PRICE_AGE_MS = 300_000;

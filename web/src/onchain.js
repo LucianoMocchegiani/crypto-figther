@@ -1,3 +1,4 @@
+import { LendingContract, settingsRefFor } from "crypto-fighter-off-chain/lending";
 import { signMessage } from "./wallet.js";
 
 export const RESULT_METADATA_LABEL = 674;
@@ -24,16 +25,84 @@ export async function activeLoanOffers(utxos, scriptAddress, stableUnit, now) {
   });
 }
 
+function lendingConfig(config = CONFIG) {
+  const address = config.VITE_LENDING_SCRIPT_ADDRESS;
+  const stableUnit = config.VITE_LENDING_STABLE_UNIT;
+  const publisher = config.VITE_LENDING_PUBLISHER_ADDRESS;
+  const txHash = config.VITE_SETTINGS_SEED_TX_HASH;
+  const outputIndex = config.VITE_SETTINGS_SEED_OUTPUT_INDEX;
+  const authKeyHash = config.VITE_SETTINGS_AUTH_KEY_HASH;
+  const applyDelay = config.VITE_SETTINGS_APPLY_DELAY_MS;
+  if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Falta la configuración pública de lending de Preprod (validator y stablecoin).");
+  if (!/^addr_test1[0-9a-z]+$/.test(publisher ?? "") || !/^[0-9a-f]{64}$/i.test(txHash ?? "") || !/^(0|[1-9]\d*)$/.test(outputIndex ?? "") || !Number.isSafeInteger(Number(outputIndex)) || !/^[0-9a-f]{56}$/i.test(authKeyHash ?? "") || !/^(0|[1-9]\d*)$/.test(applyDelay ?? "") || !Number.isSafeInteger(Number(applyDelay))) {
+    throw new Error("Falta la configuración pública del publisher o del deployment Settings de Preprod.");
+  }
+  return {
+    address,
+    stableUnit: stableUnit.toLowerCase(),
+    stablePolicy: stableUnit.slice(0, 56).toLowerCase(),
+    stableTokenName: stableUnit.slice(56).toLowerCase(),
+    oraclePublisher: publisher,
+    settings: settingsRefFor({ seedUtxo: { txHash, outputIndex: Number(outputIndex) }, authKeyHash, applyDelay: Number(applyDelay) }, 0),
+  };
+}
+
+export function assertLendingScriptAddress(actual, expected) {
+  if (actual !== expected) throw new Error("El validator calculado no coincide con VITE_LENDING_SCRIPT_ADDRESS; se bloqueó la transacción.");
+}
+
+export function lendingOperationsStatus(config = CONFIG) {
+  if (config.VITE_CARDANO_NETWORK === "local") return { ready: false, message: "Las acciones del prestamista solo están disponibles en Preprod, no en Yaci local." };
+  try {
+    const { stableUnit } = lendingConfig(config);
+    return { ready: true, stableUnit, message: "Configuración de prestamista completa; la dirección se coteja antes de firmar." };
+  }
+  catch (error) { return { ready: false, message: error.message }; }
+}
+
 export async function fetchPreprodLoanOffers() {
-  const address = CONFIG.VITE_LENDING_SCRIPT_ADDRESS;
-  const stableUnit = CONFIG.VITE_LENDING_STABLE_UNIT;
-  if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Faltan VITE_LENDING_SCRIPT_ADDRESS y VITE_LENDING_STABLE_UNIT para mostrar ofertas de Preprod.");
+  const { address, stablePolicy, stableTokenName } = lendingConfigForMarket(CONFIG);
+  const stableUnit = stablePolicy + stableTokenName;
   const { BlockfrostProvider } = await import("@meshsdk/core");
   const provider = new BlockfrostProvider(preprodApiUrl());
   const [block, utxos] = await Promise.all([provider.get("blocks/latest"), provider.fetchAddressUTxOs(address)]);
   const now = Number(block.time) * 1000;
   if (!Number.isSafeInteger(now) || now <= 0) throw new Error("Preprod no devolvió una hora de cadena válida.");
   return activeLoanOffers(utxos, address, stableUnit, now);
+}
+
+function lendingConfigForMarket(config) {
+  const address = config.VITE_LENDING_SCRIPT_ADDRESS;
+  const stableUnit = config.VITE_LENDING_STABLE_UNIT;
+  if (!/^addr_test1[0-9a-z]+$/.test(address ?? "") || !/^[0-9a-f]{56}(?:[0-9a-f]{2}){0,32}$/i.test(stableUnit ?? "")) throw new Error("Faltan VITE_LENDING_SCRIPT_ADDRESS y VITE_LENDING_STABLE_UNIT para mostrar ofertas de Preprod.");
+  return { address, stablePolicy: stableUnit.slice(0, 56).toLowerCase(), stableTokenName: stableUnit.slice(56).toLowerCase() };
+}
+
+async function preprodLendingContext(wallet) {
+  if (CHAIN.localYaci) throw new Error("Las operaciones de préstamos están configuradas solo para Cardano Preprod, no Yaci local.");
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets testnet en Cardano Preprod.");
+  const config = lendingConfig();
+  const { BlockfrostProvider } = await import("@meshsdk/core");
+  const provider = new BlockfrostProvider(preprodApiUrl());
+  const changeAddress = await wallet.getChangeAddress();
+  assertWalletUtxosOnChain(await wallet.getUtxos(), await provider.fetchAddressUTxOs(changeAddress), "Preprod");
+  const contract = new LendingContract({ provider, network: "preprod", wallet, ...config });
+  assertLendingScriptAddress(contract.address, config.address);
+  return contract;
+}
+
+export async function submitLendingOffer(wallet, terms) {
+  const contract = await preprodLendingContext(wallet);
+  const transaction = await contract.createOffer(terms);
+  await transaction.sign();
+  return transaction.submit();
+}
+
+export async function cancelLendingOffer(wallet, utxo) {
+  const contract = await preprodLendingContext(wallet);
+  const transaction = await contract.cancelOffer(utxo);
+  await transaction.sign();
+  return transaction.submit();
 }
 
 function resultClaim(match) {

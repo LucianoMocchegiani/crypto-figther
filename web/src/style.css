@@ -396,6 +396,9 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
 .lending-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .lending-actions button:disabled, .lending-card .primary-button:disabled { cursor: not-allowed; opacity: .55; }
 .lending-card .equipment-message { margin: 0; }
+.loan-create-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.loan-create-form > label { display: grid; gap: 6px; color: #b9c7dc; font-size: 12px; }
+.loan-create-form .primary-button { grid-column: 1 / -1; }
 .loan-market { margin-top: 22px; }
 .loan-market-heading, .loan-wallet-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .loan-wallet-row { justify-content: flex-start; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #4a2b50; }
@@ -429,7 +432,8 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
   .hub-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .hub-nav button { padding: 0 7px; font-size: 11px; }
   .hub-page { min-height: 0; padding: 20px 16px; }
-  .lending-grid { grid-template-columns: 1fr; }
+  .lending-grid, .loan-create-form { grid-template-columns: 1fr; }
+  .loan-create-form .primary-button { grid-column: auto; }
   .equipment-layout { grid-template-columns: minmax(0, 1fr) minmax(180px, 1.1fr); }
   #phase-wardrobe { grid-template-columns: 1fr; }
   .equipment-wardrobe .wardrobe-preview { grid-column: 2; grid-row: 1 / span 2; min-height: 300px; }

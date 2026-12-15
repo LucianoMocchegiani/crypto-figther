@@ -96,14 +96,26 @@
         <span class="eyebrow">MERCADO</span><h1 id="market-title">Mercado no habilitado</h1><p>El mercado no está habilitado. No hay listados ni se procesan compras.</p><button class="text-button" type="button" data-go-view="equipment">Volver a Equipamiento</button>
       </section>
       <section class="hub-page hub-view lending-page" data-view-panel="lending" aria-labelledby="lending-title" hidden>
-        <div class="page-heading"><div><span class="eyebrow">ADA COMO COLATERAL · OFERTAS P2P</span><h1 id="lending-title">Préstamos</h1></div><span class="environment-tag">PREPROD · SOLO LECTURA</span></div>
-        <p class="page-intro">Consultá ofertas financiadas en Cardano Preprod. Se reutiliza la wallet conectada al juego; CIP-30 no permite distinguir entre redes testnet. Esta vista solo consulta datos y no envía transacciones.</p>
+        <div class="page-heading"><div><span class="eyebrow">ADA COMO COLATERAL · OFERTAS P2P</span><h1 id="lending-title">Préstamos</h1></div><span class="environment-tag">PREPROD · PRESTAMISTA</span></div>
+        <p class="page-intro">Publicá ofertas P2P financiadas con stablecoin y cancelá las tuyas desde la wallet conectada. Cada operación requiere una firma CIP-30 y usa únicamente activos de prueba en Preprod.</p>
+        <section class="lending-card" aria-labelledby="loan-create-title">
+          <h2 id="loan-create-title">Publicar oferta financiada</h2>
+          <form id="loan-create-offer-form" class="loan-create-form">
+            <label>Importe a prestar (stablecoin)<input name="principal" type="text" inputmode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?" value="50" required /></label>
+            <label>Devolución total al vencimiento<input name="repayment" type="text" inputmode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?" value="52.5" required /></label>
+            <label>Vencimiento (días)<input name="duration" type="number" min="1" max="365" step="1" value="30" required /></label>
+            <button class="primary-button" type="submit" disabled>PUBLICAR OFERTA</button>
+          </form>
+          <p>Al publicar se bloquea el principal en stablecoin y una reserva de 2 ADA; el fee de red se paga aparte. Al cancelar, se recuperan el principal y la reserva; la wallet paga el fee aparte. La devolución total queda fija en el datum y no acumula interés después.</p>
+          <p id="loan-setup-status" class="activity-chain-note" role="status" aria-live="polite"></p>
+          <p id="loan-create-message" class="equipment-message" role="status" aria-live="polite">Conectá una wallet testnet para empezar.</p>
+        </section>
         <section class="lending-card loan-market" aria-labelledby="loan-market-title">
           <div class="loan-market-heading"><div><h2 id="loan-market-title">Ofertas financiadas · stablecoin</h2><p>Los términos se leen del datum on-chain; el vencimiento usa la hora de cadena.</p></div><button id="loan-refresh-offers" class="text-button" type="button">Actualizar ofertas</button></div>
           <div class="loan-wallet-row"><button id="loan-wallet-connect" class="text-button" type="button">Conectar wallet existente</button><p id="loan-wallet-status" role="status" aria-live="polite">La lista es pública; la conexión reutiliza la wallet CIP-30 del juego.</p></div>
           <p id="loan-offers-status" class="equipment-message" role="status" aria-live="polite">Consultá las ofertas disponibles en Cardano Preprod.</p>
           <div id="loan-offers" class="loan-offers" aria-live="polite"></div>
-          <p class="activity-chain-note">La aceptación está deshabilitada: el validator requiere la firma del publisher y no verifica en cadena el UTxO del precio. No firmes ni transfieras fondos basándote en estas ofertas.</p>
+          <p class="activity-chain-note">La aceptación del prestatario sigue deshabilitada: el validator requiere la firma del publisher y todavía no autentica on-chain el UTxO del precio. Publicar o cancelar ofertas sí mueve stablecoin y ADA de prueba; revisá siempre los términos en la wallet antes de firmar.</p>
         </section>
         <details class="loan-simulator"><summary>Simulador · valores ilustrativos, sin transacciones</summary>
           <p class="activity-chain-note">Parámetros de simulación: LTV inicial máximo 40% (incluye interés); liquidación parcial desde 60%, total desde 75% o tras 24 h de gracia; incentivo de liquidación 10%. Valores ilustrativos, no son una oferta financiera.</p>
