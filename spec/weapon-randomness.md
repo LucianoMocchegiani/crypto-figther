@@ -90,7 +90,7 @@ the block exists. The minted shell NFT uses this 32-byte seed as its asset name,
 so its identity is bound to the future block report even before attributes are
 mapped.
 
-## Provisional artifacts and rarity
+## Provisional artifacts
 
 This initial design is provisional. Attributes are deterministic from the seed;
 the game/backend must not choose or alter them. Statistics and abilities do not
@@ -98,7 +98,7 @@ affect combat yet, but may do so later.
 
 | Artifact | Possible forms | Statistics | Ability |
 |---|---|---|---|
-| Weapon | Axe, sword, dual daggers, spear, bow, or hammer | Attack, speed, and range | One offensive ability |
+| Weapon | Axe, sword, dual daggers, spear, bow, hammer, staff, or wand | Attack, speed, and range | One offensive ability |
 | Armor | Light armor, heavy armor, or cloth armor | Defense and speed | One defensive ability |
 | Jewelry | Ring, necklace, or earring | None | One offensive buff |
 | Wings/cape | Wings or cape | None | One defensive buff |
@@ -108,12 +108,11 @@ progressively stronger. Statistics are independent; there is no shared point
 budget. Weapon range increases the attack hitbox size. Each artifact has one
 ability at tier I, II, or III; tiers strengthen it without adding abilities.
 
-Rarity is derived from the highest nonzero statistic or ability tier, with no
-separate rarity roll or extra rarity bonus: Common = I, Rare = II, Epic = III.
-Rarity should be reflected visually without silently changing gameplay values
-or weapon hitboxes. Probability tables, combat values, abilities, metadata, and
-the deterministic seed-to-attribute mapping remain open. Minting must not use
-attributes until they are specified, versioned, and tested.
+There is no rarity field or rarity tier: the statistic and ability tiers are the
+only progression, and no separate rarity roll or bonus exists. Probability tables,
+combat values, abilities, metadata, and the deterministic seed-to-attribute
+mapping remain open. Minting must not use attributes until they are specified,
+versioned, and tested.
 
 ## On-chain lifecycle and remaining work
 
