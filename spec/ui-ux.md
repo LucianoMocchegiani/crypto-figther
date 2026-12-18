@@ -61,7 +61,7 @@ The view is a wardrobe inspired by fighting-game interactions, not a clothing-se
 - **Full armor:** one piece covering the body; this UI has no separate head/torso/legs slots.
 - **Cape or wings:** one item at a time; cape and wings are alternatives for the same slot.
 - **Artefact (weapon):** one item at a time. Do not show combat stats/advantages unsupported by rules and server.
-- **Jewelry:** one item at a time, compatible with a ring, necklace, or other catalogued piece. No stacking multiple jewelry items.
+- **Jewelry:** one item at a time, compatible with a ring, necklace, or earring. No stacking multiple jewelry items.
 - Visual **Masculino** and **Femenino** body presets are presentation choices, not player identity or combat differences.
 - Visual equipment never changes size, hitboxes, speed, controls, damage, or attack readability. A weapon with combat effects is enabled only after those rules are defined and implemented, not merely because it appears in inventory.
 - Attacks show a sword arc and pose distinguishing light/heavy, direction, and ground/air using authoritative state. Heavy charge strengthens the visual cue without changing rules. With reduced motion, the hit remains clear without pulses or oscillations.
