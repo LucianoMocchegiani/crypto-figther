@@ -100,7 +100,7 @@ When a component provisions a local devnet, its `dev` writes the connection deta
 
 ## Run locally against Cardano Preprod
 
-`compose.local.yaml` builds the web app, game server, and escrow observer from this checkout (no published app images and no Yaci). Copy `.env.example` to the ignored `.env.local`, fill in its Preprod credentials and the treasury/settlement wallet details, then run:
+`compose.yaml` builds the web app, game server, and escrow observer from this checkout (no published app images and no Yaci). Copy `.env.example` to the ignored `.env.local`, fill in its Preprod credentials and the treasury/settlement wallet details, then run:
 
 ```powershell
 Copy-Item .env.example .env.local
@@ -117,14 +117,13 @@ The deployed Compose stack uses Demeter's Blockfrost-compatible Preprod API for 
 
 The deployed stack and server-authorized match settlement target Cardano Preprod. For this deployment, the treasury and settlement signer are the same wallet (as requested); this departs from the safer dedicated-wallet design in the specs and concentrates risk. Use only a throwaway Preprod wallet with tADA, never a wallet protecting valuable funds.
 
-On the VPS, create an ignored secret file from the template and fill in the Demeter key, that wallet's 24-word mnemonic and payment-key hash, and a random 32+ character service token:
+`docker-compose.vps.yaml` holds the deployed stack and every variable it needs, inline. Fill in the Demeter key, that wallet's 24-word mnemonic and payment-key hash, and a random 32+ character service token in the VPS copy only, then run:
 
 ```sh
-cp .env.example .env.local
-chmod 600 .env.local
-# Edit .env.local locally; never commit it or paste the mnemonic/key into VITE_* settings.
-docker compose --env-file .env.local pull web escrow-observer
-docker compose --env-file .env.local up -d web escrow-observer
+chmod 600 docker-compose.vps.yaml
+# Edit the empty values in the VPS copy; never commit them or paste them into VITE_* settings.
+docker compose -f docker-compose.vps.yaml pull web escrow-observer
+docker compose -f docker-compose.vps.yaml up -d web escrow-observer
 ```
 
 Settlement environment map:
@@ -137,7 +136,7 @@ Settlement environment map:
 | `PLATFORM_TREASURY` | web build, `game-server`, and `escrow-observer` | Public treasury address stored/checked in escrow terms. By current decision it is the same wallet as the settlement signer. |
 | `DEMETER_API_KEY` | Nginx web proxy and `escrow-observer` | Private Preprod API credential; Nginx proxies browser chain requests so the key is not shipped to JavaScript. |
 
-Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `.env.local` for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
+Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `docker-compose.vps.yaml` (VPS) or `.env.local` (local stack) for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
 ```sh
 node --input-type=module -e "import { config } from 'dotenv'; import { MeshWallet, deserializeAddress } from '@meshsdk/core'; config({ path: '../.env.local' }); const wallet = new MeshWallet({ networkId: 0, key: { type: 'mnemonic', words: process.env.SETTLEMENT_MNEMONIC.trim().split(/\s+/) } }); await wallet.init(); console.log(deserializeAddress(await wallet.getChangeAddress()).pubKeyHash);"
@@ -145,7 +144,7 @@ node --input-type=module -e "import { config } from 'dotenv'; import { MeshWalle
 
 The worker checks that the mnemonic derives the configured hash at startup and needs Preprod tADA separately for transaction fees. The CIP-30 player wallets must also be on Preprod and funded with test ADA. Because the treasury and settlement signer are the same by decision, that wallet pays the worker's fees and its key authorizes settlement; keep only tADA there. Never use a mainnet wallet or a phrase protecting real funds, and never paste the phrase into chat, logs, shell history, `VITE_*`, or Git.
 
-Push image changes to `develop` only after reviewing and testing them; the image-publishing workflow refreshes the `:develop` tags. Verify the observer starts with `docker compose --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. Demeter's Blockfrost-compatible API is the Preprod provider accepted for this project. The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed.
+Push image changes to `develop` only after reviewing and testing them; the image-publishing workflow refreshes the `:develop` tags. Verify the observer starts with `docker compose -f docker-compose.vps.yaml --env-file .env.local logs --tail=50 escrow-observer`; the public proxy can be checked with `curl -fsS https://lucianomocchegiani.tech/cardano-api/blocks/latest`. Demeter's Blockfrost-compatible API is the Preprod provider accepted for this project. The browser-facing API proxy is public and rate-limited, but requests still consume the Demeter project's quota; rotate the key if it is exposed.
 
 The lending UI can publish and cancel lender offers on Cardano Preprod. Configure these public GitHub Actions repository variables before building the web image: `VITE_LENDING_SCRIPT_ADDRESS`, `VITE_LENDING_STABLE_UNIT` (policy id + hex asset name), `VITE_LENDING_PUBLISHER_ADDRESS`, and the Settings deployment fields `VITE_SETTINGS_SEED_TX_HASH`, `VITE_SETTINGS_SEED_OUTPUT_INDEX`, `VITE_SETTINGS_AUTH_KEY_HASH`, `VITE_SETTINGS_APPLY_DELAY_MS`. The Settings fields come from the public deployment record produced by `settings-init`; none of these values is a secret. For local Vite development, copy `web/.env.example` to `web/.env.local`. Offer actions stay disabled until the full configuration is present; before signing, the client reconstructs the parameterized lending validator and requires its address to equal `VITE_LENDING_SCRIPT_ADDRESS`, checks the wallet's UTxOs against Preprod, and rejects mainnet/Yaci wallets. The UI lists only funded, unexpired offers and allows the connected lender to cancel their own. Publishing locks the stablecoin principal and a 2 ADA reserve; cancellation returns both, while the wallet pays the network fee separately. Until a trusted price feed is authenticated on-chain, borrower acceptance remains disabled; the local simulator remains separate and does not submit transactions.
 
