@@ -1,7 +1,7 @@
 import { blake2b } from "blakejs";
 
-const SEED_DOMAIN = new TextEncoder().encode("crypto-fighter/weapon-seed/v2");
-const REQUEST_MARKER_DOMAIN = new TextEncoder().encode("crypto-fighter/weapon-request/v1");
+const SEED_DOMAIN = new TextEncoder().encode("crypto-fighter/artifact-seed/v1");
+const REQUEST_MARKER_DOMAIN = new TextEncoder().encode("crypto-fighter/artifact-request/v1");
 const HEX_32 = /^[0-9a-f]{64}$/i;
 
 function bytes(hex: string, field: string): Uint8Array {
@@ -13,8 +13,8 @@ function hex(value: Uint8Array): string {
   return Array.from(value, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Derive the request's weapon seed from its fixed future Cardano block hash. */
-export function deriveWeaponRequestMarker(requestId: string): string {
+/** Derive the request's artifact seed from its fixed future Cardano block hash. */
+export function deriveArtifactRequestMarker(requestId: string): string {
   return hex(blake2b(
     new Uint8Array([...REQUEST_MARKER_DOMAIN, ...bytes(requestId, "requestId")]),
     undefined,
@@ -22,7 +22,7 @@ export function deriveWeaponRequestMarker(requestId: string): string {
   ));
 }
 
-export function deriveWeaponSeed(requestId: string, blockHash: string): string {
+export function deriveArtifactSeed(requestId: string, blockHash: string): string {
   return hex(blake2b(
     new Uint8Array([...SEED_DOMAIN, ...bytes(requestId, "requestId"), ...bytes(blockHash, "blockHash")]),
     undefined,

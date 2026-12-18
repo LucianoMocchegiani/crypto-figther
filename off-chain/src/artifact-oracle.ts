@@ -1,8 +1,8 @@
-const REPORT_DOMAIN = new TextEncoder().encode("crypto-fighter/weapon-oracle/v1");
+const REPORT_DOMAIN = new TextEncoder().encode("crypto-fighter/artifact-oracle/v1");
 const HEX_32 = /^[0-9a-f]{64}$/i;
 const U64_MAX = 0xffff_ffff_ffff_ffffn;
 
-export type WeaponOracleReport = {
+export type ArtifactOracleReport = {
   networkId: number;
   requestId: string;
   targetSlot: bigint;
@@ -26,7 +26,7 @@ function u64(value: bigint, field: string): Uint8Array {
   return bytes;
 }
 
-export function weaponOracleMessage(report: WeaponOracleReport): Uint8Array {
+export function artifactOracleMessage(report: ArtifactOracleReport): Uint8Array {
   if (!Number.isInteger(report.networkId) || report.networkId < 0 || report.networkId > 15) {
     throw new Error("networkId must be a Cardano network id (0-15).");
   }

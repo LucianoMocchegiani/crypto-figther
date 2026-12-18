@@ -1,1 +1,0 @@
-package main\nimport("fmt";"encoding/hex";"github.com/fxamacker/cbor/v2")\nfunc main(){ b,_:=hex.DecodeString("d8799f5820"+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"+"d87980d87a80ff"); var v any; err:=cbor.Unmarshal(b,&v); fmt.Printf("%#v %v\\n",v,err) }

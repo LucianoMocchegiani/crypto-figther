@@ -27,7 +27,7 @@ pub type Action {
 pub fn marker_name(request_id: AssetName) -> AssetName {
   crypto.blake2b_256(
     bytearray.concat(
-      bytearray.from_string(@"crypto-fighter/weapon-request/v1"),
+      bytearray.from_string(@"crypto-fighter/artifact-request/v1"),
       request_id,
     ),
   )
@@ -36,7 +36,7 @@ pub fn marker_name(request_id: AssetName) -> AssetName {
 test request_marker_matches_offchain_vector() {
   marker_name(
     #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  ) == #"453735abb79e7d0b8b6d9eba3c9256df58247ad065a98427fc598a92ea80e21e"
+  ) == #"e054f836c0b20ecef09e7cd23e4f7c50c53ffa975be9d1879cf821af379a769e"
 }
 
 pub fn signed_by(beneficiary: Address, signatories: List<ByteArray>) -> Bool {

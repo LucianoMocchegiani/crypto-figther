@@ -5,19 +5,19 @@ use cardano/assets
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
-use weapon_oracle
-use weapon_randomness
-use weapon_request_types
+use artifact_oracle
+use artifact_randomness
+use artifact_request_types
 
-validator weapon_request {
+validator artifact_request {
   spend(
-    datum: Option<weapon_request_types.Datum>,
-    action: weapon_request_types.Action,
+    datum: Option<artifact_request_types.Datum>,
+    action: artifact_request_types.Action,
     own_ref: OutputReference,
     tx: Transaction,
   ) {
     expect  
-        Some(weapon_request_types.Request {
+        Some(artifact_request_types.Request {
           request_id,
           beneficiary,
           request_policy,
@@ -32,7 +32,7 @@ validator weapon_request {
       tx.inputs,
       fn(input) { input.output_reference == own_ref },
     )
-    let marker = weapon_request_types.marker_name(request_id)
+    let marker = artifact_request_types.marker_name(request_id)
     expect assets.quantity_of(input.output.value, request_policy, marker) == 1
     expect
       !list.any(
@@ -41,16 +41,16 @@ validator weapon_request {
       )
 
     when action is {
-      weapon_request_types.Finalize(
+      artifact_request_types.Finalize(
         block_slot,
         block_height,
         block_hash,
         signature,
       ) -> {
-        let seed = weapon_randomness.derive_seed(request_id, block_hash)
+        let seed = artifact_randomness.derive_seed(request_id, block_hash)
         and {
           interval.is_entirely_before(tx.validity_range, report_deadline),
-          weapon_oracle.verify_report(
+          artifact_oracle.verify_report(
             oracle_key,
             signature,
             network_id,
@@ -60,25 +60,25 @@ validator weapon_request {
             block_height,
             block_hash,
           ),
-          weapon_request_types.signed_by(beneficiary, tx.extra_signatories),
+          artifact_request_types.signed_by(beneficiary, tx.extra_signatories),
           assets.quantity_of(tx.mint, request_policy, marker) == -1,
           assets.quantity_of(tx.mint, request_policy, seed) == 1,
-          weapon_request_types.quantity_at_address(
+          artifact_request_types.quantity_at_address(
             tx,
             beneficiary,
             request_policy,
             seed,
           ) == 1,
-          weapon_request_types.lovelace_at_address(tx, beneficiary) >= assets.lovelace_of(
+          artifact_request_types.lovelace_at_address(tx, beneficiary) >= assets.lovelace_of(
             input.output.value,
           ),
         }
       }
-      weapon_request_types.Cancel -> and {
+      artifact_request_types.Cancel -> and {
           interval.is_entirely_after(tx.validity_range, report_deadline),
           assets.quantity_of(tx.mint, request_policy, marker) == -1,
           assets.quantity_of(tx.mint, request_policy, request_id) == 0,
-          weapon_request_types.lovelace_at_address(tx, beneficiary) >= assets.lovelace_of(
+          artifact_request_types.lovelace_at_address(tx, beneficiary) >= assets.lovelace_of(
             input.output.value,
           ),
         }
@@ -99,7 +99,7 @@ const test_oracle_key =
   #"d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
 
 const test_signature =
-  #"2c231684f55435eddf5cdcd76c99075cdacba8222c704430005a9fb47e2ebc84568bc748b9654fc99c30eb76e75631194dc6c16b03963eb00c0fa83e6a497007"
+  #"0001003f12c6381a7749c73abe618ab732f545460589df085b2b8e0d2986efde5faea2aa296c03b119727cbb1591ee9b865c63dcde278445205f9a191aa74604"
 
 const test_id =
   #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -108,7 +108,7 @@ const test_hash =
   #"3333333333333333333333333333333333333333333333333333333333333333"
 
 const test_seed =
-  #"464ebf7012014b85d8bfeb39d688215fe4a64210c9c3e17003a431d3274bb830"
+  #"98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141"
 
 const test_request_script =
   #"44444444444444444444444444444444444444444444444444444444"
@@ -120,8 +120,8 @@ fn test_ref() -> OutputReference {
   }
 }
 
-fn test_datum() -> weapon_request_types.Datum {
-  weapon_request_types.Request {
+fn test_datum() -> artifact_request_types.Datum {
+  artifact_request_types.Request {
     request_id: test_id,
     beneficiary: address.from_verification_key(test_beneficiary_key),
     reward_policy: #"66666666666666666666666666666666666666666666666666666666",
@@ -135,7 +135,7 @@ fn test_datum() -> weapon_request_types.Datum {
 }
 
 fn finalize_tx() -> Transaction {
-  let marker = weapon_request_types.marker_name(test_id)
+  let marker = artifact_request_types.marker_name(test_id)
   Transaction {
     ..placeholder,
     inputs: [
@@ -167,9 +167,9 @@ fn finalize_tx() -> Transaction {
 }
 
 test request_validator_allows_a_signed_valid_report_and_one_nft() {
-  weapon_request.spend(
+  artifact_request.spend(
     Some(test_datum()),
-    weapon_request_types.Finalize(1001, 42, test_hash, test_signature),
+    artifact_request_types.Finalize(1001, 42, test_hash, test_signature),
     test_ref(),
     finalize_tx(),
   )
@@ -177,16 +177,16 @@ test request_validator_allows_a_signed_valid_report_and_one_nft() {
 
 test request_validator_rejects_a_report_without_beneficiary_signature() fail {
   let tx = Transaction { ..finalize_tx(), extra_signatories: [] }
-  weapon_request.spend(
+  artifact_request.spend(
     Some(test_datum()),
-    weapon_request_types.Finalize(1001, 42, test_hash, test_signature),
+    artifact_request_types.Finalize(1001, 42, test_hash, test_signature),
     test_ref(),
     tx,
   )
 }
 
 test request_validator_allows_cancellation_only_after_the_deadline() {
-  let marker = weapon_request_types.marker_name(test_id)
+  let marker = artifact_request_types.marker_name(test_id)
   let tx = Transaction {
     ..finalize_tx(),
     outputs: [
@@ -200,9 +200,9 @@ test request_validator_allows_cancellation_only_after_the_deadline() {
     mint: assets.from_asset(test_policy, marker, -1),
     validity_range: interval.between(3_800_001, 3_800_100),
   }
-  weapon_request.spend(
+  artifact_request.spend(
     Some(test_datum()),
-    weapon_request_types.Cancel,
+    artifact_request_types.Cancel,
     test_ref(),
     tx,
   )

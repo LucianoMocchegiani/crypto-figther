@@ -27,8 +27,8 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
-import { weaponOracleMessage, type WeaponOracleReport } from "./weapon-oracle.js";
-import { deriveWeaponRequestMarker, deriveWeaponSeed } from "./weapon-randomness.js";
+import { artifactOracleMessage, type ArtifactOracleReport } from "./artifact-oracle.js";
+import { deriveArtifactRequestMarker, deriveArtifactSeed } from "./artifact-randomness.js";
 import { chainTime } from "./chain.js";
 import { findValidator, LANGUAGE_VERSION, type Blueprint, type ChainProvider, type SettingsRef } from "./contract.js";
 import { findSettingsUtxo } from "./contract.js";
@@ -142,12 +142,12 @@ export function decodeLoanDatum(cbor: string, networkId = 0): LoanDatum {
   throw new Error("El UTxO no contiene un datum de préstamo válido.");
 }
 
-export function encodeWeaponRequestDatum(datum: WeaponRequestDatum): Data {
+export function encodeArtifactRequestDatum(datum: ArtifactRequestDatum): Data {
   if (!/^[0-9a-f]{64}$/i.test(datum.requestId) || !/^[0-9a-f]{56}$/i.test(datum.rewardPolicy) || !/^[0-9a-f]{56}$/i.test(datum.requestPolicy) ||
       !/^[0-9a-f]{64}$/i.test(datum.oracleKey) || !Number.isInteger(datum.networkId) || datum.networkId < 0 || datum.networkId > 15 ||
       datum.targetSlot < 0n || datum.targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(datum.targetTime) ||
       datum.targetTime <= 0 || !Number.isSafeInteger(datum.reportDeadline) || datum.reportDeadline !== datum.targetTime + 1_800_000) {
-    throw new Error("Los campos de solicitud de arma no son válidos.");
+    throw new Error("Los campos de solicitud de artefacto no son válidos.");
   }
   return mConStr0([
     datum.requestId.toLowerCase(),
@@ -162,10 +162,10 @@ export function encodeWeaponRequestDatum(datum: WeaponRequestDatum): Data {
   ]);
 }
 
-export function decodeWeaponRequest(cbor: string, expectedNetworkId: number): WeaponRequestDatum {
+export function decodeArtifactRequest(cbor: string, expectedNetworkId: number): ArtifactRequestDatum {
   const data = deserializeDatum<PlutusJson>(cbor);
   const fields = data.fields ?? [];
-  if (indexOf(data) !== 0 || fields.length !== 9) throw new Error("El datum de solicitud de arma tiene un formato inválido.");
+  if (indexOf(data) !== 0 || fields.length !== 9) throw new Error("El datum de solicitud de artefacto tiene un formato inválido.");
   const requestId = fields[0]?.bytes;
   const rewardPolicy = fields[2]?.bytes;
   const requestPolicy = fields[3]?.bytes;
@@ -178,7 +178,7 @@ export function decodeWeaponRequest(cbor: string, expectedNetworkId: number): We
       !oracleKey || !/^[0-9a-f]{64}$/i.test(oracleKey) || networkId !== expectedNetworkId || targetSlot < 0n ||
       targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(targetTime) || targetTime <= 0 || !Number.isSafeInteger(reportDeadline) ||
       reportDeadline !== targetTime + 1_800_000) {
-    throw new Error("El datum de solicitud de arma contiene campos inválidos o de otra red.");
+    throw new Error("El datum de solicitud de artefacto contiene campos inválidos o de otra red.");
   }
   return {
     requestId: requestId.toLowerCase(),
@@ -225,8 +225,8 @@ export function liquidationAmounts(debt: bigint, collateral: bigint, price: bigi
   return { paid, adaReward };
 }
 
-export type SignedWeaponOracleReport = WeaponOracleReport & { signature: string };
-export type WeaponRequestDatum = {
+export type SignedArtifactOracleReport = ArtifactOracleReport & { signature: string };
+export type ArtifactRequestDatum = {
   requestId: string;
   beneficiary: string;
   rewardPolicy: string;
@@ -246,7 +246,7 @@ export type LendingContractInput = {
   stableTokenName: string;
   oraclePublisher: string;
   settings: SettingsRef;
-  weaponOraclePublicKey?: string;
+  artifactOraclePublicKey?: string;
   blueprint?: Blueprint;
 };
 
@@ -264,22 +264,22 @@ export class LendingContract {
   private readonly publisher: string;
   private readonly networkId: number;
   private readonly blueprint: Blueprint;
-  private readonly weaponOraclePublicKey?: string;
+  private readonly artifactOraclePublicKey?: string;
   readonly address: string;
 
-  get weaponRequestAddress(): string { return this.weaponScripts().requestAddress; }
-  get weaponNftPolicyId(): string { return this.weaponScripts().policyId; }
+  get artifactRequestAddress(): string { return this.artifactScripts().requestAddress; }
+  get artifactNftPolicyId(): string { return this.artifactScripts().policyId; }
 
   constructor(input: LendingContractInput) {
     if (!/^[0-9a-f]{56}$/i.test(input.stablePolicy) || !/^(?:[0-9a-f]{2}){0,16}$/i.test(input.stableTokenName)) throw new Error("La policy y el nombre de la stablecoin deben estar en hexadecimal válido.");
-    if (input.weaponOraclePublicKey && !/^[0-9a-f]{64}$/i.test(input.weaponOraclePublicKey)) throw new Error("La clave pública Ed25519 del oráculo debe ser de 32 bytes hexadecimales.");
+    if (input.artifactOraclePublicKey && !/^[0-9a-f]{64}$/i.test(input.artifactOraclePublicKey)) throw new Error("La clave pública Ed25519 del oráculo debe ser de 32 bytes hexadecimales.");
     const publisher = deserializeAddress(input.oraclePublisher);
     if (!publisher.pubKeyHash || publisher.scriptHash) throw new Error("El publisher del precio debe ser una dirección de wallet.");
     const blueprint = input.blueprint ?? bundledBlueprint;
     if (blueprint === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
     this.provider = input.provider;
     this.blueprint = blueprint;
-    this.weaponOraclePublicKey = input.weaponOraclePublicKey?.toLowerCase();
+    this.artifactOraclePublicKey = input.artifactOraclePublicKey?.toLowerCase();
     this.wallet = input.wallet;
     this.network = input.network;
     this.stablePolicy = input.stablePolicy.toLowerCase();
@@ -423,11 +423,11 @@ export class LendingContract {
     return this.builder.build(parts, { payer: this.wallet });
   };
 
-  createWeaponRequest = async (
+  createArtifactRequest = async (
     ticket: UTxO,
     input: { loanId: string; role: "borrower" | "lender"; targetSlot: bigint; targetTime: number },
   ): Promise<BuiltTx> => {
-    const scripts = this.weaponScripts();
+    const scripts = this.artifactScripts();
     const requestId = deriveRewardTokenName(input.loanId, input.role);
     const ticketUnit = this.policyId + requestId;
     if (ticket.output.amount.filter(({ unit }) => unit === ticketUnit).reduce((sum, asset) => sum + BigInt(asset.quantity), 0n) !== 1n) {
@@ -439,13 +439,13 @@ export class LendingContract {
     if (input.targetSlot < 0n || input.targetSlot > 0xffff_ffff_ffff_ffffn || !Number.isSafeInteger(input.targetTime) || input.targetTime <= now + 600_000) {
       throw new Error("El bloque objetivo debe fijarse al menos diez minutos antes de producirse.");
     }
-    const marker = deriveWeaponRequestMarker(requestId);
-    const requestDatum = encodeWeaponRequestDatum({
+    const marker = deriveArtifactRequestMarker(requestId);
+    const requestDatum = encodeArtifactRequestDatum({
       requestId,
       beneficiary,
       rewardPolicy: this.policyId,
       requestPolicy: scripts.policyId,
-      oracleKey: this.weaponOraclePublicKey!,
+      oracleKey: this.artifactOraclePublicKey!,
       networkId: this.networkId,
       targetSlot: input.targetSlot,
       targetTime: input.targetTime,
@@ -467,75 +467,75 @@ export class LendingContract {
         address: scripts.requestAddress,
         value: { lovelace: RESERVE, [scripts.policyId + marker]: 1n },
         datum: { type: "inline", data: requestDatum },
-        label: "weaponRequest",
+        label: "artifactRequest",
       }),
       guard.pubKey({ address: beneficiary }),
       validity({ from: now, until: input.targetTime - 600_001 }),
     ], { payer: this.wallet });
   };
 
-  finalizeWeaponRequest = async (utxo: UTxO, report: SignedWeaponOracleReport): Promise<BuiltTx> => {
-    const request = this.requireWeaponRequest(utxo);
-    const scripts = this.weaponScripts();
+  finalizeArtifactRequest = async (utxo: UTxO, report: SignedArtifactOracleReport): Promise<BuiltTx> => {
+    const request = this.requireArtifactRequest(utxo);
+    const scripts = this.artifactScripts();
     if (request.requestPolicy !== scripts.policyId || report.networkId !== request.networkId || report.requestId.toLowerCase() !== request.requestId || report.targetSlot !== request.targetSlot) {
       throw new Error("El reporte no coincide con la solicitud on-chain.");
     }
-    weaponOracleMessage(report);
+    artifactOracleMessage(report);
     if (!/^[0-9a-f]{128}$/i.test(report.signature)) throw new Error("La firma Ed25519 del oráculo debe tener 64 bytes.");
     const now = await chainTime(this.provider);
     const until = Math.min(now + 30_000, request.reportDeadline - 1);
     if (until <= now || report.blockSlot < request.targetSlot) throw new Error("El reporte llegó tarde o informa un bloque anterior al objetivo.");
-    const marker = deriveWeaponRequestMarker(request.requestId);
-    const seed = deriveWeaponSeed(request.requestId, report.blockHash);
+    const marker = deriveArtifactRequestMarker(request.requestId);
+    const seed = deriveArtifactSeed(request.requestId, report.blockHash);
     return this.builder.build([
       spend.plutus({
         utxo,
         script: { code: scripts.requestValidator, version: LANGUAGE_VERSION },
         redeemer: { data: mConStr0([report.blockSlot, report.blockHeight, report.blockHash, report.signature]) },
-        label: "weaponRequest",
+        label: "artifactRequest",
       }),
       mint.plutus({
         script: { code: scripts.policyScript, version: LANGUAGE_VERSION },
         redeemer: { data: mConStr1([request.requestId, report.blockSlot, report.blockHeight, report.blockHash, report.signature]) },
         assets: { [marker]: -1n, [seed]: 1n },
       }),
-      output({ address: request.beneficiary, value: { lovelace: RESERVE, [scripts.policyId + seed]: 1n }, label: "weaponNft" }),
+      output({ address: request.beneficiary, value: { lovelace: RESERVE, [scripts.policyId + seed]: 1n }, label: "artifactNft" }),
       guard.pubKey({ address: request.beneficiary }),
       validity({ from: now, until }),
     ], { payer: this.wallet });
   };
 
-  cancelWeaponRequest = async (utxo: UTxO): Promise<BuiltTx> => {
-    const request = this.requireWeaponRequest(utxo);
-    const scripts = this.weaponScripts();
+  cancelArtifactRequest = async (utxo: UTxO): Promise<BuiltTx> => {
+    const request = this.requireArtifactRequest(utxo);
+    const scripts = this.artifactScripts();
     if (request.requestPolicy !== scripts.policyId) throw new Error("La solicitud no pertenece a la policy oficial configurada.");
     const now = await chainTime(this.provider);
     if (now <= request.reportDeadline) throw new Error("La solicitud todavía está dentro de la ventana del oráculo.");
-    const marker = deriveWeaponRequestMarker(request.requestId);
+    const marker = deriveArtifactRequestMarker(request.requestId);
     return this.builder.build([
       spend.plutus({
         utxo,
         script: { code: scripts.requestValidator, version: LANGUAGE_VERSION },
         redeemer: { data: mConStr1([]) },
-        label: "weaponRequest",
+        label: "artifactRequest",
       }),
       mint.plutus({
         script: { code: scripts.policyScript, version: LANGUAGE_VERSION },
         redeemer: { data: mConStr2([request.requestId]) },
         assets: { [marker]: -1n },
       }),
-      output({ address: request.beneficiary, value: { lovelace: RESERVE }, label: "cancelledWeaponRequest" }),
+      output({ address: request.beneficiary, value: { lovelace: RESERVE }, label: "cancelledArtifactRequest" }),
       validity({ from: now, until: now + 30_000 }),
     ], { payer: this.wallet });
   };
 
-  private weaponScripts() {
-    if (!this.weaponOraclePublicKey) throw new Error("Configurá weaponOraclePublicKey para habilitar las recompensas NFT.");
-    const requestValidator = findValidator(this.blueprint, "weapon_request.spend");
-    const policyScript = applyParamsToScript(findValidator(this.blueprint, "weapon_request_policy.mint"), [
+  private artifactScripts() {
+    if (!this.artifactOraclePublicKey) throw new Error("Configurá artifactOraclePublicKey para habilitar las recompensas NFT.");
+    const requestValidator = findValidator(this.blueprint, "artifact_request.spend");
+    const policyScript = applyParamsToScript(findValidator(this.blueprint, "artifact_request_policy.mint"), [
       this.policyId,
       resolveScriptHash(requestValidator, LANGUAGE_VERSION),
-      this.weaponOraclePublicKey,
+      this.artifactOraclePublicKey,
       this.networkId,
     ]);
     return {
@@ -546,12 +546,12 @@ export class LendingContract {
     };
   }
 
-  private requireWeaponRequest(utxo: UTxO): WeaponRequestDatum {
-    if (!utxo.output.plutusData) throw new Error("El UTxO no tiene el datum inline de una solicitud de arma.");
-    const scripts = this.weaponScripts();
-    if (utxo.output.address !== scripts.requestAddress) throw new Error("El UTxO no pertenece al validator de armas configurado.");
-    const request = decodeWeaponRequest(utxo.output.plutusData, this.networkId);
-    const marker = deriveWeaponRequestMarker(request.requestId);
+  private requireArtifactRequest(utxo: UTxO): ArtifactRequestDatum {
+    if (!utxo.output.plutusData) throw new Error("El UTxO no tiene el datum inline de una solicitud de artefacto.");
+    const scripts = this.artifactScripts();
+    if (utxo.output.address !== scripts.requestAddress) throw new Error("El UTxO no pertenece al validator de artefactos configurado.");
+    const request = decodeArtifactRequest(utxo.output.plutusData, this.networkId);
+    const marker = deriveArtifactRequestMarker(request.requestId);
     if (request.rewardPolicy !== this.policyId || request.requestPolicy !== scripts.policyId || !utxo.output.amount.some(({ unit, quantity }) => unit === scripts.policyId + marker && BigInt(quantity) === 1n)) {
       throw new Error("La solicitud no contiene el marcador único de la policy configurada.");
     }
