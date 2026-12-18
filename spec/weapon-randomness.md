@@ -99,8 +99,8 @@ affect combat yet, but may do so later.
 | Artifact | Possible forms | Statistics | Ability |
 |---|---|---|---|
 | Weapon | Axe, sword, dual daggers, spear, bow, or hammer | Attack, speed, and range | One offensive ability |
-| Armor | Armor types to be defined | Defense and speed | One defensive ability |
-| Jewelry | Jewelry types to be defined | None | One offensive buff |
+| Armor | Light armor, heavy armor, or cloth armor | Defense and speed | One defensive ability |
+| Jewelry | Ring, necklace, or earring | None | One offensive buff |
 | Wings/cape | Wings or cape | None | One defensive buff |
 
 Each statistic has its own level 0-III: 0 means absent, and I, II, and III are
