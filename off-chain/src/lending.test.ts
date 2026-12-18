@@ -1,7 +1,7 @@
 import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0 } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { decodeLoanDatum, decodeLoanPrice, decodeWeaponRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeWeaponRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type WeaponRequestDatum } from "./lending.js";
+import { decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
 import { settingsRefFor } from "./settings.js";
 
 const lender = serializeAddressObj(pubKeyAddress("1".repeat(56)), 0);
@@ -10,7 +10,7 @@ const borrower = serializeAddressObj(pubKeyAddress("2".repeat(56)), 0);
 describe("P2P lending datum and liquidation builders", () => {
   it("parameterizes the lending validator from the bundled blueprint and Settings reference", () => {
     const settings = settingsRefFor({ seedUtxo: { txHash: "0".repeat(64), outputIndex: 0 }, authKeyHash: "3".repeat(56), applyDelay: 0 }, 0);
-    const make = (settingsRef = settings, weaponOraclePublicKey?: string) => new LendingContract({
+    const make = (settingsRef = settings, artifactOraclePublicKey?: string) => new LendingContract({
       provider: undefined as never,
       network: "preview",
       wallet: undefined as never,
@@ -18,13 +18,13 @@ describe("P2P lending datum and liquidation builders", () => {
       stableTokenName: "0014df10745553444d",
       oraclePublisher: borrower,
       settings: settingsRef,
-      weaponOraclePublicKey,
+      artifactOraclePublicKey,
     });
     expect(make().address).toMatch(/^addr_test1/);
-    expect(() => make().weaponNftPolicyId).toThrow(/weaponOraclePublicKey/);
+    expect(() => make().artifactNftPolicyId).toThrow(/artifactOraclePublicKey/);
     expect(() => make(settings, "z".repeat(64))).toThrow(/32 bytes/);
-    expect(make(settings, "d".repeat(64)).weaponRequestAddress).toMatch(/^addr_test1/);
-    expect(make(settings, "d".repeat(64)).weaponNftPolicyId).toMatch(/^[0-9a-f]{56}$/);
+    expect(make(settings, "d".repeat(64)).artifactRequestAddress).toMatch(/^addr_test1/);
+    expect(make(settings, "d".repeat(64)).artifactNftPolicyId).toMatch(/^[0-9a-f]{56}$/);
     expect(make(settingsRefFor({ seedUtxo: { txHash: "0".repeat(64), outputIndex: 1 }, authKeyHash: "3".repeat(56), applyDelay: 0 }, 0)).address).not.toBe(make().address);
   });
 
@@ -35,8 +35,8 @@ describe("P2P lending datum and liquidation builders", () => {
     expect(decodeLoanDatum(serializeData(encodeLoanDatum(datum)))).toEqual(datum);
   });
 
-  it("round-trips the fixed beneficiary and configured request policy in the weapon datum", () => {
-    const request: WeaponRequestDatum = {
+  it("round-trips the fixed beneficiary and configured request policy in the artifact datum", () => {
+    const request: ArtifactRequestDatum = {
       requestId: "a".repeat(64),
       beneficiary: borrower,
       rewardPolicy: "b".repeat(56),
@@ -47,10 +47,10 @@ describe("P2P lending datum and liquidation builders", () => {
       targetTime: 2_000_000,
       reportDeadline: 3_800_000,
     };
-    expect(decodeWeaponRequest(serializeData(encodeWeaponRequestDatum(request)), 0)).toEqual(request);
-    expect(() => encodeWeaponRequestDatum({ ...request, reportDeadline: 0 })).toThrow(/solicitud de arma/);
-    expect(() => encodeWeaponRequestDatum({ ...request, targetTime: Number.MAX_SAFE_INTEGER, reportDeadline: Number.MAX_SAFE_INTEGER })).toThrow(/solicitud de arma/);
-    expect(() => decodeWeaponRequest(serializeData(encodeWeaponRequestDatum(request)), 1)).toThrow(/otra red/);
+    expect(decodeArtifactRequest(serializeData(encodeArtifactRequestDatum(request)), 0)).toEqual(request);
+    expect(() => encodeArtifactRequestDatum({ ...request, reportDeadline: 0 })).toThrow(/solicitud de artefacto/);
+    expect(() => encodeArtifactRequestDatum({ ...request, targetTime: Number.MAX_SAFE_INTEGER, reportDeadline: Number.MAX_SAFE_INTEGER })).toThrow(/solicitud de artefacto/);
+    expect(() => decodeArtifactRequest(serializeData(encodeArtifactRequestDatum(request)), 1)).toThrow(/otra red/);
   });
 
   it("matches the shared on-chain loan and reward token-name vector", () => {

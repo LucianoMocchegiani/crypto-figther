@@ -38,7 +38,7 @@ Compose separates the web frontend, Go game server, and escrow observer. Yaci an
 ## Other on-chain code
 
 - `lending.ak` is a validator prototype for individual stablecoin loans backed by ADA. The UI can read configured Preprod offers, but accepting offers remains disabled; the local simulator is not an on-chain loan flow.
-- Weapon randomness and full on-chain combat validation are specifications only; they are not implemented by these components.
+- The artifact request lifecycle (`artifact_request.ak`, `artifact_request_policy.ak`) mints a one-shot shell NFT; artifact attributes, metadata, and the oracle operator are not implemented, and full on-chain combat validation is a specification only.
 
 ## Trust boundaries and limitations
 

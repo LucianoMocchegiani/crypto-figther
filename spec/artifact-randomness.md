@@ -1,13 +1,13 @@
-# Future-block weapon randomness (hackathon draft)
+# Future-block artifact randomness (hackathon draft)
 
 > Simplified for the hackathon: a future Cardano block hash is the only source
 > of entropy. Player/platform commitments and reveals are deferred until after
-> the hackathon. The ticket-to-request lifecycle and one-shot weapon-token mint
+> the hackathon. The ticket-to-request lifecycle and one-shot artifact-token mint
 > are implemented; attributes, metadata, and the oracle operator are not.
 
 ## Goal and trust boundary
 
-Derive one reproducible weapon seed from an eligible, one-shot loan reward and a
+Derive one reproducible artifact seed from an eligible, one-shot loan reward and a
 fixed future Cardano block. The request ID binds the result to that reward; it is
 not additional entropy. The backend may relay transactions, but must not decide
 eligibility or alter the block input or generated attributes.
@@ -18,7 +18,7 @@ tokens. A request consumes and burns exactly one ticket under the configured
 lending reward policy; its `request_id` is the ticket asset name, so the ticket
 cannot be used to create a second request. Request creation requires the current
 ticket holder's signature and fixes their address as beneficiary. Finalization
-also requires that beneficiary's signature and sends the one minted weapon token
+also requires that beneficiary's signature and sends the one minted artifact token
 to that same address. No backend eligibility claim is accepted.
 
 A configured oracle reports and signs the block data. Aiken can verify the
@@ -30,9 +30,9 @@ report is not a trustless block proof.
 ## Request and future block
 
 The request policy burns the reward ticket and mints a unique request marker
-under the configured weapon policy. Its inline datum fixes the 32-byte
+under the configured artifact policy. Its inline datum fixes the 32-byte
 `request_id` (the ticket name), beneficiary, official lending reward policy ID,
-weapon policy ID, network, oracle key, target slot, target POSIX time, and report
+artifact policy ID, network, oracle key, target slot, target POSIX time, and report
 deadline. The validity range must end at least 10 minutes before the fixed target
 POSIX time. The target POSIX time is set to 30 minutes before the report deadline.
 
@@ -40,7 +40,7 @@ The oracle should report the first canonical block at the target slot or later;
 if that slot has no block, use the first subsequent block. It waits for 10
 subsequent blocks before reporting. The report must be submitted before the fixed
 30-minute deadline. If it is not, anyone may cancel: the request marker is
-burned, no weapon is minted, and the original reward ticket is forfeited (not
+burned, no artifact is minted, and the original reward ticket is forfeited (not
 recoverable). The locked ADA reserve returns to the fixed beneficiary.
 
 Aiken has no configured era-history lookup here, so the on-chain policy cannot
@@ -52,7 +52,7 @@ was created. This is a documented hackathon trust assumption.
 The oracle signs this canonical byte sequence, without separators:
 
 ```text
-ASCII("crypto-fighter/weapon-oracle/v1") || network_id[1] || request_id[32] ||
+ASCII("crypto-fighter/artifact-oracle/v1") || network_id[1] || request_id[32] ||
 target_slot[8, unsigned big-endian] || block_slot[8, unsigned big-endian] ||
 block_height[8, unsigned big-endian] || block_hash[32]
 ```
@@ -60,7 +60,7 @@ block_height[8, unsigned big-endian] || block_hash[32]
 `network_id` is 0-15; public key and Ed25519 signature are 32 and 64 raw bytes.
 Slots and height must fit unsigned 64-bit integers, and `block_slot` must be at
 least `target_slot`. The encoding and signature verification helpers are in
-`off-chain/src/weapon-oracle.ts` and `on-chain/lib/weapon_oracle.ak`. The
+`off-chain/src/artifact-oracle.ts` and `on-chain/lib/artifact_oracle.ak`. The
 request minting policy matches each report to the request's fixed network, ID,
 target slot, and configured oracle key. These helpers do not establish
 canonicality or confirmations; those remain oracle responsibilities.
@@ -76,12 +76,12 @@ and a versioned domain:
 
 ```text
 seed = BLAKE2b-256(
-  "crypto-fighter/weapon-seed/v2" || request_id[32] || block_hash[32]
+  "crypto-fighter/artifact-seed/v1" || request_id[32] || block_hash[32]
 )
 ```
 
-This derivation is implemented in `off-chain/src/weapon-randomness.ts` and
-`on-chain/lib/weapon_randomness.ak`, with a shared test vector. Both fields must
+This derivation is implemented in `off-chain/src/artifact-randomness.ts` and
+`on-chain/lib/artifact_randomness.ak`, with a shared test vector. Both fields must
 be exactly 32 bytes. Fairness depends on the future block and the trusted
 oracle's report. The request ID and reward ticket are not extra randomness. A
 participant able to create or abandon multiple eligible requests could shop for
@@ -125,8 +125,8 @@ fixed beneficiary after checking the configured oracle signature and deadline. T
 beneficiary's signature is required. Timeout cancellation burns the marker and
 returns the ADA reserve to the beneficiary; it does not restore the ticket.
 
-Off-chain `LendingContract` exposes `createWeaponRequest`, `finalizeWeaponRequest`,
-and `cancelWeaponRequest`; it needs `weaponOraclePublicKey` configured. The
+Off-chain `LendingContract` exposes `createArtifactRequest`, `finalizeArtifactRequest`,
+and `cancelArtifactRequest`; it needs `artifactOraclePublicKey` configured. The
 minted token is currently a unique shell NFT: no attributes or CIP-25/CIP-68
 metadata are attached, because the deterministic seed-to-attribute table and
 metadata format are still open. Do not present it as a finished game item yet.
