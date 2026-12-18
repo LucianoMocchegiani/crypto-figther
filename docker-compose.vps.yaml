@@ -1,8 +1,7 @@
 # VPS stack: published images, Cardano Preprod.
 # Fill in the empty values below before deploying, in the VPS copy only.
 # The file is tracked in Git: never commit it with the secrets filled in.
-# Keep the pre-rename project name: the Traefik network label below points to it.
-name: payment-authorization-protocol
+name: crypto-figther
 
 services:
   game-server:
@@ -18,7 +17,8 @@ services:
       PLATFORM_TREASURY: "addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c"
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=payment-authorization-protocol_default"
+      # Derived, not hardcoded: Docker Manager deploys with -p <folder>, which overrides name:.
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_default"
       - "traefik.http.routers.game-api.rule=Host(`lucianomocchegiani.tech`) && (PathPrefix(`/ws`) || PathPrefix(`/api`))"
       - "traefik.http.routers.game-api.entrypoints=websecure"
       - "traefik.http.routers.game-api.tls=true"
