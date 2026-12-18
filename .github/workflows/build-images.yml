@@ -43,8 +43,8 @@ jobs:
           file: ./game/server/Dockerfile
           push: true
           tags: |
-            ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
-            ghcr.io/lucianomocchegiani/payment-authorization-game-server:${{ github.sha }}
+            ghcr.io/lucianomocchegiani/crypto-figther-game-server:develop
+            ghcr.io/lucianomocchegiani/crypto-figther-game-server:${{ github.sha }}
 
       - name: Construir y publicar web
         uses: docker/build-push-action@v6
@@ -65,8 +65,8 @@ jobs:
             VITE_CARDANO_API_URL=/cardano-api/
             VITE_SETTLEMENT_KEY_HASH=${{ vars.SETTLEMENT_KEY_HASH }}
           tags: |
-            ghcr.io/lucianomocchegiani/payment-authorization-web:develop
-            ghcr.io/lucianomocchegiani/payment-authorization-web:${{ github.sha }}
+            ghcr.io/lucianomocchegiani/crypto-figther-web:develop
+            ghcr.io/lucianomocchegiani/crypto-figther-web:${{ github.sha }}
 
       - name: Construir y publicar escrow-observer
         uses: docker/build-push-action@v6
@@ -75,8 +75,8 @@ jobs:
           file: ./off-chain/Dockerfile
           push: true
           tags: |
-            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
-            ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:${{ github.sha }}
+            ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
+            ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:${{ github.sha }}
 
       - name: Resumen
         run: |

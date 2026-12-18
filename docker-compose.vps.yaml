@@ -1,9 +1,12 @@
 # VPS stack: published images, Cardano Preprod.
 # Fill in the empty values below before deploying, in the VPS copy only.
 # The file is tracked in Git: never commit it with the secrets filled in.
+# Keep the pre-rename project name: the Traefik network label below points to it.
+name: payment-authorization-protocol
+
 services:
   game-server:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+    image: ghcr.io/lucianomocchegiani/crypto-figther-game-server:develop
     environment:
       PORT: "8080"
       MAX_ROOMS: "32"
@@ -24,7 +27,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+    image: ghcr.io/lucianomocchegiani/crypto-figther-web:develop
     depends_on:
       - game-server
     environment:
@@ -41,7 +44,7 @@ services:
     restart: unless-stopped
 
   escrow-observer:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+    image: ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
     environment:
       CARDANO_NETWORK: preprod
       ESCROW_OBSERVER_PORT: "8090"
