@@ -1,0 +1,58 @@
+# VPS stack: published images, Cardano Preprod.
+# Fill in the empty values below before deploying, in the VPS copy only.
+# The file is tracked in Git: never commit it with the secrets filled in.
+services:
+  game-server:
+    image: ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+    environment:
+      PORT: "8080"
+      MAX_ROOMS: "32"
+      ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
+      ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
+      # 32+ character internal bearer token shared with escrow-observer.
+      SETTLEMENT_SERVICE_TOKEN: ""
+      # Public treasury address configured in the escrow datum.
+      PLATFORM_TREASURY: "addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=payment-authorization-protocol_default"
+      - "traefik.http.routers.game-api.rule=Host(`lucianomocchegiani.tech`) && (PathPrefix(`/ws`) || PathPrefix(`/api`))"
+      - "traefik.http.routers.game-api.entrypoints=websecure"
+      - "traefik.http.routers.game-api.tls=true"
+      - "traefik.http.routers.game-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.game-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+    depends_on:
+      - game-server
+    environment:
+      # Demeter Preprod API key, used by the Nginx proxy (never bundled into JS).
+      DEMETER_API_KEY: ""
+      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.game.rule=Host(`lucianomocchegiani.tech`)"
+      - "traefik.http.routers.game.entrypoints=websecure"
+      - "traefik.http.routers.game.tls=true"
+      - "traefik.http.routers.game.tls.certresolver=letsencrypt"
+      - "traefik.http.services.game.loadbalancer.server.port=80"
+    restart: unless-stopped
+
+  escrow-observer:
+    image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+    environment:
+      CARDANO_NETWORK: preprod
+      ESCROW_OBSERVER_PORT: "8090"
+      # Demeter Preprod API key.
+      DEMETER_API_KEY: ""
+      # Public treasury address (same wallet as the settlement signer here).
+      PLATFORM_TREASURY: "addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c"
+      # Public payment-key hash of the settlement wallet (checked against the mnemonic).
+      SETTLEMENT_KEY_HASH: ""
+      # Same 32+ character service token as game-server.
+      SETTLEMENT_SERVICE_TOKEN: ""
+      # 24-word mnemonic of the throwaway Preprod settlement wallet.
+      SETTLEMENT_MNEMONIC: ""
+    restart: unless-stopped

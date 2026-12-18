@@ -1,47 +1,87 @@
+name: crypto-fighter-preprod-local
+
 services:
   game-server:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-game-server:develop
+    build:
+      context: .
+      dockerfile: game/server/Dockerfile
     environment:
       PORT: "8080"
       MAX_ROOMS: "32"
-      ALLOWED_ORIGINS: "https://lucianomocchegiani.tech"
+      ALLOWED_ORIGINS: "http://localhost:8088"
       ESCROW_OBSERVER_URL: "http://escrow-observer:8090"
-      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
-      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c}"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=payment-authorization-protocol_default"
-      - "traefik.http.routers.game-api.rule=Host(`lucianomocchegiani.tech`) && (PathPrefix(`/ws`) || PathPrefix(`/api`))"
-      - "traefik.http.routers.game-api.entrypoints=websecure"
-      - "traefik.http.routers.game-api.tls=true"
-      - "traefik.http.routers.game-api.tls.certresolver=letsencrypt"
-      - "traefik.http.services.game-api.loadbalancer.server.port=8080"
-    restart: unless-stopped
-
-  web:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-web:develop
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?Set a 32+ character service token in .env.local}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
     depends_on:
-      - game-server
-    environment:
-      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
-      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.game.rule=Host(`lucianomocchegiani.tech`)"
-      - "traefik.http.routers.game.entrypoints=websecure"
-      - "traefik.http.routers.game.tls=true"
-      - "traefik.http.routers.game.tls.certresolver=letsencrypt"
-      - "traefik.http.services.game.loadbalancer.server.port=80"
+      - escrow-observer
     restart: unless-stopped
 
   escrow-observer:
-    image: ghcr.io/lucianomocchegiani/payment-authorization-escrow-observer:develop
+    build:
+      context: .
+      dockerfile: off-chain/Dockerfile
     environment:
       CARDANO_NETWORK: preprod
-      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set DEMETER_API_KEY in the project .env}"
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
       ESCROW_OBSERVER_PORT: "8090"
-      PLATFORM_TREASURY: "${PLATFORM_TREASURY:-addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c}"
-      SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?set the public payment-key hash of the dedicated settlement wallet}"
-      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?set a 32+ character internal service token}"
-      SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?set a dedicated Preprod settlement wallet mnemonic}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+      SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?Set the settlement wallet payment-key hash in .env.local}"
+      SETTLEMENT_SERVICE_TOKEN: "${SETTLEMENT_SERVICE_TOKEN:?Set a 32+ character service token in .env.local}"
+      SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?Set a dedicated Preprod wallet mnemonic in .env.local}"
     restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        VITE_PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+        VITE_CARDANO_NETWORK: preprod
+        VITE_CARDANO_API_URL: /cardano-api/
+        VITE_SETTLEMENT_KEY_HASH: "${SETTLEMENT_KEY_HASH:?Set the settlement wallet payment-key hash in .env.local}"
+    environment:
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
+      NGINX_ENVSUBST_FILTER: "^DEMETER_API_KEY$"
+    depends_on:
+      - game-server
+    ports:
+      - "127.0.0.1:8088:80"
+    restart: unless-stopped
+  yaci:
+    profiles: [devnet]
+    image: bloxbean/yaci-cli:0.10.6
+    entrypoint: [bash, /app/yaci-cli.sh]
+    command: [create-node, -o, --start]
+    environment:
+      yaci_store_enabled: "true"
+      ogmios_enabled: "true"
+      kupo_enabled: "false"
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3333:3333"
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:1337:1337"
+    volumes:
+      - yaci-data:/clusters
+    restart: unless-stopped
+
+  yaci-viewer:
+    profiles: [devnet]
+    image: node:22-slim
+    depends_on:
+      - yaci
+    command: [sh, -c, "npx --yes --package @bloxbean/yaci-viewer yaci-viewer"]
+    environment:
+      PUBLIC_INDEXER_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_CLIENT_BASE_URL: "http://localhost:18080/api/v1"
+      PUBLIC_INDEXER_WS_URL: "ws://localhost:18080/ws/liveblocks"
+      PORT: "3000"
+      HOST: "0.0.0.0"
+    ports:
+      - "127.0.0.1:5174:3000"
+    restart: unless-stopped
+
+volumes:
+  yaci-data:
