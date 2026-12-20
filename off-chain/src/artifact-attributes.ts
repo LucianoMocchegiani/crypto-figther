@@ -12,7 +12,8 @@ export interface ArtifactAttributes {
   form: string;
   /** Keyed by stat name; level 0 means absent. Jewelry and wings/cape have no statistics. */
   stats: Record<string, StatLevel>;
-  ability: { name: string; tier: AbilityTier };
+  /** Null when the artifact has no ability (same "absent" grade as a level-0 statistic). */
+  ability: { name: string; tier: AbilityTier } | null;
 }
 
 export const ARTIFACT_SLOTS: readonly ArtifactSlot[] = ["weapon", "armor", "jewelry", "wings"];
@@ -31,17 +32,32 @@ export const ARTIFACT_STAT_NAMES: Record<ArtifactSlot, readonly string[]> = {
   wings: [],
 };
 
-export const ARTIFACT_ABILITY_NAMES: Record<ArtifactSlot, readonly string[]> = {
-  weapon: ["cleave", "pierce", "flurry"],
-  armor: ["thorns", "dodge", "bulwark"],
-  jewelry: ["haste", "fury", "focus"],
-  wings: ["ward", "aegis", "soar"],
+/** Each ability belongs to a fixed tier; the tier is part of the draw, not an extra roll. */
+export const ARTIFACT_ABILITY_NAMES: Record<ArtifactSlot, Record<AbilityTier, readonly string[]>> = {
+  weapon: {
+    1: ["cleave", "pierce", "flurry"],
+    2: ["rend", "impale", "riposte"],
+    3: ["carnage", "bladestorm"],
+  },
+  armor: {
+    1: ["thorns", "dodge", "bulwark"],
+    2: ["barbs", "deflect", "fortify"],
+    3: ["bastion", "last-stand"],
+  },
+  jewelry: {
+    1: ["haste", "fury", "focus"],
+    2: ["zeal", "frenzy", "insight"],
+    3: ["ascendance", "overdrive"],
+  },
+  wings: {
+    1: ["ward", "aegis", "soar"],
+    2: ["shielding", "windward", "skydance"],
+    3: ["tempest", "seraph"],
+  },
 };
 
-/** Out of 100: level 0 = absent, then I, II, III. */
-const STAT_LEVEL_WEIGHTS = [15, 50, 28, 7];
-/** Out of 100: tiers I, II, III. */
-const ABILITY_TIER_WEIGHTS = [60, 30, 10];
+/** Out of 100: level 0 = absent, then I, II, III. Shared by statistics and the ability grade. */
+const LEVEL_WEIGHTS = [15, 50, 28, 7];
 
 function pickWeighted<T>(items: readonly T[], weights: readonly number[], next: () => number): T {
   const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -75,15 +91,15 @@ export function deriveArtifactAttributes(seed: string): ArtifactAttributes {
 
   const stats: Record<string, StatLevel> = {};
   for (const name of ARTIFACT_STAT_NAMES[slot]) {
-    stats[name] = pickWeighted([0, 1, 2, 3] as const, STAT_LEVEL_WEIGHTS, next);
+    stats[name] = pickWeighted([0, 1, 2, 3] as const, LEVEL_WEIGHTS, next);
   }
 
-  const abilityName = pickWeighted(
-    ARTIFACT_ABILITY_NAMES[slot],
-    ARTIFACT_ABILITY_NAMES[slot].map(() => 1),
-    next,
-  );
-  const tier = pickWeighted([1, 2, 3] as const, ABILITY_TIER_WEIGHTS, next);
+  const abilityGrade = pickWeighted([0, 1, 2, 3] as const, LEVEL_WEIGHTS, next);
+  const names = abilityGrade === 0 ? [] : ARTIFACT_ABILITY_NAMES[slot][abilityGrade];
+  const ability =
+    abilityGrade === 0
+      ? null
+      : { name: pickWeighted(names, names.map(() => 1), next), tier: abilityGrade };
 
-  return { slot, form, stats, ability: { name: abilityName, tier } };
+  return { slot, form, stats, ability };
 }

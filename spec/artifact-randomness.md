@@ -105,8 +105,11 @@ affect combat yet, but may do so later.
 
 Each statistic has its own level 0-III: 0 means absent, and I, II, and III are
 progressively stronger. Statistics are independent; there is no shared point
-budget. Weapon range increases the attack hitbox size. Each artifact has one
-ability at tier I, II, or III; tiers strengthen it without adding abilities.
+budget. Weapon range increases the attack hitbox size. Each artifact has at most
+one ability, graded 0-III on the same scale as a statistic: 0 means absent, and
+I, II, and III strengthen it. Abilities are grouped by tier in the catalogue and
+every name belongs to exactly one tier, so the tier is chosen by the same draw as
+the ability; there is no separate tier roll and no promotion between tiers.
 
 There is no rarity field or rarity tier: the statistic and ability tiers are the
 only progression, and no separate rarity roll or bonus exists.
@@ -123,23 +126,28 @@ entropy = BLAKE2b-512("crypto-fighter/artifact-attributes/v1" || seed[32])
 ```
 
 The 64 entropy bytes are consumed as 16-bit unsigned big-endian words, one draw
-each, in this order: slot, form, each statistic of the slot, ability, ability tier.
-A draw is `floor(word * total_weight / 65536)` walked over the candidate weights,
-so weights need not divide 65536.
+each, in this order: slot, form, each statistic of the slot, ability grade, and -
+only when the grade is not 0 - the ability name within that grade. A draw is
+`floor(word * total_weight / 65536)` walked over the candidate weights, so weights
+need not divide 65536.
 
 | Draw | Candidates | Weights |
 |---|---|---|
 | Slot | weapon, armor, jewelry, wings | the four slots are equally likely |
 | Form | the slot's forms in the table above | equally likely |
 | Statistic | level 0, I, II, III (per statistic, independently) | 15, 50, 28, 7 |
-| Ability | the slot's abilities | equally likely |
-| Ability tier | I, II, III | 60, 30, 10 |
+| Ability grade | 0 = absent, I, II, III | 15, 50, 28, 7 (same as a statistic) |
+| Ability name | the abilities of the slot at that tier | equally likely |
 
-Abilities are not yet named in this specification; the candidate lists in the code
-are placeholders that may be renamed, but the number of candidates per slot and
-every weight above are fixed by this version. Combat values, metadata, and the
-final ability names remain open. Minting must not use attributes until they are
-specified, versioned, and tested.
+The ability grade shares the statistic weights, so an artifact is as likely to
+have no ability (15%) as a statistic is to be absent, and a tier III ability
+(7%) is as rare as a level III statistic. Tiers are fixed per ability name: an
+artifact never gets a lower- or higher-tier version of the same ability.
+
+Ability names are still placeholders and may be renamed freely in the code, but
+how many names each slot has per tier and every weight above are fixed by this
+version. Combat values, metadata, and the final ability names remain open.
+Minting must not use attributes until they are specified, versioned, and tested.
 
 ## On-chain lifecycle and remaining work
 

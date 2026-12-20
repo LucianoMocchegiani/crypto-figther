@@ -32,8 +32,10 @@ describe("deterministic artifact attributes", () => {
       expect(ARTIFACT_FORMS[slot]).toContain(form);
       expect(Object.keys(stats).sort()).toEqual([...ARTIFACT_STAT_NAMES[slot]].sort());
       for (const level of Object.values(stats)) expect([0, 1, 2, 3]).toContain(level);
-      expect(ARTIFACT_ABILITY_NAMES[slot]).toContain(ability.name);
-      expect([1, 2, 3]).toContain(ability.tier);
+      if (ability !== null) {
+        expect([1, 2, 3]).toContain(ability.tier);
+        expect(ARTIFACT_ABILITY_NAMES[slot][ability.tier]).toContain(ability.name);
+      }
     }
   });
 
@@ -45,7 +47,7 @@ describe("deterministic artifact attributes", () => {
       const { slot, stats, ability } = deriveArtifactAttributes(seed(index));
       bump(counts.slot, slot);
       for (const level of Object.values(stats)) bump(counts.level, level);
-      bump(counts.tier, ability.tier);
+      bump(counts.tier, ability?.tier ?? 0);
     }
     // Slot is uniform over the four artifacts.
     for (const slot of ARTIFACT_SLOTS) {
@@ -61,14 +63,15 @@ describe("deterministic artifact attributes", () => {
     expect(levels.get(3)! / total).toBeCloseTo(0.07, 1);
     expect(levels.get(1)!).toBeGreaterThan(levels.get(2)!);
     expect(levels.get(2)!).toBeGreaterThan(levels.get(3)!);
-    // Expected tier shares: 60% I, 30% II, 10% III.
-    expect(counts.tier.get(1)! / runs).toBeCloseTo(0.6, 1);
-    expect(counts.tier.get(2)! / runs).toBeCloseTo(0.3, 1);
-    expect(counts.tier.get(3)! / runs).toBeCloseTo(0.1, 1);
+    // Ability grades share the statistic weights: 15% absent, 50% I, 28% II, 7% III.
+    expect(counts.tier.get(0)! / runs).toBeCloseTo(0.15, 1);
+    expect(counts.tier.get(1)! / runs).toBeCloseTo(0.5, 1);
+    expect(counts.tier.get(2)! / runs).toBeCloseTo(0.28, 1);
+    expect(counts.tier.get(3)! / runs).toBeCloseTo(0.07, 1);
   });
 
   it("is pinned to a fixed vector", () => {
     expect(deriveArtifactAttributes("98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141"))
-      .toEqual({ slot: "wings", form: "wings", stats: {}, ability: { name: "soar", tier: 2 } });
+      .toEqual({ slot: "wings", form: "wings", stats: {}, ability: { name: "skydance", tier: 2 } });
   });
 });
