@@ -90,14 +90,16 @@ describe("artifact oracle report policy", () => {
     expect(await firstBlockAtOrAfter(provider, 1000n)).toEqual({ hash: "33".repeat(32), slot: 1000n, height: 42n, confirmations: 3 });
   });
 
-  it("falls back to the next block when the target slot produced none", async () => {
+  it("walks back from the tip when the target slot produced no block", async () => {
+    const at = (slot: number, height: number) => ({ hash: String(slot).padStart(64, "0"), slot, height, confirmations: 0 });
+    const tip = at(1205, 65);
     const provider = { get: async (url: string) => {
       if (url === "blocks/slot/1000") throw new Error("404");
-      if (url === "blocks/latest") return { hash: "44".repeat(32), slot: 1200, height: 60, confirmations: 0 };
-      if (url === `blocks/${"44".repeat(32)}/next`) return { hash: "55".repeat(32), slot: 1201, height: 61, confirmations: 0 };
+      if (url === "blocks/latest") return tip;
+      if (url === `blocks/${tip.hash}/previous`) return [at(1003, 63), at(1000, 62), at(990, 61)];
       throw new Error(`unexpected ${url}`);
     } };
-    expect(await firstBlockAtOrAfter(provider, 1000n)).toEqual({ hash: "55".repeat(32), slot: 1201n, height: 61n, confirmations: 0 });
+    expect(await firstBlockAtOrAfter(provider, 1001n)).toEqual({ hash: at(1003, 63).hash, slot: 1003n, height: 63n, confirmations: 0 });
   });
 
   it("does not report before the target slot is reached on chain", async () => {
