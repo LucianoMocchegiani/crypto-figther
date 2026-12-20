@@ -34,22 +34,22 @@ export const ARTIFACT_STAT_NAMES: Record<ArtifactSlot, readonly string[]> = {
 
 /** Each ability belongs to a fixed tier; the tier is part of the draw, not an extra roll. Keyed by form. */
 export const ARTIFACT_ABILITY_NAMES: Record<string, Record<AbilityTier, readonly string[]>> = {
-  axe: { 1: ["cleave", "hew", "split"], 2: ["rend", "carve", "sever"], 3: ["carnage", "executioner"] },
-  sword: { 1: ["slash", "lunge", "feint"], 2: ["riposte", "cross-cut", "disarm"], 3: ["bladestorm", "thousand-cuts"] },
-  "dual-daggers": { 1: ["flurry", "stab", "quickstep"], 2: ["eviscerate", "venom-cut", "twin-fang"], 3: ["shadow-dance", "death-mark"] },
-  spear: { 1: ["thrust", "pierce", "jab"], 2: ["impale", "sweep", "harpoon"], 3: ["skewer", "storm-of-spears"] },
-  bow: { 1: ["quick-shot", "aimed-shot", "pin"], 2: ["volley", "piercing-shot", "marksman"], 3: ["rain-of-arrows", "bullseye"] },
+  axe: { 1: ["cleave", "hew", "shove"], 2: ["rend", "carve", "split"], 3: ["carnage", "executioner"] },
+  sword: { 1: ["slash", "lunge", "feint"], 2: ["riposte", "cross-cut", "press"], 3: ["bladestorm", "thousand-cuts"] },
+  "dual-daggers": { 1: ["flurry", "stab", "quickstep"], 2: ["eviscerate", "twin-fang", "slip"], 3: ["shadow-dance", "death-mark"] },
+  spear: { 1: ["thrust", "pierce", "jab"], 2: ["impale", "sweep", "harpoon"], 3: ["skewer", "spike"] },
+  bow: { 1: ["quick-shot", "aimed-shot", "pin"], 2: ["volley", "piercing-shot", "draw"], 3: ["kill-shot", "gale-arrow"] },
   hammer: { 1: ["smash", "crush", "stagger"], 2: ["shatter", "ground-slam", "overpower"], 3: ["cataclysm", "earthbreaker"] },
-  staff: { 1: ["arcane-bolt", "flame-lash", "frost-jab"], 2: ["fireball", "chain-lightning", "frost-nova"], 3: ["meteor", "arcane-storm"] },
-  wand: { 1: ["spark", "hex", "blink"], 2: ["arcane-burst", "curse", "polymorph"], 3: ["time-stop", "oblivion"] },
+  staff: { 1: ["arcane-bolt", "flame-lash", "frost-jab"], 2: ["fireball", "shock-bolt", "frost-nova"], 3: ["meteor", "arcane-storm"] },
+  wand: { 1: ["spark", "hex", "blink"], 2: ["arcane-burst", "curse", "silence"], 3: ["time-stop", "oblivion"] },
   "light-armor": { 1: ["dodge", "deflect", "step"], 2: ["evade", "counterstep", "acrobat"], 3: ["phantom-step", "mirage"] },
   "heavy-armor": { 1: ["bulwark", "thorns", "block"], 2: ["fortify", "barbs", "ironclad"], 3: ["bastion", "unstoppable"] },
-  "cloth-armor": { 1: ["barrier", "meditate", "channel"], 2: ["arcane-eye", "mana-flow", "arcane-veil"], 3: ["serenity", "ascendance"] },
-  ring: { 1: ["haste", "fury", "focus"], 2: ["zeal", "frenzy", "insight"], 3: ["overdrive", "apotheosis"] },
-  necklace: { 1: ["devotion", "resolve", "clarity"], 2: ["steadfast", "clear-mind", "shield-of-faith"], 3: ["eternal", "unbreakable"] },
+  "cloth-armor": { 1: ["barrier", "meditate", "channel"], 2: ["spell-charge", "mana-flow", "arcane-veil"], 3: ["serenity", "ascendance"] },
+  ring: { 1: ["haste", "fury", "focus"], 2: ["zeal", "frenzy", "momentum"], 3: ["overdrive", "apotheosis"] },
+  necklace: { 1: ["devotion", "resolve", "clarity"], 2: ["steadfast", "anchor", "shield-of-faith"], 3: ["eternal", "unbreakable"] },
   earring: { 1: ["attune", "whisper", "echo"], 2: ["foresight", "resonance", "read"], 3: ["oracle", "premonition"] },
   wings: { 1: ["ward", "aegis", "soar"], 2: ["shielding", "windward", "skydance"], 3: ["tempest", "seraph"] },
-  cape: { 1: ["billow", "sidestep", "flourish"], 2: ["cloak", "gust", "mislead"], 3: ["whirlwind", "vanishing"] },
+  cape: { 1: ["billow", "sidestep", "flourish"], 2: ["cloak", "gust", "feint-step"], 3: ["whirlwind", "vanishing"] },
 };
 
 /** Out of 100: level 0 = absent, then I, II, III. Shared by statistics and the ability grade. */

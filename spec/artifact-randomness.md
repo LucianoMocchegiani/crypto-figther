@@ -158,119 +158,125 @@ form of a tier I idea and tier III is an emergency-scale effect. **No ability
 changes combat today**; the effects below are the intent each name carries and
 their values are still open.
 
+The game is a 1v1 platform fighter: there is no health bar (accumulated damage
+raises knockback), stocks are lives, and `defense` is a universal evasion with a
+cooldown. The glossary is written in that vocabulary - knockback, hitstun,
+recovery, charge, aerial jumps - so no ability assumes multiple enemies, a
+mana pool, critical hits, or an accuracy stat.
+
 | Form | Tier | Ability | What it does |
 |---|---|---|---|
-| axe | I | cleave | strike that also grazes a second adjacent enemy |
+| axe | I | cleave | wide arc that hits on both sides of you |
 | axe | I | hew | heavier hit, more damage |
-| axe | I | split | cuts through part of the target's armor |
-| axe | II | rend | leaves a bleeding wound (damage over time) |
-| axe | II | carve | ignores a larger share of defense |
-| axe | II | sever | cuts the target's damage |
-| axe | III | carnage | area hit around the swing |
-| axe | III | executioner | heavy damage to an already wounded enemy |
-| sword | I | slash | basic cut, slightly more damage |
+| axe | I | shove | pushes more knockback than damage |
+| axe | II | rend | deep hit that adds extra accumulated damage |
+| axe | II | carve | shorter recovery after a hit |
+| axe | II | split | longer reach on the heavy swing |
+| axe | III | carnage | huge arc with big knockback |
+| axe | III | executioner | kills outright at high accumulated damage |
+| sword | I | slash | basic cut, slight damage bonus |
 | sword | I | lunge | thrust with longer reach |
-| sword | I | feint | feint that raises your own evasion |
-| sword | II | riposte | counterattack after evading |
-| sword | II | cross-cut | chain of two cuts |
-| sword | II | disarm | knocks the weapon away, lowering the enemy's attack |
-| sword | III | bladestorm | spin that hits every enemy in reach |
-| sword | III | thousand-cuts | rapid burst of many cuts |
+| sword | I | feint | feint that shortens your next startup |
+| sword | II | riposte | extra damage right after evading |
+| sword | II | cross-cut | the light-to-light combo window stays open longer |
+| sword | II | press | landing a hit shortens your recovery |
+| sword | III | bladestorm | full circle swing hitting both sides |
+| sword | III | thousand-cuts | rapid multi-hit chain |
 | dual-daggers | I | flurry | several fast, weak hits |
 | dual-daggers | I | stab | single higher-damage hit |
-| dual-daggers | I | quickstep | short dash, raises evasion |
-| dual-daggers | II | eviscerate | strong piercing strike |
-| dual-daggers | II | venom-cut | poisons the target (damage over time) |
-| dual-daggers | II | twin-fang | hits twice |
-| dual-daggers | III | shadow-dance | evades and counterattacks in one motion |
-| dual-daggers | III | death-mark | marks the target, extra damage on the next hit |
+| dual-daggers | I | quickstep | short dash, shortens the evasion cooldown |
+| dual-daggers | II | eviscerate | strong piercing strike with high knockback |
+| dual-daggers | II | twin-fang | hits twice per input |
+| dual-daggers | II | slip | evades without spending the evasion cooldown |
+| dual-daggers | III | shadow-dance | evade and counterattack in one motion |
+| dual-daggers | III | death-mark | next hit deals bonus knockback |
 | spear | I | thrust | straight stab with extra reach |
-| spear | I | pierce | goes through part of the armor |
-| spear | I | jab | quick light poke |
-| spear | II | impale | heavy strike that penetrates defense |
-| spear | II | sweep | wide sweep that hits several enemies |
-| spear | II | harpoon | pulls the enemy toward you |
-| spear | III | skewer | big hit that ignores defense |
-| spear | III | storm-of-spears | area rain of spears |
-| bow | I | quick-shot | fast shot |
-| bow | I | aimed-shot | slower, higher-damage shot |
-| bow | I | pin | briefly immobilizes the target |
-| bow | II | volley | several simultaneous projectiles |
-| bow | II | piercing-shot | arrow passes through several enemies |
-| bow | II | marksman | raises accuracy and critical chance |
-| bow | III | rain-of-arrows | area barrage |
-| bow | III | bullseye | guaranteed critical hit |
+| spear | I | pierce | goes through part of the target's defense |
+| spear | I | jab | very fast poke, low recovery |
+| spear | II | impale | heavy hit that launches straight up |
+| spear | II | sweep | wide arc that hits both sides |
+| spear | II | harpoon | pulls the target toward you |
+| spear | III | skewer | long reach, heavy knockback |
+| spear | III | spike | a hit that drives the target downward |
+| bow | I | quick-shot | fast arrow |
+| bow | I | aimed-shot | slower, heavier arrow |
+| bow | I | pin | briefly freezes the target in place |
+| bow | II | volley | several arrows at once |
+| bow | II | piercing-shot | arrow that passes through |
+| bow | II | draw | faster charge on the heavy shot |
+| bow | III | kill-shot | massive knockback arrow |
+| bow | III | gale-arrow | arrow that pushes regardless of damage |
 | hammer | I | smash | basic heavy blow |
-| hammer | I | crush | breaks part of the armor |
-| hammer | I | stagger | stuns briefly |
-| hammer | II | shatter | heavily breaks defense |
-| hammer | II | ground-slam | shockwave on the ground, hits in an area |
-| hammer | II | overpower | more damage, pushes the enemy back |
-| hammer | III | cataclysm | large area hit |
-| hammer | III | earthbreaker | stuns every enemy in reach |
+| hammer | I | crush | breaks part of the target's defense |
+| hammer | I | stagger | extends hitstun briefly |
+| hammer | II | shatter | heavily extends hitstun |
+| hammer | II | ground-slam | shockwave in an area |
+| hammer | II | overpower | more damage, more knockback |
+| hammer | III | cataclysm | large area hit with high knockback |
+| hammer | III | earthbreaker | stuns a target on the ground |
 | staff | I | arcane-bolt | magic projectile |
-| staff | I | flame-lash | fire whip that burns |
+| staff | I | flame-lash | fire whip that burns for a few ticks |
 | staff | I | frost-jab | slows the target |
 | staff | II | fireball | exploding area projectile |
-| staff | II | chain-lightning | bolt that jumps between enemies |
+| staff | II | shock-bolt | bolt that bounces once |
 | staff | II | frost-nova | freezes everything around you |
 | staff | III | meteor | large delayed area hit |
-| staff | III | arcane-storm | sustained magic storm in an area |
+| staff | III | arcane-storm | sustained storm in an area |
 | wand | I | spark | quick low-damage zap |
-| wand | I | hex | lowers one of the enemy's statistics |
+| wand | I | hex | slows the target's movement |
 | wand | I | blink | short teleport |
 | wand | II | arcane-burst | close-range explosion |
-| wand | II | curse | strong debuff |
-| wand | II | polymorph | turns the enemy into a harmless form |
-| wand | III | time-stop | freezes time for the enemy |
+| wand | II | curse | strong debuff on damage or speed |
+| wand | II | silence | the target cannot attack for a moment |
+| wand | III | time-stop | freezes the enemy for a moment |
 | wand | III | oblivion | very large single hit |
-| light-armor | I | dodge | raises evasion chance |
+| light-armor | I | dodge | shortens the evasion cooldown |
 | light-armor | I | deflect | reduces incoming damage |
 | light-armor | I | step | raises movement speed |
-| light-armor | II | evade | stronger evasion |
+| light-armor | II | evade | evasion grants longer invulnerability |
 | light-armor | II | counterstep | evade and strike back |
-| light-armor | II | acrobat | raises mobility |
-| light-armor | III | phantom-step | one guaranteed evasion |
+| light-armor | II | acrobat | better air control and one more air jump |
+| light-armor | III | phantom-step | one guaranteed evasion, air jump restored |
 | light-armor | III | mirage | decoys that mislead the enemy |
 | heavy-armor | I | bulwark | passive damage reduction |
 | heavy-armor | I | thorns | returns damage to whoever hits you |
 | heavy-armor | I | block | blocks one hit |
-| heavy-armor | II | fortify | temporary defense boost |
+| heavy-armor | II | fortify | temporary damage reduction |
 | heavy-armor | II | barbs | stronger thorns |
-| heavy-armor | II | ironclad | permanent defense while in combat |
+| heavy-armor | II | ironclad | damage reduction while in combat |
 | heavy-armor | III | bastion | large damage reduction |
-| heavy-armor | III | unstoppable | immune to stuns |
-| cloth-armor | I | barrier | small magic shield |
-| cloth-armor | I | meditate | faster energy recovery |
-| cloth-armor | I | channel | raises magic damage |
-| cloth-armor | II | arcane-eye | raises magic accuracy and critical chance |
+| heavy-armor | III | unstoppable | immune to hitstun |
+| cloth-armor | I | barrier | small shield that absorbs damage |
+| cloth-armor | I | meditate | faster recovery from hitstun |
+| cloth-armor | I | channel | raises ability damage |
+| cloth-armor | II | spell-charge | faster ability cooldown |
 | cloth-armor | II | mana-flow | stronger energy recovery |
 | cloth-armor | II | arcane-veil | reduces magic damage taken |
 | cloth-armor | III | serenity | shield plus recovery |
-| cloth-armor | III | ascendance | temporary magic boost |
-| ring | I | haste | raises attack speed |
+| cloth-armor | III | ascendance | temporary boost to all your statistics |
+| ring | I | haste | raises attack speed, shorter recovery |
 | ring | I | fury | raises damage |
-| ring | I | focus | raises accuracy |
+| ring | I | focus | shortens attack startup |
 | ring | II | zeal | raises damage and speed |
-| ring | II | frenzy | short offensive burst |
-| ring | II | insight | raises critical chance |
+| ring | II | frenzy | offensive burst after landing a hit |
+| ring | II | momentum | extra knockback for a short time after moving |
 | ring | III | overdrive | pushes every offensive stat for a while |
 | ring | III | apotheosis | large temporary boost to everything |
 | necklace | I | devotion | raises defense |
-| necklace | I | resolve | resists stuns |
-| necklace | I | clarity | lowers ability cost |
-| necklace | II | steadfast | more defense, cannot be pushed back |
-| necklace | II | clear-mind | immune to short debuffs |
+| necklace | I | resolve | resists hitstun |
+| necklace | I | clarity | lowers ability cooldown |
+| necklace | II | steadfast | more defense, harder to push back |
+| necklace | II | anchor | immune to being pulled or moved by hits |
 | necklace | II | shield-of-faith | absorbing shield |
-| necklace | III | eternal | survives one lethal hit at 1 life |
+| necklace | III | eternal | survives one lethal hit |
 | necklace | III | unbreakable | large temporary shield |
 | earring | I | attune | raises elemental power |
 | earring | I | whisper | raises energy regeneration |
 | earring | I | echo | repeats the last ability, weakened |
-| earring | II | foresight | see the attack coming, raise evasion |
+| earring | II | foresight | sees the attack coming, raises evasion |
 | earring | II | resonance | strengthens elemental effects |
 | earring | II | read | anticipates the enemy's next move |
-| earring | III | oracle | guarantees the next critical hit |
+| earring | III | oracle | makes the next hit a big one |
 | earring | III | premonition | avoids one lethal blow |
 | wings | I | ward | small barrier |
 | wings | I | aegis | passive shield |
@@ -285,7 +291,7 @@ their values are still open.
 | cape | I | flourish | evasion while attacking |
 | cape | II | cloak | brief invisibility |
 | cape | II | gust | pushes the enemy away |
-| cape | II | mislead | confuses the enemy |
+| cape | II | feint-step | a fake move into a dodge |
 | cape | III | whirlwind | area spin |
 | cape | III | vanishing | disappears and repositions |
 
