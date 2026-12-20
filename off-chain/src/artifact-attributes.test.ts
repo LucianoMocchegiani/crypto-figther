@@ -80,6 +80,11 @@ describe("deterministic artifact attributes", () => {
     }
   });
 
+  it("uses globally unique ability names, so a name identifies its form and tier", () => {
+    const names = Object.values(ARTIFACT_ABILITY_NAMES).flatMap((tiers) => Object.values(tiers).flat());
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("is pinned to a fixed vector", () => {
     expect(deriveArtifactAttributes("98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141"))
       .toEqual({ slot: "wings", form: "wings", stats: {}, ability: { name: "skydance", tier: 2 } });
