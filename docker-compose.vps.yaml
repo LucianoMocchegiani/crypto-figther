@@ -72,3 +72,29 @@ services:
       # 32-byte hex Ed25519 oracle seed (must match artifactOraclePublicKey in the request policy).
       ARTIFACT_ORACLE_SEED: ""
     restart: unless-stopped
+
+  # One-off CLI for the lending + artifact cycle. Not started by `up -d`
+  # (profile cli): run it with
+  #   docker compose -f docker-compose.vps.yaml run --rm artifact-cli <command>
+  artifact-cli:
+    image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
+    # entrypoint, not command: `run` appends its args to the entrypoint, so
+    # `run --rm artifact-cli price` reaches the CLI as `... artifact-cli.js price`.
+    entrypoint: ["node", "dist/artifact-cli.js"]
+    profiles: ["cli"]
+    environment:
+      CARDANO_NETWORK: preprod
+      DEMETER_API_KEY: ""
+      ARTIFACT_ORACLE_URL: "http://artifact-oracle:8091"
+      ARTIFACT_ORACLE_SEED: ""
+      # 24-word mnemonic of the borrowing/lending wallet (ticket holder).
+      MNEMONIC: ""
+      # 24-word mnemonic of the oracle publisher that co-signs every opening.
+      PUBLISHER_MNEMONIC: ""
+      # Public lending config: the Settings UTxO reference and the stable unit.
+      LENDING_STABLE_UNIT: ""
+      LENDING_PUBLISHER_ADDRESS: ""
+      SETTINGS_SEED_TX_HASH: ""
+      SETTINGS_SEED_OUTPUT_INDEX: ""
+      SETTINGS_AUTH_KEY_HASH: ""
+      SETTINGS_APPLY_DELAY_MS: ""
