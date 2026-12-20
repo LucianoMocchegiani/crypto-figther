@@ -164,136 +164,144 @@ cooldown. The glossary is written in that vocabulary - knockback, hitstun,
 recovery, charge, aerial jumps - so no ability assumes multiple enemies, a
 mana pool, critical hits, or an accuracy stat.
 
-| Form | Tier | Ability | What it does |
-|---|---|---|---|
-| axe | I | cleave | wide arc that hits on both sides of you |
-| axe | I | hew | heavier hit, more damage |
-| axe | I | shove | pushes more knockback than damage |
-| axe | II | rend | deep hit that adds extra accumulated damage |
-| axe | II | carve | shorter recovery after a hit |
-| axe | II | split | longer reach on the heavy swing |
-| axe | III | carnage | huge arc with big knockback |
-| axe | III | executioner | kills outright at high accumulated damage |
-| sword | I | slash | basic cut, slight damage bonus |
-| sword | I | lunge | thrust with longer reach |
-| sword | I | feint | feint that shortens your next startup |
-| sword | II | riposte | extra damage right after evading |
-| sword | II | cross-cut | the light-to-light combo window stays open longer |
-| sword | II | press | landing a hit shortens your recovery |
-| sword | III | bladestorm | full circle swing hitting both sides |
-| sword | III | thousand-cuts | rapid multi-hit chain |
-| dual-daggers | I | flurry | several fast, weak hits |
-| dual-daggers | I | stab | single higher-damage hit |
-| dual-daggers | I | quickstep | short dash, shortens the evasion cooldown |
-| dual-daggers | II | eviscerate | strong piercing strike with high knockback |
-| dual-daggers | II | twin-fang | hits twice per input |
-| dual-daggers | II | slip | evades without spending the evasion cooldown |
-| dual-daggers | III | shadow-dance | evade and counterattack in one motion |
-| dual-daggers | III | death-mark | next hit deals bonus knockback |
-| spear | I | thrust | straight stab with extra reach |
-| spear | I | pierce | goes through part of the target's defense |
-| spear | I | jab | very fast poke, low recovery |
-| spear | II | impale | heavy hit that launches straight up |
-| spear | II | sweep | wide arc that hits both sides |
-| spear | II | harpoon | pulls the target toward you |
-| spear | III | skewer | long reach, heavy knockback |
-| spear | III | spike | a hit that drives the target downward |
-| bow | I | quick-shot | fast arrow |
-| bow | I | aimed-shot | slower, heavier arrow |
-| bow | I | pin | briefly freezes the target in place |
-| bow | II | volley | several arrows at once |
-| bow | II | piercing-shot | arrow that passes through |
-| bow | II | draw | faster charge on the heavy shot |
-| bow | III | kill-shot | massive knockback arrow |
-| bow | III | gale-arrow | arrow that pushes regardless of damage |
-| hammer | I | smash | basic heavy blow |
-| hammer | I | crush | breaks part of the target's defense |
-| hammer | I | stagger | extends hitstun briefly |
-| hammer | II | shatter | heavily extends hitstun |
-| hammer | II | ground-slam | shockwave in an area |
-| hammer | II | overpower | more damage, more knockback |
-| hammer | III | cataclysm | large area hit with high knockback |
-| hammer | III | earthbreaker | stuns a target on the ground |
-| staff | I | arcane-bolt | magic projectile |
-| staff | I | flame-lash | fire whip that burns for a few ticks |
-| staff | I | frost-jab | slows the target |
-| staff | II | fireball | exploding area projectile |
-| staff | II | shock-bolt | bolt that bounces once |
-| staff | II | frost-nova | freezes everything around you |
-| staff | III | meteor | large delayed area hit |
-| staff | III | arcane-storm | sustained storm in an area |
-| wand | I | spark | quick low-damage zap |
-| wand | I | hex | slows the target's movement |
-| wand | I | blink | short teleport |
-| wand | II | arcane-burst | close-range explosion |
-| wand | II | curse | strong debuff on damage or speed |
-| wand | II | silence | the target cannot attack for a moment |
-| wand | III | time-stop | freezes the enemy for a moment |
-| wand | III | oblivion | very large single hit |
-| light-armor | I | dodge | shortens the evasion cooldown |
-| light-armor | I | deflect | reduces incoming damage |
-| light-armor | I | step | raises movement speed |
-| light-armor | II | evade | evasion grants longer invulnerability |
-| light-armor | II | counterstep | evade and strike back |
-| light-armor | II | acrobat | better air control and one more air jump |
-| light-armor | III | phantom-step | one guaranteed evasion, air jump restored |
-| light-armor | III | mirage | decoys that mislead the enemy |
-| heavy-armor | I | bulwark | passive damage reduction |
-| heavy-armor | I | thorns | returns damage to whoever hits you |
-| heavy-armor | I | block | blocks one hit |
-| heavy-armor | II | fortify | temporary damage reduction |
-| heavy-armor | II | barbs | stronger thorns |
-| heavy-armor | II | ironclad | damage reduction while in combat |
-| heavy-armor | III | bastion | large damage reduction |
-| heavy-armor | III | unstoppable | immune to hitstun |
-| cloth-armor | I | barrier | small shield that absorbs damage |
-| cloth-armor | I | meditate | faster recovery from hitstun |
-| cloth-armor | I | channel | raises ability damage |
-| cloth-armor | II | spell-charge | faster ability cooldown |
-| cloth-armor | II | mana-flow | stronger energy recovery |
-| cloth-armor | II | arcane-veil | reduces magic damage taken |
-| cloth-armor | III | serenity | shield plus recovery |
-| cloth-armor | III | ascendance | temporary boost to all your statistics |
-| ring | I | haste | raises attack speed, shorter recovery |
-| ring | I | fury | raises damage |
-| ring | I | focus | shortens attack startup |
-| ring | II | zeal | raises damage and speed |
-| ring | II | frenzy | offensive burst after landing a hit |
-| ring | II | momentum | extra knockback for a short time after moving |
-| ring | III | overdrive | pushes every offensive stat for a while |
-| ring | III | apotheosis | large temporary boost to everything |
-| necklace | I | devotion | raises defense |
-| necklace | I | resolve | resists hitstun |
-| necklace | I | clarity | lowers ability cooldown |
-| necklace | II | steadfast | more defense, harder to push back |
-| necklace | II | anchor | immune to being pulled or moved by hits |
-| necklace | II | shield-of-faith | absorbing shield |
-| necklace | III | eternal | survives one lethal hit |
-| necklace | III | unbreakable | large temporary shield |
-| earring | I | attune | raises elemental power |
-| earring | I | whisper | raises energy regeneration |
-| earring | I | echo | repeats the last ability, weakened |
-| earring | II | foresight | sees the attack coming, raises evasion |
-| earring | II | resonance | strengthens elemental effects |
-| earring | II | read | anticipates the enemy's next move |
-| earring | III | oracle | makes the next hit a big one |
-| earring | III | premonition | avoids one lethal blow |
-| wings | I | ward | small barrier |
-| wings | I | aegis | passive shield |
-| wings | I | soar | raises mobility |
-| wings | II | shielding | absorbing barrier |
-| wings | II | windward | defense that depends on position |
-| wings | II | skydance | evasion while moving |
-| wings | III | tempest | barrier plus area push |
-| wings | III | seraph | emergency shield |
-| cape | I | billow | flapping cloth distracts, raises evasion |
-| cape | I | sidestep | lateral dodge |
-| cape | I | flourish | evasion while attacking |
-| cape | II | cloak | brief invisibility |
-| cape | II | gust | pushes the enemy away |
-| cape | II | feint-step | a fake move into a dodge |
-| cape | III | whirlwind | area spin |
-| cape | III | vanishing | disappears and repositions |
+**How it looks** is the visual direction the ability is meant to have, written so
+that art and the game client can be built from it. No art exists yet: the
+renderer draws the fighter from fields (see
+[character-appearance.md](character-appearance.md)) and there is no sprite,
+particle system, or effect layer in the client. The column fixes the silhouette
+and the read - the arc, the flash, the trail - so an ability stays recognisable
+even when its numbers change.
+
+| Form | Tier | Ability | What it does | How it looks |
+|---|---|---|---|---|
+| axe | I | cleave | wide arc that hits on both sides of you | wide horizontal arc, grey edge light on both sides |
+| axe | I | hew | heavier hit, more damage | single heavy downward chop, dust puff at impact |
+| axe | I | shove | pushes more knockback than damage | flat push with the haft, no slash trail, sharp recoil |
+| axe | II | rend | deep hit that adds extra accumulated damage | deep overhead chop, jagged red-tinted edge streak |
+| axe | II | carve | shorter recovery after a hit | quick slash, faint afterimage of the axe head |
+| axe | II | split | longer reach on the heavy swing | over-extended swing, head stretched forward on a wind streak |
+| axe | III | carnage | huge arc with big knockback | full-spin double arc, wide red crescent |
+| axe | III | executioner | kills outright at high accumulated damage | axe raised, one beat of still frame, crushing vertical slam |
+| sword | I | slash | basic cut, slight damage bonus | short diagonal cut, thin white line |
+| sword | I | lunge | thrust with longer reach | step-in with a straight thrust, glint at the tip |
+| sword | I | feint | feint that shortens your next startup | half-swing stopping mid-air with a faint shimmer |
+| sword | II | riposte | extra damage right after evading | parry spark, then an instant counter cut |
+| sword | II | cross-cut | the light-to-light combo window stays open longer | two crossing arcs forming an X |
+| sword | II | press | landing a hit shortens your recovery | cut plus a small step-in, motion blur on the recovery |
+| sword | III | bladestorm | full circle swing hitting both sides | spinning circle of blades, ring of arcs around the body |
+| sword | III | thousand-cuts | rapid multi-hit chain | blur of rapid thin lines, blade barely visible |
+| dual-daggers | I | flurry | several fast, weak hits | fast alternating slashes, left then right |
+| dual-daggers | I | stab | single higher-damage hit | one forward jab with a small spark at the tip |
+| dual-daggers | I | quickstep | short dash, shortens the evasion cooldown | short dash with a streaked afterimage |
+| dual-daggers | II | eviscerate | strong piercing strike with high knockback | double-diagonal slash with a bright cross flash |
+| dual-daggers | II | twin-fang | hits twice per input | two mirrored arcs, one per dagger |
+| dual-daggers | II | slip | evades without spending the evasion cooldown | body leans and fades slightly mid-dodge |
+| dual-daggers | III | shadow-dance | evade and counterattack in one motion | dark silhouette left behind, blades trailing shadow |
+| dual-daggers | III | death-mark | next hit deals bonus knockback | thin red mark appears on the target before the strike |
+| spear | I | thrust | straight stab with extra reach | straight line stab, long thin streak |
+| spear | I | pierce | goes through part of the target's defense | thrust with a bright point poking through the target |
+| spear | I | jab | very fast poke, low recovery | very short fast poke, tiny flash |
+| spear | II | impale | heavy hit that launches straight up | deep thrust with a streak rising upward |
+| spear | II | sweep | wide arc that hits both sides | wide horizontal sweep of the shaft, broad arc |
+| spear | II | harpoon | pulls the target toward you | spear thrown out, a line snapping it back |
+| spear | III | skewer | long reach, heavy knockback | long extended thrust with a heavy motion trail |
+| spear | III | spike | a hit that drives the target downward | downward thrust into the ground, dust burst |
+| bow | I | quick-shot | fast arrow | quick nock and release, small arrow streak |
+| bow | I | aimed-shot | slower, heavier arrow | bow drawn longer, brighter arrow, thicker trail |
+| bow | I | pin | briefly freezes the target in place | arrow sinking in with a small ring at the point |
+| bow | II | volley | several arrows at once | three arrows fanning out at once |
+| bow | II | piercing-shot | arrow that passes through | arrow with a bright line passing through the target |
+| bow | II | draw | faster charge on the heavy shot | string glows while charging, arrow tip brightens |
+| bow | III | kill-shot | massive knockback arrow | huge thick arrow trail, shockwave at the release |
+| bow | III | gale-arrow | arrow that pushes regardless of damage | arrow wrapped in a white wind spiral |
+| hammer | I | smash | basic heavy blow | overhead slam with a wide dust ring at impact |
+| hammer | I | crush | breaks part of the target's defense | hammer lands and cracks the ground line under it |
+| hammer | I | stagger | extends hitstun briefly | star burst flash at contact |
+| hammer | II | shatter | heavily extends hitstun | impact with flying fragments and a sharp flash |
+| hammer | II | ground-slam | shockwave in an area | hammer into the floor, shockwave ring spreading out |
+| hammer | II | overpower | more damage, more knockback | wide swing with a heavy wind trail |
+| hammer | III | cataclysm | large area hit with high knockback | crash with a large expanding ring of dust |
+| hammer | III | earthbreaker | stuns a target on the ground | ground fissure spreading out from the impact |
+| staff | I | arcane-bolt | magic projectile | small glowing orb shot forward |
+| staff | I | flame-lash | fire whip that burns for a few ticks | whip of fire swinging in an arc, embers |
+| staff | I | frost-jab | slows the target | icy spike thrust with a small frost puff |
+| staff | II | fireball | exploding area projectile | bright sphere flying with a burning trail |
+| staff | II | shock-bolt | bolt that bounces once | sparking bolt that jumps to a second point |
+| staff | II | frost-nova | freezes everything around you | ring of frost expanding around the caster |
+| staff | III | meteor | large delayed area hit | glowing rock falling from above with a fire trail |
+| staff | III | arcane-storm | sustained storm in an area | swirling column of energy around a point |
+| wand | I | spark | quick low-damage zap | tiny flicker at the tip, small zap line |
+| wand | I | hex | slows the target's movement | purple mote drifting to the target, dim glow |
+| wand | I | blink | short teleport | body dissolves into a short flash and reappears |
+| wand | II | arcane-burst | close-range explosion | tight flash ring bursting out of the wand |
+| wand | II | curse | strong debuff on damage or speed | dark swirl wrapping the target |
+| wand | II | silence | the target cannot attack for a moment | mute mark over the target, its energy fades |
+| wand | III | time-stop | freezes the enemy for a moment | everything freezes with a pale blue tint |
+| wand | III | oblivion | very large single hit | concentrated dot of light, then one large flash |
+| light-armor | I | dodge | shortens the evasion cooldown | quick lean with a pale streak |
+| light-armor | I | deflect | reduces incoming damage | small ring flash at the point of impact |
+| light-armor | I | step | raises movement speed | faint foot dust, body slightly blurred |
+| light-armor | II | evade | evasion grants longer invulnerability | translucent body during the evasion |
+| light-armor | II | counterstep | evade and strike back | dodge trail followed by an immediate slash arc |
+| light-armor | II | acrobat | better air control and one more air jump | small air puff, mid-air flip |
+| light-armor | III | phantom-step | one guaranteed evasion, air jump restored | ghost afterimage left behind while evading |
+| light-armor | III | mirage | decoys that mislead the enemy | two faint copies standing at the sides |
+| heavy-armor | I | bulwark | passive damage reduction | thin armored outline flashes when hit |
+| heavy-armor | I | thorns | returns damage to whoever hits you | small spikes popping at the moment of impact |
+| heavy-armor | I | block | blocks one hit | shield-shaped flash in front of the body |
+| heavy-armor | II | fortify | temporary damage reduction | steady metal shimmer over the armor |
+| heavy-armor | II | barbs | stronger thorns | longer spikes glowing dimly on impact |
+| heavy-armor | II | ironclad | damage reduction while in combat | metal plate glow while in combat |
+| heavy-armor | III | bastion | large damage reduction | thick glowing outline, hits visually dampened |
+| heavy-armor | III | unstoppable | immune to hitstun | body locked in place, shockwave on each hit |
+| cloth-armor | I | barrier | small shield that absorbs damage | faint translucent bubble around the body |
+| cloth-armor | I | meditate | faster recovery from hitstun | breathing ring pulsing, body settles |
+| cloth-armor | I | channel | raises ability damage | pulsing glow at the hands |
+| cloth-armor | II | spell-charge | faster ability cooldown | runes lighting the trim and fading |
+| cloth-armor | II | mana-flow | stronger energy recovery | soft stream of light rising upward |
+| cloth-armor | II | arcane-veil | reduces magic damage taken | shimmering film wrapping the body |
+| cloth-armor | III | serenity | shield plus recovery | bubble plus a warm glowing ring |
+| cloth-armor | III | ascendance | temporary boost to all your statistics | rising light column around the fighter |
+| ring | I | haste | raises attack speed, shorter recovery | small trailing sparks around the hand |
+| ring | I | fury | raises damage | red glow at the fist while attacking |
+| ring | I | focus | shortens attack startup | bright glint at the ring before the swing |
+| ring | II | zeal | raises damage and speed | red sparks plus a faster afterimage |
+| ring | II | frenzy | offensive burst after landing a hit | crimson aura flaring after a hit |
+| ring | II | momentum | extra knockback for a short time after moving | streak behind the body while moving |
+| ring | III | overdrive | pushes every offensive stat for a while | constant glowing aura around the fighter |
+| ring | III | apotheosis | large temporary boost to everything | full-body radiance, brighter outline |
+| necklace | I | devotion | raises defense | small glow at the chest, hits look softer |
+| necklace | I | resolve | resists hitstun | dull shimmer while stunned |
+| necklace | I | clarity | lowers ability cooldown | pendant briefly brightens |
+| necklace | II | steadfast | more defense, harder to push back | steady light on the chest, body planted |
+| necklace | II | anchor | immune to being pulled or moved by hits | chains of light holding the body down |
+| necklace | II | shield-of-faith | absorbing shield | golden ring in front of the chest |
+| necklace | III | eternal | survives one lethal hit | bright flash as the body survives the blow |
+| necklace | III | unbreakable | large temporary shield | thick glowing shell around the fighter |
+| earring | I | attune | raises elemental power | earring glows with a coloured mote |
+| earring | I | whisper | raises energy regeneration | faint ripples near the ear |
+| earring | I | echo | repeats the last ability, weakened | small copy of the previous effect repeating |
+| earring | II | foresight | sees the attack coming, raises evasion | pale outline ahead of the body |
+| earring | II | resonance | strengthens elemental effects | earring pulsing in a matching colour |
+| earring | II | read | anticipates the enemy's next move | brief marker over the target |
+| earring | III | oracle | makes the next hit a big one | bright point glowing just before the hit |
+| earring | III | premonition | avoids one lethal blow | shield flash that blocks the blow |
+| wings | I | ward | small barrier | small dotted bubble |
+| wings | I | aegis | passive shield | faint shimmer along the wings |
+| wings | I | soar | raises mobility | feathers drifting, body lighter |
+| wings | II | shielding | absorbing barrier | solid translucent shell |
+| wings | II | windward | defense that depends on position | wind lines blowing past the wings |
+| wings | II | skydance | evasion while moving | sweeping trail while moving |
+| wings | III | tempest | barrier plus area push | wings flared, storm ring pushing outward |
+| wings | III | seraph | emergency shield | bright halo bubble appearing in an emergency |
+| cape | I | billow | flapping cloth distracts, raises evasion | cape fluttering wide |
+| cape | I | sidestep | lateral dodge | short dash with cloth trailing |
+| cape | I | flourish | evasion while attacking | cape sweeping around the start of the attack |
+| cape | II | cloak | brief invisibility | cape wraps the body, body fades out |
+| cape | II | gust | pushes the enemy away | puff of wind pushing the enemy back |
+| cape | II | feint-step | a fake move into a dodge | fake step with a cloth trail, then the dodge |
+| cape | III | whirlwind | area spin | cape spinning in a full circle |
+| cape | III | vanishing | disappears and repositions | puff where the body was, then reappearing |
 
 ## On-chain lifecycle and remaining work
 
