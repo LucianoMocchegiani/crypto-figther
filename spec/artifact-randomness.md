@@ -343,6 +343,21 @@ on that address, decodes the datum, resolves the block, and returns
 `{ready, report}`; it never submits, because the beneficiary still signs the
 finalize transaction. `GET /healthz` returns the derived public key.
 
+`off-chain/src/artifact-cli.ts` (`npm run start:artifact`) drives the whole
+cycle from the terminal, so the request is no longer unreachable code. It
+builds with the same `LendingContract` builders and only adds the wallet,
+signing and submission: `price` (publishes a `PriceDatum` UTxO from the Kraken
+adapter, signed by the publisher wallet), `offer <principal> <repayment>
+<days>`, `open <offerRef> <collateral> <priceRef>` (borrower and publisher
+sign, as the lending validator requires), `repay <loanRef> <amount>` (the full
+repayment mints the reward tickets), `request <loanId> <borrower|lender>
+<minutesAhead>` (consumes the ticket, derives the target slot from the slot
+clock), `finalize` (asks the oracle for the signed report and mints the
+artifact) and `cancel`. Config comes from the same environment
+(`LENDING_STABLE_UNIT`, `LENDING_PUBLISHER_ADDRESS`, the Settings deployment
+fields, `ARTIFACT_ORACLE_SEED`, plus `PUBLISHER_MNEMONIC` for the price and
+open signatures).
+
 Still to do: server-side key management (the seed is a plain env var), the
 slot/time cross-check, production policy registration, ability names and
 combat values, metadata, and end-to-end devnet tests. The oracle is still a

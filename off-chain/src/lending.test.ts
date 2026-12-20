@@ -1,7 +1,7 @@
 import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0 } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
+import { decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeLoanPrice, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
 import { settingsRefFor } from "./settings.js";
 
 const lender = serializeAddressObj(pubKeyAddress("1".repeat(56)), 0);
@@ -68,6 +68,8 @@ describe("P2P lending datum and liquidation builders", () => {
 
   it("decodes the inline price datum and computes validator-matching liquidation amounts", () => {
     expect(decodeLoanPrice(serializeData(mConStr0([1_000_000n, 1_000_000])))).toEqual({ stableUnitsPerAda: 1_000_000n, observedAt: 1_000_000 });
+    expect(decodeLoanPrice(serializeData(encodeLoanPrice({ stableUnitsPerAda: 1_000_000n, observedAt: 1_000_000 })))).toEqual({ stableUnitsPerAda: 1_000_000n, observedAt: 1_000_000 });
+    expect(() => encodeLoanPrice({ stableUnitsPerAda: 0n, observedAt: 1_000_000 })).toThrow(/precio del préstamo/);
     expect(liquidationAmounts(700_000_000n, 1_000_000_000n, 1_000_000n, false)).toEqual({ paid: 350_000_000n, adaReward: 385_000_000n });
     expect(liquidationAmounts(800_000_000n, 1_000_000_000n, 1_000_000n, true)).toEqual({ paid: 800_000_000n, adaReward: 880_000_000n });
   });

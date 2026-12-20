@@ -193,6 +193,11 @@ export function decodeArtifactRequest(cbor: string, expectedNetworkId: number): 
   };
 }
 
+export function encodeLoanPrice(price: LoanPrice): Data {
+  if (price.stableUnitsPerAda <= 0n || !Number.isSafeInteger(price.observedAt) || price.observedAt <= 0) throw new Error("El precio del préstamo no es válido.");
+  return mConStr0([price.stableUnitsPerAda, price.observedAt]);
+}
+
 export function decodeLoanPrice(cbor: string): LoanPrice {
   const data = deserializeDatum<PlutusJson>(cbor);
   if (indexOf(data) !== 0 || data.fields?.length !== 2) throw new Error("El UTxO no contiene un datum PriceDatum válido.");
@@ -267,6 +272,7 @@ export class LendingContract {
   private readonly artifactOraclePublicKey?: string;
   readonly address: string;
 
+  get rewardPolicyId(): string { return this.policyId; }
   get artifactRequestAddress(): string { return this.artifactScripts().requestAddress; }
   get artifactNftPolicyId(): string { return this.artifactScripts().policyId; }
 

@@ -40,6 +40,7 @@
     "start": "tsx src/cli.ts",
     "start:observer": "tsx src/observer.ts",
     "start:oracle": "tsx src/artifact-oracle-server.ts",
+    "start:artifact": "tsx src/artifact-cli.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },
