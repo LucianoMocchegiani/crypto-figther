@@ -139,6 +139,8 @@ Settlement environment map:
 
 The `artifact-oracle` service reuses the `crypto-figther-off-chain` image (the whole `off-chain/` code: escrow observer, oracle and CLI) and overrides only the command (`node dist/artifact-oracle-server.js`), so no extra image is published; it has no published port and is reachable only inside the Compose network (`GET /report/{requestId}?address=...`, `GET /healthz`).
 
+The `artifact-cli` service (profile `cli`, not started by `up -d`) is a one-off runner for the lending and artifact cycle, inside the same network so it can reach the oracle: `docker compose -f docker-compose.vps.yaml run --rm artifact-cli price | offer ... | open ... | repay ... | request ... | finalize ... | cancel ...`. Fill its two mnemonics and the public lending settings in the VPS copy only.
+
 Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `docker-compose.vps.yaml` (VPS) or `.env.local` (local stack) for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
 ```sh
