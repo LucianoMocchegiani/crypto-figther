@@ -44,7 +44,7 @@ services:
     restart: unless-stopped
 
   escrow-observer:
-    image: ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
+    image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
     environment:
       CARDANO_NETWORK: preprod
       ESCROW_OBSERVER_PORT: "8090"
@@ -61,8 +61,8 @@ services:
     restart: unless-stopped
 
   artifact-oracle:
-    # Same image as escrow-observer (same Dockerfile); only the entrypoint differs.
-    image: ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
+    # Same image as escrow-observer (the off-chain image); only the entrypoint differs.
+    image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
     command: ["node", "dist/artifact-oracle-server.js"]
     environment:
       CARDANO_NETWORK: preprod

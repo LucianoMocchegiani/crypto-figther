@@ -137,7 +137,7 @@ Settlement environment map:
 | `DEMETER_API_KEY` | Nginx web proxy and `escrow-observer` | Private Preprod API credential; Nginx proxies browser chain requests so the key is not shipped to JavaScript. |
 | `ARTIFACT_ORACLE_SEED` | `artifact-oracle` only | 32-byte hex Ed25519 seed that signs the artifact oracle report. Its public key must equal `artifactOraclePublicKey` in the request policy: rotating it re-parameterizes the policy. Secret. |
 
-The `artifact-oracle` service reuses the escrow-observer image and overrides only the command (`node dist/artifact-oracle-server.js`), so no extra image is published; it has no published port and is reachable only inside the Compose network (`GET /report/{requestId}?address=...`, `GET /healthz`).
+The `artifact-oracle` service reuses the `crypto-figther-off-chain` image (the whole `off-chain/` code: escrow observer, oracle and CLI) and overrides only the command (`node dist/artifact-oracle-server.js`), so no extra image is published; it has no published port and is reachable only inside the Compose network (`GET /report/{requestId}?address=...`, `GET /healthz`).
 
 Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `docker-compose.vps.yaml` (VPS) or `.env.local` (local stack) for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 
