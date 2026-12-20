@@ -3,7 +3,7 @@
 > Simplified for the hackathon: a future Cardano block hash is the only source
 > of entropy. Player/platform commitments and reveals are deferred until after
 > the hackathon. The ticket-to-request lifecycle and one-shot artifact-token mint
-> are implemented; attributes, metadata, and the oracle operator are not.
+> are implemented; metadata and the oracle operator are not.
 
 ## Goal and trust boundary
 
@@ -109,10 +109,37 @@ budget. Weapon range increases the attack hitbox size. Each artifact has one
 ability at tier I, II, or III; tiers strengthen it without adding abilities.
 
 There is no rarity field or rarity tier: the statistic and ability tiers are the
-only progression, and no separate rarity roll or bonus exists. Probability tables,
-combat values, abilities, metadata, and the deterministic seed-to-attribute
-mapping remain open. Minting must not use attributes until they are specified,
-versioned, and tested.
+only progression, and no separate rarity roll or bonus exists.
+
+## Attribute derivation
+
+Attributes are derived off-chain by `off-chain/src/artifact-attributes.ts`
+(`deriveArtifactAttributes(seed)`), versioned by its domain string. Nothing
+on-chain reads them, so the validators are unchanged: re-deriving the object from
+the seed asset name is enough to verify a token's attributes.
+
+```text
+entropy = BLAKE2b-512("crypto-fighter/artifact-attributes/v1" || seed[32])
+```
+
+The 64 entropy bytes are consumed as 16-bit unsigned big-endian words, one draw
+each, in this order: slot, form, each statistic of the slot, ability, ability tier.
+A draw is `floor(word * total_weight / 65536)` walked over the candidate weights,
+so weights need not divide 65536.
+
+| Draw | Candidates | Weights |
+|---|---|---|
+| Slot | weapon, armor, jewelry, wings | the four slots are equally likely |
+| Form | the slot's forms in the table above | equally likely |
+| Statistic | level 0, I, II, III (per statistic, independently) | 15, 50, 28, 7 |
+| Ability | the slot's abilities | equally likely |
+| Ability tier | I, II, III | 60, 30, 10 |
+
+Abilities are not yet named in this specification; the candidate lists in the code
+are placeholders that may be renamed, but the number of candidates per slot and
+every weight above are fixed by this version. Combat values, metadata, and the
+final ability names remain open. Minting must not use attributes until they are
+specified, versioned, and tested.
 
 ## On-chain lifecycle and remaining work
 
@@ -134,5 +161,5 @@ metadata format are still open. Do not present it as a finished game item yet.
 A trustless Cardano block proof, multiple oracles, and the player/platform
 commitment-reveal fairness layer are explicitly deferred past the hackathon.
 The oracle service and key management, slot/time cross-check, production policy
-registration, deterministic attributes, metadata, and end-to-end devnet tests
-remain to be done.
+registration, ability names and combat values, metadata, and end-to-end devnet
+tests remain to be done.
