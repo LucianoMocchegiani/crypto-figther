@@ -322,6 +322,26 @@ metadata format are still open. Do not present it as a finished game item yet.
 
 A trustless Cardano block proof, multiple oracles, and the player/platform
 commitment-reveal fairness layer are explicitly deferred past the hackathon.
-The oracle service and key management, slot/time cross-check, production policy
-registration, ability names and combat values, metadata, and end-to-end devnet
-tests remain to be done.
+
+## Oracle service
+
+`off-chain/src/artifact-oracle-service.ts` builds and signs the report:
+`oraclePublicKey(seed)` derives the Ed25519 key the artifact policy is
+parameterized with; `firstBlockAtOrAfter(provider, targetSlot)` returns the
+first block at that slot (`blocks/slot/{n}`), or the next block
+(`blocks/{hash}/next`) when the slot produced none; `pickOracleReport` applies
+the reporting policy (slot at or after the target, at least 10 subsequent
+blocks); `signArtifactOracleReport` signs with the same canonical encoding Aiken
+verifies.
+
+`off-chain/src/artifact-oracle-server.ts` (`npm run start:oracle`, port 8091,
+`ARTIFACT_ORACLE_SEED` required, no wallet) exposes
+`GET /report/{requestId}?address={requestAddress}`. It finds the request UTxO
+on that address, decodes the datum, resolves the block, and returns
+`{ready, report}`; it never submits, because the beneficiary still signs the
+finalize transaction. `GET /healthz` returns the derived public key.
+
+Still to do: server-side key management (the seed is a plain env var), the
+slot/time cross-check, production policy registration, ability names and
+combat values, metadata, and end-to-end devnet tests. The oracle is still a
+trusted reporter: it answers with a signed report, not a block proof.
