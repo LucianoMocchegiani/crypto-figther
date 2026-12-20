@@ -34,7 +34,7 @@ describe("deterministic artifact attributes", () => {
       for (const level of Object.values(stats)) expect([0, 1, 2, 3]).toContain(level);
       if (ability !== null) {
         expect([1, 2, 3]).toContain(ability.tier);
-        expect(ARTIFACT_ABILITY_NAMES[slot][ability.tier]).toContain(ability.name);
+        expect(ARTIFACT_ABILITY_NAMES[form][ability.tier]).toContain(ability.name);
       }
     }
   });
@@ -68,6 +68,16 @@ describe("deterministic artifact attributes", () => {
     expect(counts.tier.get(1)! / runs).toBeCloseTo(0.5, 1);
     expect(counts.tier.get(2)! / runs).toBeCloseTo(0.28, 1);
     expect(counts.tier.get(3)! / runs).toBeCloseTo(0.07, 1);
+  });
+
+  it("gives every form an ability catalogue in all three tiers", () => {
+    for (const slot of ARTIFACT_SLOTS) {
+      for (const form of ARTIFACT_FORMS[slot]) {
+        for (const tier of [1, 2, 3] as const) {
+          expect(ARTIFACT_ABILITY_NAMES[form]?.[tier]?.length).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 
   it("is pinned to a fixed vector", () => {

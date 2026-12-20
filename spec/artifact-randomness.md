@@ -107,7 +107,8 @@ Each statistic has its own level 0-III: 0 means absent, and I, II, and III are
 progressively stronger. Statistics are independent; there is no shared point
 budget. Weapon range increases the attack hitbox size. Each artifact has at most
 one ability, graded 0-III on the same scale as a statistic: 0 means absent, and
-I, II, and III strengthen it. Abilities are grouped by tier in the catalogue and
+I, II, and III strengthen it. Abilities are grouped by tier and keyed by the
+artifact form, so a bow never draws an axe ability, and
 every name belongs to exactly one tier, so the tier is chosen by the same draw as
 the ability; there is no separate tier roll and no promotion between tiers.
 
@@ -137,7 +138,7 @@ need not divide 65536.
 | Form | the slot's forms in the table above | equally likely |
 | Statistic | level 0, I, II, III (per statistic, independently) | 15, 50, 28, 7 |
 | Ability grade | 0 = absent, I, II, III | 15, 50, 28, 7 (same as a statistic) |
-| Ability name | the abilities of the slot at that tier | equally likely |
+| Ability name | the abilities of the drawn form at that tier | equally likely |
 
 The ability grade shares the statistic weights, so an artifact is as likely to
 have no ability (15%) as a statistic is to be absent, and a tier III ability
