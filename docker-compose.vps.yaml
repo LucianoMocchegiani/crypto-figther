@@ -78,7 +78,9 @@ services:
   #   docker compose -f docker-compose.vps.yaml run --rm artifact-cli <command>
   artifact-cli:
     image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
-    command: ["node", "dist/artifact-cli.js"]
+    # entrypoint, not command: `run` appends its args to the entrypoint, so
+    # `run --rm artifact-cli price` reaches the CLI as `... artifact-cli.js price`.
+    entrypoint: ["node", "dist/artifact-cli.js"]
     profiles: ["cli"]
     environment:
       CARDANO_NETWORK: preprod
