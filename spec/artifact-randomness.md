@@ -328,8 +328,10 @@ commitment-reveal fairness layer are explicitly deferred past the hackathon.
 `off-chain/src/artifact-oracle-service.ts` builds and signs the report:
 `oraclePublicKey(seed)` derives the Ed25519 key the artifact policy is
 parameterized with; `firstBlockAtOrAfter(provider, targetSlot)` returns the
-first block at that slot (`blocks/slot/{n}`), or the next block
-(`blocks/{hash}/next`) when the slot produced none; `pickOracleReport` applies
+first block at that slot (`blocks/slot/{n}`); when the slot produced none (the
+common case on a public network) it walks back from the tip
+(`blocks/{hash}/previous`, 20 blocks per request) to the first block at or after
+the target slot; `pickOracleReport` applies
 the reporting policy (slot at or after the target, at least 10 subsequent
 blocks); `signArtifactOracleReport` signs with the same canonical encoding Aiken
 verifies.
