@@ -123,7 +123,7 @@ The deployed stack and server-authorized match settlement target Cardano Preprod
 chmod 600 docker-compose.vps.yaml
 # Edit the empty values in the VPS copy; never commit them or paste them into VITE_* settings.
 docker compose -f docker-compose.vps.yaml pull web escrow-observer
-docker compose -f docker-compose.vps.yaml up -d web escrow-observer
+docker compose -f docker-compose.vps.yaml up -d web escrow-observer artifact-oracle
 ```
 
 Settlement environment map:
@@ -135,6 +135,9 @@ Settlement environment map:
 | `SETTLEMENT_SERVICE_TOKEN` | `game-server` and `escrow-observer` | Internal bearer auth for the server's `POST /settle` request. It is not a Cardano key and is not used on-chain. |
 | `PLATFORM_TREASURY` | web build, `game-server`, and `escrow-observer` | Public treasury address stored/checked in escrow terms. By current decision it is the same wallet as the settlement signer. |
 | `DEMETER_API_KEY` | Nginx web proxy and `escrow-observer` | Private Preprod API credential; Nginx proxies browser chain requests so the key is not shipped to JavaScript. |
+| `ARTIFACT_ORACLE_SEED` | `artifact-oracle` only | 32-byte hex Ed25519 seed that signs the artifact oracle report. Its public key must equal `artifactOraclePublicKey` in the request policy: rotating it re-parameterizes the policy. Secret. |
+
+The `artifact-oracle` service reuses the `crypto-figther-off-chain` image (the whole `off-chain/` code: escrow observer, oracle and CLI) and overrides only the command (`node dist/artifact-oracle-server.js`), so no extra image is published; it has no published port and is reachable only inside the Compose network (`GET /report/{requestId}?address=...`, `GET /healthz`).
 
 Set the same public payment-key hash as the GitHub Actions repository variable `SETTLEMENT_KEY_HASH`; the build embeds only this hash in the web client, while the mnemonic stays in `docker-compose.vps.yaml` (VPS) or `.env.local` (local stack) for the server worker. Derive the hash locally from that file (from `off-chain/`; this prints only the public hash):
 

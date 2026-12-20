@@ -44,7 +44,7 @@ services:
     restart: unless-stopped
 
   escrow-observer:
-    image: ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
+    image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
     environment:
       CARDANO_NETWORK: preprod
       ESCROW_OBSERVER_PORT: "8090"
@@ -58,4 +58,17 @@ services:
       SETTLEMENT_SERVICE_TOKEN: ""
       # 24-word mnemonic of the throwaway Preprod settlement wallet.
       SETTLEMENT_MNEMONIC: ""
+    restart: unless-stopped
+
+  artifact-oracle:
+    # Same image as escrow-observer (the off-chain image); only the entrypoint differs.
+    image: ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
+    command: ["node", "dist/artifact-oracle-server.js"]
+    environment:
+      CARDANO_NETWORK: preprod
+      ARTIFACT_ORACLE_PORT: "8091"
+      # Demeter Preprod API key.
+      DEMETER_API_KEY: ""
+      # 32-byte hex Ed25519 oracle seed (must match artifactOraclePublicKey in the request policy).
+      ARTIFACT_ORACLE_SEED: ""
     restart: unless-stopped

@@ -2,6 +2,7 @@ import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { artifactOracleMessage } from "./artifact-oracle.js";
+import { firstBlockAtOrAfter, oraclePublicKey, pickOracleReport, signArtifactOracleReport } from "./artifact-oracle-service.js";
 
 const report = {
   networkId: 0,
@@ -42,6 +43,16 @@ describe("artifact oracle report encoding", () => {
     expect(() => artifactOracleMessage({ ...report, networkId: 16 })).toThrow(/network id/);
   });
 
+  it("derives the oracle public key from the Ed25519 seed", () => {
+    expect(oraclePublicKey("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")).toBe(publicKey);
+    expect(() => oraclePublicKey("zz")).toThrow(/32 bytes/);
+  });
+
+  it("signs the same report the vector verifies", () => {
+    const seed = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    expect(signArtifactOracleReport(report, seed)).toBe(signature);
+  });
+
   it("uses raw Ed25519 signatures compatible with Cardano/Aiken", () => {
     const seed = bytes("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
     const privateKey = createPrivateKey({
@@ -52,5 +63,48 @@ describe("artifact oracle report encoding", () => {
     const generated = sign(null, artifactOracleMessage(report), privateKey);
     expect(generated.toString("hex")).toBe(signature);
     expect(createPublicKey(privateKey).export({ format: "der", type: "spki" }).subarray(-32).toString("hex")).toBe(publicKey);
+  });
+});
+
+describe("artifact oracle report policy", () => {
+  const request = { requestId: "aa".repeat(32), networkId: 0, targetSlot: 1000n };
+  const block = { hash: "33".repeat(32), slot: 1001n, height: 42n, confirmations: 0 };
+  const latestAt = (height: bigint) => ({ hash: "44".repeat(32), slot: 1100n, height, confirmations: 0 });
+
+  it("reports the first block at or after the target slot once confirmed", () => {
+    expect(pickOracleReport(request, block, latestAt(52n))).toEqual({
+      networkId: 0, requestId: "aa".repeat(32), targetSlot: 1000n, blockSlot: 1001n, blockHeight: 42n, blockHash: "33".repeat(32),
+    });
+  });
+
+  it("rejects a block before the target slot and one without enough confirmations", () => {
+    expect(() => pickOracleReport(request, { ...block, slot: 999n }, latestAt(52n))).toThrow(/anterior/);
+    expect(() => pickOracleReport(request, block, latestAt(51n))).toThrow(/confirmaciones/);
+  });
+
+  it("resolves the first block at the target slot from the indexer", async () => {
+    const provider = { get: async (url: string) => {
+      if (url === "blocks/slot/1000") return { hash: "33".repeat(32), slot: 1000, height: 42, confirmations: 3 };
+      throw new Error("404");
+    } };
+    expect(await firstBlockAtOrAfter(provider, 1000n)).toEqual({ hash: "33".repeat(32), slot: 1000n, height: 42n, confirmations: 3 });
+  });
+
+  it("falls back to the next block when the target slot produced none", async () => {
+    const provider = { get: async (url: string) => {
+      if (url === "blocks/slot/1000") throw new Error("404");
+      if (url === "blocks/latest") return { hash: "44".repeat(32), slot: 1200, height: 60, confirmations: 0 };
+      if (url === `blocks/${"44".repeat(32)}/next`) return { hash: "55".repeat(32), slot: 1201, height: 61, confirmations: 0 };
+      throw new Error(`unexpected ${url}`);
+    } };
+    expect(await firstBlockAtOrAfter(provider, 1000n)).toEqual({ hash: "55".repeat(32), slot: 1201n, height: 61n, confirmations: 0 });
+  });
+
+  it("does not report before the target slot is reached on chain", async () => {
+    const provider = { get: async (url: string) => {
+      if (url === "blocks/slot/1000") throw new Error("404");
+      return { hash: "44".repeat(32), slot: 900, height: 60, confirmations: 0 };
+    } };
+    await expect(firstBlockAtOrAfter(provider, 1000n)).rejects.toThrow(/no se alcanzó/);
   });
 });

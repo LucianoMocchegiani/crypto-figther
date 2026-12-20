@@ -30,6 +30,18 @@ services:
       SETTLEMENT_MNEMONIC: "${SETTLEMENT_MNEMONIC:?Set a dedicated Preprod wallet mnemonic in .env.local}"
     restart: unless-stopped
 
+  artifact-oracle:
+    build:
+      context: .
+      dockerfile: off-chain/Dockerfile
+    command: ["node", "dist/artifact-oracle-server.js"]
+    environment:
+      CARDANO_NETWORK: preprod
+      DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
+      ARTIFACT_ORACLE_SEED: "${ARTIFACT_ORACLE_SEED:?Set the 32-byte Ed25519 oracle seed in .env.local}"
+      ARTIFACT_ORACLE_PORT: "8091"
+    restart: unless-stopped
+
   web:
     build:
       context: .

@@ -68,19 +68,19 @@ jobs:
             ghcr.io/lucianomocchegiani/crypto-figther-web:develop
             ghcr.io/lucianomocchegiani/crypto-figther-web:${{ github.sha }}
 
-      - name: Construir y publicar escrow-observer
+      - name: Construir y publicar off-chain
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./off-chain/Dockerfile
           push: true
           tags: |
-            ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:develop
-            ghcr.io/lucianomocchegiani/crypto-figther-escrow-observer:${{ github.sha }}
+            ghcr.io/lucianomocchegiani/crypto-figther-off-chain:develop
+            ghcr.io/lucianomocchegiani/crypto-figther-off-chain:${{ github.sha }}
 
       - name: Resumen
         run: |
           echo "Imágenes publicadas correctamente:"
           echo "game-server:develop"
           echo "web:develop"
-          echo "escrow-observer:develop"
+          echo "off-chain:develop"
