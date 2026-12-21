@@ -22,6 +22,7 @@ import {
   type SignedArtifactOracleReport,
 } from "./lending.js";
 import { fetchKrakenAdaUsd } from "./loan-price.js";
+import { launchSettings } from "./settings.js";
 import {
   createProvider,
   loadEnv,
@@ -35,6 +36,7 @@ import {
 // Every builder lives in ./lending.ts; this file only wires environment, signing
 // and transaction submission so the whole path can be run on Preprod:
 //
+//   npm run start:artifact -- settings-init [delayMs]
 //   npm run start:artifact -- price
 //   npm run start:artifact -- offer <principal> <repayment> <days>
 //   npm run start:artifact -- open <offerRef> <collateral> <priceRef>
@@ -288,14 +290,35 @@ async function cancelRequest(loanId: string, who: "borrower" | "lender"): Promis
   console.log(`Solicitud cancelada.  tx: ${txHash}`);
 }
 
+/** Launches the Settings instance and prints the four variables the other commands need. */
+async function initSettings(applyDelay: number): Promise<void> {
+  const loaded = loadEnv();
+  if (!loaded.ok) throw new Error(`Falta configuración: ${loaded.missing.join(", ")}.`);
+  const env = loaded.env;
+  const provider = createProvider(env.provider);
+  const network: NetworkInput = await resolveNetwork(env, provider);
+  const wallet = await walletFrom(env.mnemonic, provider, networkConfig(network).networkId);
+  const { built, deployment } = await launchSettings({ provider, wallet, network, applyDelay });
+  const txHash = await submit(built, provider, await wallet.getChangeAddress());
+  console.log(`Settings desplegado.  tx: ${txHash}`);
+  console.log(`  SETTINGS_SEED_TX_HASH=${deployment.seedUtxo.txHash}`);
+  console.log(`  SETTINGS_SEED_OUTPUT_INDEX=${deployment.seedUtxo.outputIndex}`);
+  console.log(`  SETTINGS_AUTH_KEY_HASH=${deployment.authKeyHash}`);
+  console.log(`  SETTINGS_APPLY_DELAY_MS=${deployment.applyDelay}`);
+  console.log(`  LENDING_PUBLISHER_ADDRESS=${await wallet.getChangeAddress()}`);
+}
+
 const USAGE =
-  "Uso: price | offer <principal> <repayment> <days> | open <offerRef> <collateral> <priceRef> | " +
+  "Uso: settings-init | price | offer <principal> <repayment> <days> | open <offerRef> <collateral> <priceRef> | " +
   "repay <loanRef> <amount> | request <loanId> <borrower|lender> <minutesAhead> | " +
   "finalize <loanId> <borrower|lender> | cancel <loanId> <borrower|lender>";
 
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   switch (command) {
+    case "settings-init":
+      await initSettings(Number(args[0] ?? 0));
+      break;
     case "price":
       await publishPrice();
       break;
