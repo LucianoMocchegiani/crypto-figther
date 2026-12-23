@@ -13,6 +13,11 @@ use protocol_settings
 const grace_ms = 86_400_000
 const max_price_age_ms = 300_000
 const state_reserve = 2_000_000
+const origination_fee_bps = 100
+
+fn origination_fee(amount: Int) -> Int {
+  amount * origination_fee_bps / 10_000
+}
 
 pub type LoanDatum {
   Offer {
@@ -66,6 +71,24 @@ fn lovelace_to(addr: Address, tx: Transaction) -> Int {
         total + assets.lovelace_of(output.value)
       } else {
         total
+      }
+    },
+  )
+}
+
+fn tokens_to_key(tx: Transaction, key: VerificationKeyHash, policy: PolicyId, name: AssetName) -> Int {
+  list.foldl(
+    tx.outputs,
+    0,
+    fn(output, total) {
+      when output.address.payment_credential is {
+        VerificationKey(hash) ->
+          if hash == key {
+            total + assets.quantity_of(output.value, policy, name)
+          } else {
+            total
+          }
+        _ -> total
       }
     },
   )
@@ -132,6 +155,7 @@ validator lending(
   oracle_publisher: VerificationKeyHash,
   settings_policy: PolicyId,
   settings_token_name: AssetName,
+  protocol_treasury: VerificationKeyHash,
 ) {
   spend(
     datum: Option<LoanDatum>,
@@ -180,6 +204,7 @@ validator lending(
           assets.quantity_of(tx.mint, reward_policy, loan_id) == 1,
           loan_output.value == active_value(collateral, reward_policy, loan_id),
           token_to(borrower, tx, stable_policy, stable_name) >= principal,
+          tokens_to_key(tx, protocol_treasury, stable_policy, stable_name) >= origination_fee(principal),
           loan_math.ltv_at_most(repayment, collateral, price, loan_math.max_open_ltv_bps),
         }
       }
@@ -288,6 +313,7 @@ const lender_test = #"11111111111111111111111111111111111111111111111111111111"
 const borrower_test = #"22222222222222222222222222222222222222222222222222222222"
 const liquidator_test = #"33333333333333333333333333333333333333333333333333333333"
 const oracle_test = #"44444444444444444444444444444444444444444444444444444444"
+const treasury_test = #"88888888888888888888888888888888888888888888888888888888"
 const loan_script_test = #"55555555555555555555555555555555555555555555555555555555"
 const reward_policy_test = #"77777777777777777777777777777777777777777777777777777777"
 
@@ -376,6 +402,12 @@ fn test_open_tx(collateral: Int, paused: Bool) -> Transaction {
         datum: transaction.NoDatum,
         reference_script: None,
       },
+      Output {
+        address: address.from_verification_key(treasury_test),
+        value: assets.from_asset(stable_policy_test, stable_name_test, origination_fee(500_000_000)),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
     ],
     extra_signatories: [lender_test, borrower_test, oracle_test],
     validity_range: interval.between(1_000_001, 1_000_100),
@@ -390,6 +422,7 @@ test borrower_opens_funded_offer_below_40_percent_total_debt_ltv() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -409,6 +442,7 @@ test borrower_opens_without_lender_signature() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -428,6 +462,7 @@ test reject_opening_without_borrower_signature() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -443,6 +478,7 @@ test reject_opening_when_settings_pause_is_active() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -462,6 +498,48 @@ test reject_opening_without_settings_reference() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    tx,
+  )
+}
+
+test reject_opening_without_origination_fee() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let tx = Transaction {
+    ..test_open_tx(1_400_000_000, False),
+    outputs: [
+      Output {
+        address: address.from_script(loan_script_test),
+        value: test_active_value(1_400_000_000, test_loan_id(0)),
+        datum: InlineDatum(Active {
+          lender: address.from_verification_key(lender_test),
+          borrower,
+          loan_id: test_loan_id(0),
+          reward_policy: reward_policy_test,
+          debt: 525_000_000,
+          collateral: 1_400_000_000,
+          due_at: 2_000_000,
+        }),
+        reference_script: None,
+      },
+      Output {
+        address: borrower,
+        value: assets.from_asset(stable_policy_test, stable_name_test, 500_000_000),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -477,6 +555,7 @@ test reject_opening_above_40_percent_total_debt_ltv() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(test_offer()),
     Open(borrower),
     test_ref(0),
@@ -530,6 +609,7 @@ test borrower_can_fully_repay_without_price_reference() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Repay(525_000_000),
     test_ref(1),
@@ -570,6 +650,7 @@ test reject_forged_active_datum_without_loan_marker() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Repay(525_000_000),
     test_ref(15),
@@ -611,6 +692,7 @@ test reject_full_repayment_without_reward_mints() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Repay(525_000_000),
     test_ref(5),
@@ -645,6 +727,7 @@ test reject_liquidation_below_60_percent_ltv() fail {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Liquidate(liquidator),
     test_ref(2),
@@ -712,6 +795,7 @@ test liquidator_can_partially_liquidate_at_60_percent() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Liquidate(liquidator),
     test_ref(3),
@@ -759,6 +843,7 @@ test full_liquidation_with_shortfall_does_not_mint_lender_reward() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Liquidate(liquidator),
     test_ref(16),
@@ -821,6 +906,7 @@ test liquidator_can_fully_liquidate_at_75_percent() {
     oracle_test,
     test_settings_policy,
     test_settings_token_name,
+    treasury_test,
     Some(active),
     Liquidate(liquidator),
     test_ref(4),
