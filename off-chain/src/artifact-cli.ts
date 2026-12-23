@@ -299,7 +299,9 @@ async function initSettings(applyDelay: number): Promise<void> {
   const env = loaded.env;
   const provider = createProvider(env.provider);
   const network: NetworkInput = await resolveNetwork(env, provider);
-  const wallet = await walletFrom(env.mnemonic, provider, networkConfig(network).networkId);
+  // The publisher wallet owns the Settings and publishes prices, so it signs the deploy when set.
+  const words = publisherWords().length > 0 ? publisherWords() : env.mnemonic;
+  const wallet = await walletFrom(words, provider, networkConfig(network).networkId);
   const { built, deployment } = await launchSettings({ provider, wallet, network, applyDelay });
   const txHash = await submit(built, provider, await wallet.getChangeAddress());
   const publisherAddress = await wallet.getChangeAddress();
