@@ -13,10 +13,10 @@ use protocol_settings
 const grace_ms = 86_400_000
 const max_price_age_ms = 300_000
 const state_reserve = 2_000_000
-const protocol_fee_bps = 500
+const origination_fee_bps = 100
 
-fn protocol_fee(amount: Int) -> Int {
-  amount * protocol_fee_bps / 10_000
+fn origination_fee(amount: Int) -> Int {
+  amount * origination_fee_bps / 10_000
 }
 
 pub type LoanDatum {
@@ -204,6 +204,7 @@ validator lending(
           assets.quantity_of(tx.mint, reward_policy, loan_id) == 1,
           loan_output.value == active_value(collateral, reward_policy, loan_id),
           token_to(borrower, tx, stable_policy, stable_name) >= principal,
+          tokens_to_key(tx, protocol_treasury, stable_policy, stable_name) >= origination_fee(principal),
           loan_math.ltv_at_most(repayment, collateral, price, loan_math.max_open_ltv_bps),
         }
       }
@@ -213,7 +214,6 @@ validator lending(
         expect amount > 0 && amount <= debt
         expect signed_by(borrower, tx.extra_signatories)
         expect token_to(lender, tx, stable_policy, stable_name) >= amount
-        expect tokens_to_key(tx, protocol_treasury, stable_policy, stable_name) >= protocol_fee(amount)
         if amount == debt {
           expect list.filter(tx.outputs, fn(o) { o.address == input.output.address }) == []
           let borrower_reward = loan_rewards.reward_name(loan_id, #"00")
@@ -402,6 +402,12 @@ fn test_open_tx(collateral: Int, paused: Bool) -> Transaction {
         datum: transaction.NoDatum,
         reference_script: None,
       },
+      Output {
+        address: address.from_verification_key(treasury_test),
+        value: assets.from_asset(stable_policy_test, stable_name_test, origination_fee(500_000_000)),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
     ],
     extra_signatories: [lender_test, borrower_test, oracle_test],
     validity_range: interval.between(1_000_001, 1_000_100),
@@ -500,6 +506,47 @@ test reject_opening_without_settings_reference() fail {
   )
 }
 
+test reject_opening_without_origination_fee() fail {
+  let borrower = address.from_verification_key(borrower_test)
+  let tx = Transaction {
+    ..test_open_tx(1_400_000_000, False),
+    outputs: [
+      Output {
+        address: address.from_script(loan_script_test),
+        value: test_active_value(1_400_000_000, test_loan_id(0)),
+        datum: InlineDatum(Active {
+          lender: address.from_verification_key(lender_test),
+          borrower,
+          loan_id: test_loan_id(0),
+          reward_policy: reward_policy_test,
+          debt: 525_000_000,
+          collateral: 1_400_000_000,
+          due_at: 2_000_000,
+        }),
+        reference_script: None,
+      },
+      Output {
+        address: borrower,
+        value: assets.from_asset(stable_policy_test, stable_name_test, 500_000_000),
+        datum: transaction.NoDatum,
+        reference_script: None,
+      },
+    ],
+  }
+  lending.spend(
+    stable_policy_test,
+    stable_name_test,
+    oracle_test,
+    test_settings_policy,
+    test_settings_token_name,
+    treasury_test,
+    Some(test_offer()),
+    Open(borrower),
+    test_ref(0),
+    tx,
+  )
+}
+
 test reject_opening_above_40_percent_total_debt_ltv() fail {
   let borrower = address.from_verification_key(borrower_test)
   lending.spend(
@@ -553,12 +600,6 @@ test borrower_can_fully_repay_without_price_reference() {
         datum: transaction.NoDatum,
         reference_script: None,
       },
-      Output {
-        address: address.from_verification_key(treasury_test),
-        value: assets.from_asset(stable_policy_test, stable_name_test, protocol_fee(525_000_000)),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
     ],
     extra_signatories: [borrower_test],
   }
@@ -572,60 +613,6 @@ test borrower_can_fully_repay_without_price_reference() {
     Some(active),
     Repay(525_000_000),
     test_ref(1),
-    tx,
-  )
-}
-
-test reject_repayment_without_protocol_fee() fail {
-  let borrower = address.from_verification_key(borrower_test)
-  let lender = address.from_verification_key(lender_test)
-  let loan_id = test_loan_id(17)
-  let borrower_reward = loan_rewards.reward_name(loan_id, #"00")
-  let lender_reward = loan_rewards.reward_name(loan_id, #"01")
-  let active = Active { lender, borrower, loan_id, reward_policy: reward_policy_test, debt: 525_000_000, collateral: 1_000_000_000, due_at: 2_000_000 }
-  let tx = Transaction {
-    ..placeholder,
-    inputs: [Input {
-      output_reference: test_ref(17),
-      output: Output {
-        address: address.from_script(loan_script_test),
-        value: test_active_value(1_000_000_000, loan_id),
-        datum: InlineDatum(active),
-        reference_script: None,
-      },
-    }],
-    mint: assets.from_asset(reward_policy_test, loan_id, -1)
-      |> assets.add(reward_policy_test, borrower_reward, 1)
-      |> assets.add(reward_policy_test, lender_reward, 1),
-    outputs: [
-      Output {
-        address: borrower,
-        value: assets.from_lovelace(1_000_000_000)
-          |> assets.add(reward_policy_test, borrower_reward, 1),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-      Output {
-        address: lender,
-        value: assets.from_lovelace(state_reserve)
-          |> assets.add(stable_policy_test, stable_name_test, 525_000_000)
-          |> assets.add(reward_policy_test, lender_reward, 1),
-        datum: transaction.NoDatum,
-        reference_script: None,
-      },
-    ],
-    extra_signatories: [borrower_test],
-  }
-  lending.spend(
-    stable_policy_test,
-    stable_name_test,
-    oracle_test,
-    test_settings_policy,
-    test_settings_token_name,
-    treasury_test,
-    Some(active),
-    Repay(525_000_000),
-    test_ref(17),
     tx,
   )
 }

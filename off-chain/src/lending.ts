@@ -44,8 +44,8 @@ const LIQUIDATOR_BONUS_BPS = 1_000n;
 const PARTIAL_LTV_BPS = 6_000n;
 const FULL_LTV_BPS = 7_500n;
 const TARGET_LTV_BPS = 5_000n;
-export const PROTOCOL_FEE_BPS = 500n;
-export const protocolFee = (amount: bigint) => amount * PROTOCOL_FEE_BPS / BPS;
+export const ORIGINATION_FEE_BPS = 100n;
+export const originationFee = (amount: bigint) => amount * ORIGINATION_FEE_BPS / BPS;
 const MAX_PARTIAL_PAYMENT_BPS = 5_000n;
 
 type PlutusJson = { bytes?: string; int?: bigint | number | string; constructor?: bigint | number | string; fields?: PlutusJson[] };
@@ -367,6 +367,7 @@ export class LendingContract {
       referenceInput({ utxo: input.priceUtxo, label: "loanPrice" }),
       output({ address: this.address, value: { lovelace: input.collateral + RESERVE, [this.policyId + loanId]: 1n }, datum: { type: "inline", data: encodeLoanDatum(datum) }, label: "activeLoan" }),
       output({ address: borrower, value: { [this.stableUnit]: offer.principal }, label: "loanPrincipal" }),
+      output({ address: this.treasury, value: { [this.stableUnit]: originationFee(offer.principal) }, label: "originationFee" }),
       guard.pubKey({ address: borrower }),
       guard.pubKey({ address: this.publisher }),
       validity(bounds),
@@ -377,11 +378,7 @@ export class LendingContract {
     const loan = this.requireDatum(utxo, "active");
     if (await this.wallet.getChangeAddress() !== loan.borrower) throw new Error("Solo el prestatario puede repagar este préstamo.");
     if (amount <= 0n || amount > loan.debt) throw new Error("El repago debe ser positivo y no superar la deuda.");
-    const parts = [
-      this.spend(utxo, mConStr2([amount])),
-      guard.pubKey({ address: loan.borrower }),
-      output({ address: this.treasury, value: { [this.stableUnit]: protocolFee(amount) }, label: "protocolFee" }) as never,
-    ];
+    const parts = [this.spend(utxo, mConStr2([amount])), guard.pubKey({ address: loan.borrower })];
     if (amount === loan.debt) {
       const borrowerReward = deriveRewardTokenName(loan.loanId, "borrower");
       const lenderReward = deriveRewardTokenName(loan.loanId, "lender");
