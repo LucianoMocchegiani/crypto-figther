@@ -332,13 +332,16 @@ async function initSettings(applyDelay: number): Promise<void> {
 }
 
 const USAGE =
-  "Uso: settings-init | price | offer <principal> <repayment> <days> | open <offerRef> <collateral> <priceRef> | " +
+  "Uso: settings-init | address | price | offer <principal> <repayment> <days> | open <offerRef> <collateral> <priceRef> | " +
   "repay <loanRef> <amount> | request <loanId> <borrower|lender> <minutesAhead> | " +
   "finalize <loanId> <borrower|lender> | cancel <loanId> <borrower|lender>";
 
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   switch (command) {
+    case "address":
+      console.log((await connect()).contract.address);
+      break;
     case "settings-init":
       await initSettings(Number(args[0] ?? 0));
       break;
