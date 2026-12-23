@@ -36,6 +36,8 @@ import { settingsRefFor } from "./settings.js";
 export { settingsRefFor } from "./settings.js";
 
 const RESERVE = 2_000_000n;
+// El output del artifactRequest lleva datum inline + token: el ledger pide ~2.198.100 lovelace.
+const ARTIFACT_RESERVE = 3_000_000n;
 const MAX_PRICE_AGE_MS = 300_000;
 const GRACE_MS = 86_400_000;
 const BPS = 10_000n;
@@ -487,7 +489,7 @@ export class LendingContract {
       }),
       output({
         address: scripts.requestAddress,
-        value: { lovelace: RESERVE, [scripts.policyId + marker]: 1n },
+        value: { lovelace: ARTIFACT_RESERVE, [scripts.policyId + marker]: 1n },
         datum: { type: "inline", data: requestDatum },
         label: "artifactRequest",
       }),
@@ -521,7 +523,7 @@ export class LendingContract {
         redeemer: { data: mConStr1([request.requestId, report.blockSlot, report.blockHeight, report.blockHash, report.signature]) },
         assets: { [marker]: -1n, [seed]: 1n },
       }),
-      output({ address: request.beneficiary, value: { lovelace: RESERVE, [scripts.policyId + seed]: 1n }, label: "artifactNft" }),
+      output({ address: request.beneficiary, value: { lovelace: ARTIFACT_RESERVE, [scripts.policyId + seed]: 1n }, label: "artifactNft" }),
       guard.pubKey({ address: request.beneficiary }),
       validity({ from: now, until }),
     ], { payer: this.wallet });
@@ -546,7 +548,7 @@ export class LendingContract {
         redeemer: { data: mConStr2([request.requestId]) },
         assets: { [marker]: -1n },
       }),
-      output({ address: request.beneficiary, value: { lovelace: RESERVE }, label: "cancelledArtifactRequest" }),
+      output({ address: request.beneficiary, value: { lovelace: ARTIFACT_RESERVE }, label: "cancelledArtifactRequest" }),
       validity({ from: now, until: now + 30_000 }),
     ], { payer: this.wallet });
   };
