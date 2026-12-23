@@ -70,6 +70,12 @@ export function deriveLoanId(txHash: string, outputIndex: number): string {
   return toHex(blake2b(new Uint8Array([...LOAN_ID_DOMAIN, ...hexBytes(txHash, "txHash"), ...index]), undefined, 32));
 }
 
+/** Aiken `Bool`: True = Constr 1 [], False = Constr 0 []. Invertirlo hace fallar el mint en la rama equivocada. */
+export function closeLoanRedeemer(loanId: string, borrowerReward: boolean, lenderReward: boolean): Data {
+  const bool = (value: boolean) => (value ? mConStr1([]) : mConStr0([]));
+  return mConStr1([loanId, bool(borrowerReward), bool(lenderReward)]);
+}
+
 export function deriveRewardTokenName(loanId: string, role: "borrower" | "lender"): string {
   if (!/^[0-9a-f]{64}$/i.test(loanId)) throw new Error("El loan ID de la recompensa debe tener 32 bytes.");
   return toHex(blake2b(new Uint8Array([...REWARD_DOMAIN, ...hexBytes(loanId, "loanId"), role === "borrower" ? 0 : 1]), undefined, 32));
@@ -386,7 +392,7 @@ export class LendingContract {
       parts.push(output({ address: loan.lender, value: { lovelace: RESERVE, [this.stableUnit]: amount, [loan.rewardPolicy + lenderReward]: 1n }, label: "lenderRepayment" }) as never);
       parts.push(mint.plutus({
         script: { code: this.rewardScript, version: LANGUAGE_VERSION },
-        redeemer: { data: mConStr1([loan.loanId, mConStr0([]), mConStr0([])]) },
+        redeemer: { data: closeLoanRedeemer(loan.loanId, true, true) },
         assets: { [loan.loanId]: -1n, [borrowerReward]: 1n, [lenderReward]: 1n },
       }) as never);
     } else {
@@ -426,7 +432,8 @@ export class LendingContract {
       if (adaReward < loan.collateral) parts.push(output({ address: loan.borrower, value: { lovelace: loan.collateral - adaReward }, label: "collateralRemainder" }));
       parts.push(mint.plutus({
         script: { code: this.rewardScript, version: LANGUAGE_VERSION },
-        redeemer: { data: mConStr1([loan.loanId, mConStr1([]), paid === loan.debt ? mConStr0([]) : mConStr1([])]) },
+        // En una liquidación el borrower nunca cobra ticket; el lender sólo si se cubrió toda la deuda.
+        redeemer: { data: closeLoanRedeemer(loan.loanId, false, paid === loan.debt) },
         assets: paid === loan.debt
           ? { [loan.loanId]: -1n, [lenderReward]: 1n }
           : { [loan.loanId]: -1n },
