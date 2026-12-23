@@ -1,7 +1,7 @@
-import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0 } from "@meshsdk/core";
+import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0, deserializeDatum } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeLoanPrice, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
+import { closeLoanRedeemer, decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeLoanPrice, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
 import { settingsRefFor } from "./settings.js";
 
 const lender = serializeAddressObj(pubKeyAddress("1".repeat(56)), 0);
@@ -59,6 +59,14 @@ describe("P2P lending datum and liquidation builders", () => {
     expect(loanId).toBe("c4b72a2e0b8b106d98d13ee12d28bdb82c36758f1308d03ded78bfa0e32e937d");
     expect(deriveRewardTokenName(loanId, "borrower")).toBe("64d96d83f6b23467944cc67bb4723a9b5941d0b00efe6b0fcdee29b326f6cec5");
     expect(deriveRewardTokenName(loanId, "lender")).toBe("ad5fc52090684c6a6a13ac9bbd39bfc7aa21f3b743e96381cb0e8e3057ddca96");
+  });
+
+  it("encodes CloseLoan flags as Aiken Bool (True = Constr 1 []) matching loan_reward_policy", () => {
+    const json = deserializeDatum(serializeData(closeLoanRedeemer("a".repeat(64), true, false)));
+    expect(json.constructor).toBe(1n);
+    expect(json.fields[0].bytes).toBe("a".repeat(64));
+    expect(json.fields[1].constructor).toBe(1n);
+    expect(json.fields[2].constructor).toBe(0n);
   });
 
   it("rejects malformed loan references and IDs", () => {
