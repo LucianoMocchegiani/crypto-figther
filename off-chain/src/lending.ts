@@ -1,6 +1,7 @@
 import { blake2b } from "blakejs";
 
 import {
+  applyCborEncoding,
   applyParamsToScript,
   deserializeAddress,
   deserializeDatum,
@@ -558,7 +559,8 @@ export class LendingContract {
     const requestValidator = findValidator(this.blueprint, "artifact_request.spend");
     const policyScript = applyParamsToScript(findValidator(this.blueprint, "artifact_request_policy.mint"), [
       this.policyId,
-      resolveScriptHash(requestValidator, LANGUAGE_VERSION),
+      // El compiledCode de Aiken no trae el wrapper CBOR: hashearlo crudo da un script hash falso.
+      resolveScriptHash(applyCborEncoding(requestValidator), LANGUAGE_VERSION),
       this.artifactOraclePublicKey,
       this.networkId,
     ]);

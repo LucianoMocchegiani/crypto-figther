@@ -1,7 +1,8 @@
-import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0, deserializeDatum } from "@meshsdk/core";
+import { pubKeyAddress, serializeAddressObj, serializeData, mConStr0, deserializeDatum, deserializeAddress, applyParamsToScript, resolveScriptHash, networkConfig } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { closeLoanRedeemer, decodeLoanDatum, decodeLoanPrice, decodeArtifactRequest, deriveLoanId, deriveRewardTokenName, encodeLoanDatum, encodeLoanPrice, encodeArtifactRequestDatum, LendingContract, liquidationAmounts, type LoanDatum, type ArtifactRequestDatum } from "./lending.js";
+import { bundledBlueprint, findValidator } from "./contract.js";
 import { settingsRefFor } from "./settings.js";
 
 const lender = serializeAddressObj(pubKeyAddress("1".repeat(56)), 0);
@@ -67,6 +68,32 @@ describe("P2P lending datum and liquidation builders", () => {
     expect(json.fields[0].bytes).toBe("a".repeat(64));
     expect(json.fields[1].constructor).toBe(1n);
     expect(json.fields[2].constructor).toBe(0n);
+  });
+
+  it("parameters the artifact request policy with the request validator's real script hash", () => {
+    const settings = settingsRefFor({ seedUtxo: { txHash: "0".repeat(64), outputIndex: 0 }, authKeyHash: "3".repeat(56), applyDelay: 0 }, 0);
+    const contract = new LendingContract({
+      provider: undefined as never,
+      network: "preview",
+      wallet: undefined as never,
+      stablePolicy: "a".repeat(56),
+      stableTokenName: "0014df10745553444d",
+      oraclePublisher: borrower,
+      protocolTreasury: borrower,
+      settings,
+      artifactOraclePublicKey: "d".repeat(64),
+    });
+    const requestHash = deserializeAddress(contract.artifactRequestAddress).scriptHash;
+    const expected = resolveScriptHash(
+      applyParamsToScript(findValidator(bundledBlueprint!, "artifact_request_policy.mint"), [
+        contract.rewardPolicyId,
+        requestHash,
+        "d".repeat(64),
+        networkConfig("preview").networkId,
+      ]),
+      "V3",
+    );
+    expect(contract.artifactNftPolicyId).toBe(expected);
   });
 
   it("rejects malformed loan references and IDs", () => {
