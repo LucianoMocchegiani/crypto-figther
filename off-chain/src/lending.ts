@@ -508,7 +508,8 @@ export class LendingContract {
     artifactOracleMessage(report);
     if (!/^[0-9a-f]{128}$/i.test(report.signature)) throw new Error("La firma Ed25519 del oráculo debe tener 64 bytes.");
     const now = await chainTime(this.provider);
-    const until = Math.min(now + 30_000, request.reportDeadline - 1);
+    // chainTime es el tiempo del último bloque (hasta 20 s viejo en Preprod): 30 s no alcanzaban y la tx expiraba sin entrar.
+    const until = Math.min(now + 120_000, request.reportDeadline - 1);
     if (until <= now || report.blockSlot < request.targetSlot) throw new Error("El reporte llegó tarde o informa un bloque anterior al objetivo.");
     const marker = deriveArtifactRequestMarker(request.requestId);
     const seed = deriveArtifactSeed(request.requestId, report.blockHash);
@@ -550,7 +551,7 @@ export class LendingContract {
         assets: { [marker]: -1n },
       }),
       output({ address: request.beneficiary, value: { lovelace: ARTIFACT_RESERVE }, label: "cancelledArtifactRequest" }),
-      validity({ from: now, until: now + 30_000 }),
+      validity({ from: now, until: now + 120_000 }),
     ], { payer: this.wallet });
   };
 
