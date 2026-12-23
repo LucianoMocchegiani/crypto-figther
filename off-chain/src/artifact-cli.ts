@@ -302,12 +302,31 @@ async function initSettings(applyDelay: number): Promise<void> {
   const wallet = await walletFrom(env.mnemonic, provider, networkConfig(network).networkId);
   const { built, deployment } = await launchSettings({ provider, wallet, network, applyDelay });
   const txHash = await submit(built, provider, await wallet.getChangeAddress());
+  const publisherAddress = await wallet.getChangeAddress();
+  const networkId = networkConfig(network).networkId;
   console.log(`Settings desplegado.  tx: ${txHash}`);
   console.log(`  SETTINGS_SEED_TX_HASH=${deployment.seedUtxo.txHash}`);
   console.log(`  SETTINGS_SEED_OUTPUT_INDEX=${deployment.seedUtxo.outputIndex}`);
   console.log(`  SETTINGS_AUTH_KEY_HASH=${deployment.authKeyHash}`);
   console.log(`  SETTINGS_APPLY_DELAY_MS=${deployment.applyDelay}`);
-  console.log(`  LENDING_PUBLISHER_ADDRESS=${await wallet.getChangeAddress()}`);
+  console.log(`  LENDING_PUBLISHER_ADDRESS=${publisherAddress}`);
+  const treasury = (process.env.PLATFORM_TREASURY ?? "").trim();
+  const stableUnit = (process.env.LENDING_STABLE_UNIT ?? "").trim().toLowerCase();
+  if (!treasury || !stableUnit) {
+    console.log("  (faltan PLATFORM_TREASURY o LENDING_STABLE_UNIT: no puedo calcular LENDING_SCRIPT_ADDRESS)");
+    return;
+  }
+  const contract = new LendingContract({
+    provider,
+    network,
+    wallet,
+    stablePolicy: stableUnit.slice(0, 56),
+    stableTokenName: stableUnit.slice(56),
+    oraclePublisher: publisherAddress,
+    protocolTreasury: treasury,
+    settings: settingsRefFor({ seedUtxo: deployment.seedUtxo, authKeyHash: deployment.authKeyHash, applyDelay: deployment.applyDelay }, networkId),
+  });
+  console.log(`  LENDING_SCRIPT_ADDRESS=${contract.address}`);
 }
 
 const USAGE =
