@@ -48,6 +48,7 @@ import {
 const REQUIRED = [
   "LENDING_STABLE_UNIT",
   "LENDING_PUBLISHER_ADDRESS",
+  "PLATFORM_TREASURY",
   "SETTINGS_SEED_TX_HASH",
   "SETTINGS_SEED_OUTPUT_INDEX",
   "SETTINGS_AUTH_KEY_HASH",
@@ -91,6 +92,7 @@ async function connect() {
     stablePolicy: stableUnit.slice(0, 56),
     stableTokenName: stableUnit.slice(56),
     oraclePublisher: process.env.LENDING_PUBLISHER_ADDRESS!.trim(),
+    protocolTreasury: process.env.PLATFORM_TREASURY!.trim(),
     settings: settingsRefFor(
       {
         seedUtxo: {

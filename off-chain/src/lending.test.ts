@@ -17,6 +17,7 @@ describe("P2P lending datum and liquidation builders", () => {
       stablePolicy: "a".repeat(56),
       stableTokenName: "0014df10745553444d",
       oraclePublisher: borrower,
+      protocolTreasury: borrower,
       settings: settingsRef,
       artifactOraclePublicKey,
     });

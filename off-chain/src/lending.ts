@@ -44,6 +44,8 @@ const LIQUIDATOR_BONUS_BPS = 1_000n;
 const PARTIAL_LTV_BPS = 6_000n;
 const FULL_LTV_BPS = 7_500n;
 const TARGET_LTV_BPS = 5_000n;
+export const PROTOCOL_FEE_BPS = 500n;
+export const protocolFee = (amount: bigint) => amount * PROTOCOL_FEE_BPS / BPS;
 const MAX_PARTIAL_PAYMENT_BPS = 5_000n;
 
 type PlutusJson = { bytes?: string; int?: bigint | number | string; constructor?: bigint | number | string; fields?: PlutusJson[] };
@@ -250,6 +252,7 @@ export type LendingContractInput = {
   stablePolicy: string;
   stableTokenName: string;
   oraclePublisher: string;
+  protocolTreasury: string;
   settings: SettingsRef;
   artifactOraclePublicKey?: string;
   blueprint?: Blueprint;
@@ -267,6 +270,7 @@ export class LendingContract {
   private readonly stableTokenName: string;
   private readonly stableUnit: string;
   private readonly publisher: string;
+  private readonly treasury: string;
   private readonly networkId: number;
   private readonly blueprint: Blueprint;
   private readonly artifactOraclePublicKey?: string;
@@ -281,6 +285,8 @@ export class LendingContract {
     if (input.artifactOraclePublicKey && !/^[0-9a-f]{64}$/i.test(input.artifactOraclePublicKey)) throw new Error("La clave pública Ed25519 del oráculo debe ser de 32 bytes hexadecimales.");
     const publisher = deserializeAddress(input.oraclePublisher);
     if (!publisher.pubKeyHash || publisher.scriptHash) throw new Error("El publisher del precio debe ser una dirección de wallet.");
+    const treasury = deserializeAddress(input.protocolTreasury);
+    if (!treasury.pubKeyHash || treasury.scriptHash) throw new Error("La tesorería del protocolo debe ser una dirección de wallet.");
     const blueprint = input.blueprint ?? bundledBlueprint;
     if (blueprint === null) throw new Error("No hay blueprint compilado; primero construí on-chain/.");
     this.provider = input.provider;
@@ -292,6 +298,7 @@ export class LendingContract {
     this.stableTokenName = input.stableTokenName.toLowerCase();
     this.stableUnit = this.stablePolicy + this.stableTokenName;
     this.publisher = input.oraclePublisher;
+    this.treasury = input.protocolTreasury;
     this.networkId = networkConfig(input.network).networkId;
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
     this.script = applyParamsToScript(findValidator(blueprint, "lending.spend"), [
@@ -300,6 +307,7 @@ export class LendingContract {
       publisher.pubKeyHash,
       input.settings.policyId,
       input.settings.tokenName,
+      treasury.pubKeyHash,
     ]);
     this.address = this.builder.scriptAddress({ code: this.script, version: LANGUAGE_VERSION });
     const lendingScriptHash = resolveScriptHash(this.script, LANGUAGE_VERSION);
@@ -369,7 +377,11 @@ export class LendingContract {
     const loan = this.requireDatum(utxo, "active");
     if (await this.wallet.getChangeAddress() !== loan.borrower) throw new Error("Solo el prestatario puede repagar este préstamo.");
     if (amount <= 0n || amount > loan.debt) throw new Error("El repago debe ser positivo y no superar la deuda.");
-    const parts = [this.spend(utxo, mConStr2([amount])), guard.pubKey({ address: loan.borrower })];
+    const parts = [
+      this.spend(utxo, mConStr2([amount])),
+      guard.pubKey({ address: loan.borrower }),
+      output({ address: this.treasury, value: { [this.stableUnit]: protocolFee(amount) }, label: "protocolFee" }) as never,
+    ];
     if (amount === loan.debt) {
       const borrowerReward = deriveRewardTokenName(loan.loanId, "borrower");
       const lenderReward = deriveRewardTokenName(loan.loanId, "lender");
