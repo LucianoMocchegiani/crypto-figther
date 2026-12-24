@@ -6,6 +6,7 @@ import {
   ARTIFACT_FORMS,
   ARTIFACT_SLOTS,
   ARTIFACT_STAT_NAMES,
+  artifactNftMetadata,
   deriveArtifactAttributes,
 } from "./artifact-attributes.js";
 
@@ -83,6 +84,15 @@ describe("deterministic artifact attributes", () => {
   it("uses globally unique ability names, so a name identifies its form and tier", () => {
     const names = Object.values(ARTIFACT_ABILITY_NAMES).flatMap((tiers) => Object.values(tiers).flat());
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("builds a CIP-25 entry that fits the 64-byte text limit", () => {
+    const attributes = deriveArtifactAttributes("98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141");
+    const entry = artifactNftMetadata(attributes);
+    expect(entry.name).toBe("wings");
+    expect(entry.attributes).toEqual({ slot: "wings", form: "wings", ability: "skydance II" });
+    const texts = JSON.stringify(entry).match(/"([^"]*)"/g) ?? [];
+    for (const text of texts) expect(Buffer.from(text.slice(1, -1)).length).toBeLessThanOrEqual(64);
   });
 
   it("is pinned to a fixed vector", () => {

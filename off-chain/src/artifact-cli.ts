@@ -282,6 +282,7 @@ async function finalizeRequest(loanId: string, who: "borrower" | "lender"): Prom
   console.log(`Artefacto minteado.  tx: ${txHash}`);
   console.log(`  seed: ${seed}`);
   console.log(`  atributos: ${JSON.stringify(deriveArtifactAttributes(seed))}`);
+  console.log("  metadata CIP-25 adjunta. El NFT ya minteado antes de este cambio no la tiene.");
 }
 
 async function cancelRequest(loanId: string, who: "borrower" | "lender"): Promise<void> {

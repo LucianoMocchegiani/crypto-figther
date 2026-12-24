@@ -316,9 +316,10 @@ returns the ADA reserve to the beneficiary; it does not restore the ticket.
 
 Off-chain `LendingContract` exposes `createArtifactRequest`, `finalizeArtifactRequest`,
 and `cancelArtifactRequest`; it needs `artifactOraclePublicKey` configured. The
-minted token is currently a unique shell NFT: no attributes or CIP-25/CIP-68
-metadata are attached, because the deterministic seed-to-attribute table and
-metadata format are still open. Do not present it as a finished game item yet.
+minted token is a unique NFT whose CIP-25 metadata carries the display
+attributes derived from the seed (label 721, `artifactNftMetadata`). The
+entry has no `image` and nothing on-chain reads the attributes: combat values
+and the artwork are still open. Do not present it as a finished game item yet.
 
 A trustless Cardano block proof, multiple oracles, and the player/platform
 commitment-reveal fairness layer are explicitly deferred past the hackathon.
