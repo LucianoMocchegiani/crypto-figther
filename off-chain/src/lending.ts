@@ -11,6 +11,7 @@ import {
   mConStr1,
   mConStr2,
   mConStr3,
+  metadata,
   mint,
   networkConfig,
   output,
@@ -28,6 +29,7 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
+import { artifactNftMetadata, deriveArtifactAttributes } from "./artifact-attributes.js";
 import { artifactOracleMessage, type ArtifactOracleReport } from "./artifact-oracle.js";
 import { deriveArtifactRequestMarker, deriveArtifactSeed } from "./artifact-randomness.js";
 import { chainTime } from "./chain.js";
@@ -526,6 +528,10 @@ export class LendingContract {
         assets: { [marker]: -1n, [seed]: 1n },
       }),
       output({ address: request.beneficiary, value: { lovelace: ARTIFACT_RESERVE, [scripts.policyId + seed]: 1n }, label: "artifactNft" }),
+      metadata({
+        metadataLabel: 721,
+        value: { [scripts.policyId]: { [seed]: artifactNftMetadata(deriveArtifactAttributes(seed)) } },
+      }),
       guard.pubKey({ address: request.beneficiary }),
       validity({ from: now, until }),
     ], { payer: this.wallet });

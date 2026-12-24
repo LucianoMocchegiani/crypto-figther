@@ -99,3 +99,19 @@ export function deriveArtifactAttributes(seed: string): ArtifactAttributes {
 
   return { slot, form, stats, ability };
 }
+
+const TIER_LABELS = ["", "I", "II", "III"] as const;
+
+/** CIP-25 entry of the minted artifact. Display only: the attributes are re-derivable from the seed. */
+export function artifactNftMetadata(attributes: ArtifactAttributes) {
+  return {
+    name: attributes.form,
+    description: "Crypto Fighter artifact",
+    attributes: {
+      slot: attributes.slot,
+      form: attributes.form,
+      ...attributes.stats,
+      ability: attributes.ability ? `${attributes.ability.name} ${TIER_LABELS[attributes.ability.tier]}` : "none",
+    },
+  };
+}
