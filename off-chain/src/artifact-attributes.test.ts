@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { blake2b } from "blakejs";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +7,7 @@ import {
   ARTIFACT_FORMS,
   ARTIFACT_SLOTS,
   ARTIFACT_STAT_NAMES,
+  artifactArt,
   artifactNftMetadata,
   deriveArtifactAttributes,
 } from "./artifact-attributes.js";
@@ -93,6 +95,25 @@ describe("deterministic artifact attributes", () => {
     expect(entry.attributes).toEqual({ slot: "wings", form: "wings", ability: "skydance II" });
     const texts = JSON.stringify(entry).match(/"([^"]*)"/g) ?? [];
     for (const text of texts) expect(Buffer.from(text.slice(1, -1)).length).toBeLessThanOrEqual(64);
+  });
+
+  it("embeds the SVG as a chunked data URI and pins its sha256 as imageHash", () => {
+    const attributes = deriveArtifactAttributes("98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141");
+    const entry = artifactNftMetadata(attributes);
+    const art = artifactArt(attributes);
+    const chunks = Array.isArray(entry.image) ? entry.image : [entry.image];
+    expect(entry.mediaType).toBe("image/svg+xml");
+    expect(chunks.join("")).toBe(`data:image/svg+xml;base64,${Buffer.from(art, "utf8").toString("base64")}`);
+    expect(entry.imageHash).toBe(createHash("sha256").update(art, "utf8").digest("hex"));
+    expect(entry.imageHash).toHaveLength(64);
+    for (const part of chunks) expect(Buffer.from(part).length).toBeLessThanOrEqual(64);
+  });
+
+  it("draws the same SVG from the same attributes and changes when a stat changes", () => {
+    const attributes = deriveArtifactAttributes(seed(3));
+    expect(artifactArt(attributes)).toBe(artifactArt(attributes));
+    expect(artifactArt(attributes)).not.toBe(artifactArt({ ...attributes, stats: { defense: 3 } }));
+    expect(artifactArt(attributes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" .*<\/svg>$/);
   });
 
   it("is pinned to a fixed vector", () => {
