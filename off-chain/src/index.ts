@@ -14,5 +14,6 @@ export * from "./loan-price.js";
 export * from "./artifact-oracle.js";
 export * from "./artifact-randomness.js";
 export * from "./artifact-attributes.js";
+export * from "./artifact-visuals.js";
 export * from "./settings.js";
 export * from "./yaci-provider.js";
