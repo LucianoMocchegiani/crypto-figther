@@ -4,6 +4,8 @@ build/
 dist/
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
+# Committed on purpose: the web bundle imports it and the Docker build has no art/ to rebuild it from.
+!off-chain/src/art-catalog.generated.ts
 
 # Dependencies
 node_modules/

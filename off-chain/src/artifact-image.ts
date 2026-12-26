@@ -1,8 +1,6 @@
-import * as fs from "node:fs";
-
+import { ART_CATALOG } from "./art-catalog.generated.js";
 import { buildVisualManifest, visualManifestHash } from "./artifact-visuals.js";
 
-const CATALOG_URL = new URL("../../art-catalog/v1/index.json", import.meta.url);
 const IMAGE_BASE = "https://lucianomocchegiani.tech/artifact";
 
 export interface ArtifactImage {
@@ -18,10 +16,7 @@ export interface ArtifactImage {
  */
 export function artifactImage(seed: string, family: string): ArtifactImage | null {
   const manifest = buildVisualManifest(seed, family);
-  const catalog = JSON.parse(fs.readFileSync(CATALOG_URL, "utf8")) as {
-    families: { id: string; illustration: { variant: number; sha256: string }[] }[];
-  };
-  const variants = catalog.families.find((item) => item.id === family)?.illustration ?? [];
+  const variants = ART_CATALOG.families.find((item) => item.id === family)?.illustration ?? [];
   // Variant count is per family today (1 for non-weapon forms), so the draw may miss.
   const entry = variants.find((item) => item.variant === manifest.traits.variant2d) ?? variants[0];
   if (!entry) return null;
