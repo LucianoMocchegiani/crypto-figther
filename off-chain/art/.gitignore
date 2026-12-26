@@ -1,0 +1,6 @@
+# Full-size AI outputs (~30 MB): keep the normalized 512px WebP in norm/ instead.
+base/
+# Local previews
+gallery.html
+shot.png
+real.svg
