@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex } from "@noble/hashes/utils";
 import { blake2b } from "blakejs";
 
 import { ARTIFACT_FORMS } from "./artifact-attributes.js";
@@ -99,5 +100,5 @@ const canonical = (value: unknown): string =>
   );
 
 export function visualManifestHash(manifest: VisualManifest): string {
-  return createHash("sha256").update(canonical(manifest), "utf8").digest("hex");
+  return bytesToHex(sha256(new TextEncoder().encode(canonical(manifest))));
 }
