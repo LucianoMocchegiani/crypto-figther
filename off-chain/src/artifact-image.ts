@@ -21,9 +21,9 @@ export function artifactImage(seed: string, family: string): ArtifactImage | nul
   const catalog = JSON.parse(fs.readFileSync(CATALOG_URL, "utf8")) as {
     families: { id: string; illustration: { variant: number; sha256: string }[] }[];
   };
-  const entry = catalog.families
-    .find((item) => item.id === family)
-    ?.illustration.find((item) => item.variant === manifest.traits.variant2d);
+  const variants = catalog.families.find((item) => item.id === family)?.illustration ?? [];
+  // Variant count is per family today (1 for non-weapon forms), so the draw may miss.
+  const entry = variants.find((item) => item.variant === manifest.traits.variant2d) ?? variants[0];
   if (!entry) return null;
   return {
     mediaType: "image/webp",

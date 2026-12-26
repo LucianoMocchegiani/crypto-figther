@@ -243,35 +243,99 @@
     },
     {
       "id": "light-armor",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "light-armor/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/light-armor-1.webp",
+          "sha256": "4b60a56fd810491647f826d4475af7c6228fcca733515007a748f37c55914bde",
+          "bytes": 81720
+        }
+      ]
     },
     {
       "id": "heavy-armor",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "heavy-armor/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/heavy-armor-1.webp",
+          "sha256": "2cfa34ec390cb4e379866bc8a9c12341c23d55b8e3ca28731e7999709af3709c",
+          "bytes": 77670
+        }
+      ]
     },
     {
       "id": "cloth-armor",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "cloth-armor/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/cloth-armor-1.webp",
+          "sha256": "1d75b4fae144e1c57f382bf1a87c2860249af9964bf0df027718dbcbfd5a50a7",
+          "bytes": 54952
+        }
+      ]
     },
     {
       "id": "ring",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "ring/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/ring-1.webp",
+          "sha256": "f1f12a749bd3189b2ee07e54de468709c8d4a6f998cc008c0f6381868fd0653f",
+          "bytes": 63986
+        }
+      ]
     },
     {
       "id": "necklace",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "necklace/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/necklace-1.webp",
+          "sha256": "f0f2cb8a21c3b94ff4737ee34d6350d29b972c398276e00d1790eb29051f72dd",
+          "bytes": 42506
+        }
+      ]
     },
     {
       "id": "earring",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "earring/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/earring-1.webp",
+          "sha256": "eb1b05570cd23bf10f5ae27b6b532f3959f8e4cc52feaad68b397a019c37f718",
+          "bytes": 29862
+        }
+      ]
     },
     {
       "id": "wings",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "wings/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/wings-1.webp",
+          "sha256": "7b1c611492848418aad767f7b7f97d9f2ce0948afbea077e6b1fdbca0fe335fc",
+          "bytes": 70966
+        }
+      ]
     },
     {
       "id": "cape",
-      "illustration": []
+      "illustration": [
+        {
+          "id": "cape/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/cape-1.webp",
+          "sha256": "8504d695afdfb484ac7d28bb1782cbc8f0945a66dd1d1e10fd55b3c2e1b0879b",
+          "bytes": 62084
+        }
+      ]
     }
   ]
 }

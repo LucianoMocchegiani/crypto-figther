@@ -30,9 +30,15 @@ describe("artifact illustration", () => {
     }
   });
 
-  it("returns null for a family with no art, so the caller falls back to the placeholder", () => {
-    expect(artifactImage(SEED, "wings")).toBeNull();
-    const entry = artifactNftMetadata(deriveArtifactAttributes(SEED), artifactImage(SEED, "wings") ?? undefined);
+  it("falls back to the first variant when the draw asks for one the catalog does not have", () => {
+    // Non-weapon families have one illustration so far; variant2d still draws 0..2.
+    const visual = artifactImage(SEED, "wings")!;
+    expect(visual).not.toBeNull();
+    expect(visual.image).toBe("https://lucianomocchegiani.tech/artifact/wings-1.webp");
+  });
+
+  it("falls back to the placeholder when no image is passed", () => {
+    const entry = artifactNftMetadata(deriveArtifactAttributes(SEED));
     expect(entry.mediaType).toBe("image/svg+xml");
     expect(Array.isArray(entry.image)).toBe(true);
   });
