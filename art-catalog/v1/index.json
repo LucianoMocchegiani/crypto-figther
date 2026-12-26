@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "generatorVersion": "artifact-visual/1",
+  "author": "crypto-fighter",
+  "license": "project-owned (generated assets)",
+  "source": "off-chain/art/norm",
+  "palettes": [
+    "violet-gold",
+    "indigo-rune",
+    "purple-cyan",
+    "gold-heavy",
+    "deep-violet"
+  ],
+  "materials": [
+    "steel",
+    "bone",
+    "leather",
+    "crystal",
+    "wood",
+    "cloth"
+  ],
+  "runes": [
+    "rune-v",
+    "rune-eye",
+    "rune-fang",
+    "rune-coil",
+    "rune-star"
+  ],
+  "ornamentTiers": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "families": [
+    {
+      "id": "axe",
+      "illustration": [
+        {
+          "id": "axe/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/axe-1.webp",
+          "sha256": "34f7b8b7da4ff86314748f682f486a8fe286de751c197ef72822247e33f10b85",
+          "bytes": 65348
+        },
+        {
+          "id": "axe/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/axe-2.webp",
+          "sha256": "a5661e7ae1446ab5d949622239c7f12a64a32ccc54f5343d0ba11ceaa5260407",
+          "bytes": 65870
+        },
+        {
+          "id": "axe/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/axe-3.webp",
+          "sha256": "7918c839a453105fa7ab31e6570d1237172dde3d61cd396b679daee789ba84c2",
+          "bytes": 54578
+        }
+      ]
+    },
+    {
+      "id": "sword",
+      "illustration": [
+        {
+          "id": "sword/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/sword-1.webp",
+          "sha256": "3cb6aef647cd17aaf7611f1d357d4591ab9fe839908d7ea660bf5c2b7cde5b09",
+          "bytes": 53368
+        },
+        {
+          "id": "sword/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/sword-2.webp",
+          "sha256": "113a107c77be477be0729fb13b35499196726a9ff7d90b4a37da7f79a9b26660",
+          "bytes": 58790
+        },
+        {
+          "id": "sword/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/sword-3.webp",
+          "sha256": "e564cba36116c6b11728775bef1a15253bdc0328675ca41f872d90b66d402836",
+          "bytes": 56266
+        }
+      ]
+    },
+    {
+      "id": "dual-daggers",
+      "illustration": [
+        {
+          "id": "dual-daggers/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/dual-daggers-1.webp",
+          "sha256": "abf1db74ca65e6d77106f2f19c92d4788f39c8553756809e59e6928373037e20",
+          "bytes": 58530
+        },
+        {
+          "id": "dual-daggers/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/dual-daggers-2.webp",
+          "sha256": "ba507ca2d5e18fc0b13f877e9b963dfe69e1d40559306c942fb3c7345453f45b",
+          "bytes": 64632
+        },
+        {
+          "id": "dual-daggers/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/dual-daggers-3.webp",
+          "sha256": "05be2a9f84cf038153a5fa6dd7db719810fcd8b77da2b69bbeb729984b7e0a3e",
+          "bytes": 69738
+        }
+      ]
+    },
+    {
+      "id": "spear",
+      "illustration": [
+        {
+          "id": "spear/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/spear-1.webp",
+          "sha256": "ed9cc6e0d5266c617a12600a444978cce8a4dee9e7dd90375d44710806cdd4f0",
+          "bytes": 24614
+        },
+        {
+          "id": "spear/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/spear-2.webp",
+          "sha256": "42de18f92ce46b67993fb89e291caf60b9fa6eb3a7e102737099b3bd12c78afc",
+          "bytes": 26214
+        },
+        {
+          "id": "spear/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/spear-3.webp",
+          "sha256": "2c4612b4d37eabddbe1db61c8ff1a6648437816cb93442ea565c3fd2feebc5a8",
+          "bytes": 28328
+        }
+      ]
+    },
+    {
+      "id": "bow",
+      "illustration": [
+        {
+          "id": "bow/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/bow-1.webp",
+          "sha256": "a3d590601fbd0246c34fd403cffb8fcde7f941caf1ac4efed5044d9163fb25bc",
+          "bytes": 43294
+        },
+        {
+          "id": "bow/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/bow-2.webp",
+          "sha256": "bf77e8fec03a981224a850744c9f10de746cfd6aaf492cc04bb3bc28ae3b724c",
+          "bytes": 58910
+        },
+        {
+          "id": "bow/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/bow-3.webp",
+          "sha256": "51b009ad7180ac9725143434ff8c83fcd89fcbbd9a5431ec6dbe8365345490ac",
+          "bytes": 51392
+        }
+      ]
+    },
+    {
+      "id": "hammer",
+      "illustration": [
+        {
+          "id": "hammer/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/hammer-1.webp",
+          "sha256": "624c370554fd091ac06074c8a4e3acd342b7c73c59c139149def8e81596e0426",
+          "bytes": 41194
+        },
+        {
+          "id": "hammer/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/hammer-2.webp",
+          "sha256": "3e0d403a056b0a4b3e436b186aec3f55743f9a2ceaf8df8b82d022fd487c39f7",
+          "bytes": 55020
+        },
+        {
+          "id": "hammer/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/hammer-3.webp",
+          "sha256": "f7a5d1ed027d673b3bff4b01536e38404a257b6deba8acadd3597ec27ab8065a",
+          "bytes": 52232
+        }
+      ]
+    },
+    {
+      "id": "staff",
+      "illustration": [
+        {
+          "id": "staff/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/staff-1.webp",
+          "sha256": "6b84e0394e72239361d1bdfdfe2a115eb845b6b5c3c4ef5b8bfef4c1291418a9",
+          "bytes": 47568
+        },
+        {
+          "id": "staff/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/staff-2.webp",
+          "sha256": "654a4e1cba774f30651c4a132187be27d100b13cfa93e1e2b6443b3b37cf681c",
+          "bytes": 51524
+        },
+        {
+          "id": "staff/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/staff-3.webp",
+          "sha256": "324140876eba5427faaf0e6e8ed938dde3262cbb86792eaea99988044067298e",
+          "bytes": 37484
+        }
+      ]
+    },
+    {
+      "id": "wand",
+      "illustration": [
+        {
+          "id": "wand/illustration-1",
+          "variant": 0,
+          "path": "off-chain/art/norm/wand-1.webp",
+          "sha256": "fd6168d7255b6386ed2ac467d0836a8161716ffa970643235c5c5293e477041f",
+          "bytes": 41954
+        },
+        {
+          "id": "wand/illustration-2",
+          "variant": 1,
+          "path": "off-chain/art/norm/wand-2.webp",
+          "sha256": "32ab7733b60090395d236c2605fe7834f00b5a0fd678787f3966be534c8669ba",
+          "bytes": 43328
+        },
+        {
+          "id": "wand/illustration-3",
+          "variant": 2,
+          "path": "off-chain/art/norm/wand-3.webp",
+          "sha256": "31d6432cc27b99f28b0f7f31ac5d7d62bb0121ce01946231196f48ad23631ce7",
+          "bytes": 44442
+        }
+      ]
+    },
+    {
+      "id": "light-armor",
+      "illustration": []
+    },
+    {
+      "id": "heavy-armor",
+      "illustration": []
+    },
+    {
+      "id": "cloth-armor",
+      "illustration": []
+    },
+    {
+      "id": "ring",
+      "illustration": []
+    },
+    {
+      "id": "necklace",
+      "illustration": []
+    },
+    {
+      "id": "earring",
+      "illustration": []
+    },
+    {
+      "id": "wings",
+      "illustration": []
+    },
+    {
+      "id": "cape",
+      "illustration": []
+    }
+  ]
+}
