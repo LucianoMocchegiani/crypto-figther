@@ -30,6 +30,7 @@ import {
 
 import { bundledBlueprint } from "./blueprint.generated.js";
 import { artifactNftMetadata, deriveArtifactAttributes } from "./artifact-attributes.js";
+import { artifactImage } from "./artifact-image.js";
 import { artifactOracleMessage, type ArtifactOracleReport } from "./artifact-oracle.js";
 import { deriveArtifactRequestMarker, deriveArtifactSeed } from "./artifact-randomness.js";
 import { chainTime } from "./chain.js";
@@ -515,6 +516,7 @@ export class LendingContract {
     if (until <= now || report.blockSlot < request.targetSlot) throw new Error("El reporte llegó tarde o informa un bloque anterior al objetivo.");
     const marker = deriveArtifactRequestMarker(request.requestId);
     const seed = deriveArtifactSeed(request.requestId, report.blockHash);
+    const attributes = deriveArtifactAttributes(seed);
     return this.builder.build([
       spend.plutus({
         utxo,
@@ -530,7 +532,7 @@ export class LendingContract {
       output({ address: request.beneficiary, value: { lovelace: ARTIFACT_RESERVE, [scripts.policyId + seed]: 1n }, label: "artifactNft" }),
       metadata({
         metadataLabel: 721,
-        value: { [scripts.policyId]: { [seed]: artifactNftMetadata(deriveArtifactAttributes(seed)) } },
+        value: { [scripts.policyId]: { [seed]: artifactNftMetadata(attributes, artifactImage(seed, attributes.form) ?? undefined) } },
       }),
       guard.pubKey({ address: request.beneficiary }),
       validity({ from: now, until }),
