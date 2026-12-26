@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { blake2b } from "blakejs";
 
 const ATTRIBUTES_DOMAIN = new TextEncoder().encode("crypto-fighter/artifact-attributes/v1");
@@ -102,11 +103,71 @@ export function deriveArtifactAttributes(seed: string): ArtifactAttributes {
 
 const TIER_LABELS = ["", "I", "II", "III"] as const;
 
-/** CIP-25 entry of the minted artifact. Display only: the attributes are re-derivable from the seed. */
+/** Level 0 = absent, then I, II, III. */
+const LEVEL_COLOURS = ["#33454a", "#4f7a86", "#8fc3d9", "#eef9ff"] as const;
+
+/**
+ * Deterministic SVG of an artifact: the silhouette comes from slot/form, the bars
+ * from the statistics and the pips from the ability tier. Nothing else feeds it.
+ */
+export function artifactArt({ slot, form, stats, ability }: ArtifactAttributes): string {
+  const detail = 24 + ([...form].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 16);
+  const entries = Object.entries(stats);
+  const average = entries.length ? Math.round(entries.reduce((sum, [, level]) => sum + level, 0) / entries.length) : 0;
+  const colour = LEVEL_COLOURS[Math.max(1, average)];
+  const silhouette: Record<ArtifactSlot, string> = {
+    weapon: `<path d="M128 24 L${128 + detail / 1.2} 150 H${128 - detail / 1.2} Z"/>`,
+    armor: `<path d="M128 28 L${128 + detail} 58 V146 L128 176 L${128 - detail} 146 V58 Z"/>`,
+    jewelry: `<circle cx="128" cy="100" r="${detail}" fill="none" stroke="${colour}" stroke-width="10"/>`,
+    wings: `<path d="M128 100 L${128 - detail - 20} 48 L${128 - detail} 130 Z M128 100 L${128 + detail + 20} 48 L${128 + detail} 130 Z"/>`,
+  };
+  const bars = entries
+    .map(([name, level], index) => {
+      const y = 182 + index * 20;
+      return (
+        `<rect x="16" y="${y}" width="${14 + level * 30}" height="12" fill="${LEVEL_COLOURS[level]}"/>` +
+        `<text x="132" y="${y + 11}" font-size="11" fill="#9fb8bf">${name} ${TIER_LABELS[level]}</text>`
+      );
+    })
+    .join("");
+  const pips = Array.from(
+    { length: ability?.tier ?? 0 },
+    (_, index) => `<circle cx="${118 + index * 20}" cy="16" r="5" fill="#eef9ff"/>`,
+  ).join("");
+
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">` +
+    `<rect width="256" height="256" fill="#0e1416"/>` +
+    `<g fill="${LEVEL_COLOURS[Math.max(1, average)]}" color="${LEVEL_COLOURS[Math.max(1, average)]}">${silhouette[slot]}</g>${bars}${pips}</svg>`
+  );
+}
+
+/** The ledger caps every metadata text at 64 bytes: long strings are split into a list (CIP-25 allows it). */
+const METADATA_TEXT_BYTES = 64;
+
+// ASCII only (the data URI is base64), so slicing the string is byte-safe.
+function chunk(text: string): string | string[] {
+  if (text.length <= METADATA_TEXT_BYTES) return text;
+  const chunks: string[] = [];
+  for (let index = 0; index < text.length; index += METADATA_TEXT_BYTES) {
+    chunks.push(text.slice(index, index + METADATA_TEXT_BYTES));
+  }
+  return chunks;
+}
+
+/**
+ * CIP-25 entry of the minted artifact, written to the auxiliary data of the
+ * finalize transaction: it cannot be changed afterwards. The attribute values
+ * are display only — the game re-derives them from the seed.
+ */
 export function artifactNftMetadata(attributes: ArtifactAttributes) {
+  const art = artifactArt(attributes);
   return {
     name: attributes.form,
     description: "Crypto Fighter artifact",
+    mediaType: "image/svg+xml",
+    image: chunk(`data:image/svg+xml;base64,${Buffer.from(art, "utf8").toString("base64")}`),
+    imageHash: createHash("sha256").update(art, "utf8").digest("hex"),
     attributes: {
       slot: attributes.slot,
       form: attributes.form,

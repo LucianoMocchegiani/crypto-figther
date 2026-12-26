@@ -25,7 +25,8 @@ against: if the code and the spec disagree, one of them is wrong.
 - [`combat-protocol.md`](combat-protocol.md): casual play is off-chain; result declarations and combat-validation boundaries.
 - [`funds-in-play.md`](funds-in-play.md): Preprod/Yaci escrow MVP with server-authorized settlement and permissionless timeout refund; no tribunal and not audited.
 - [`ada-collateral-loans.md`](ada-collateral-loans.md): proposed stablecoin loans backed by ADA with permissionless liquidation rules and cosmetic NFT rewards; includes a local Aiken validator prototype and a separate local-only reference simulation, but no builders or Yaci integration.
-- [`artifact-randomness.md`](artifact-randomness.md): specification for NFT artifact randomness with a signed future-block oracle; the ticket-to-request lifecycle and one-shot mint are implemented, attributes and metadata are not.
+- [`artifact-randomness.md`](artifact-randomness.md): specification for NFT artifact randomness with a signed future-block oracle; the ticket-to-request lifecycle, one-shot mint, attributes and provisional metadata are implemented, the artwork and combat values are not.
+- [`artifact-visual-generation.md`](artifact-visual-generation.md): proposed 2D illustration + 3D low-poly pipeline for artifacts, derived from a `visualSeed`; catalog, manifest, off-chain storage and open decisions.
 - [`combat-rules.md`](combat-rules.md): extracted draft for the proposed combat
   rules, arena, attacks, and tick resolution; not a claim about current runtime behavior.
 - [`character-appearance.md`](character-appearance.md): body presets, equipment appearance, match presentation, and wallet trust boundaries.
