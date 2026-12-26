@@ -233,7 +233,7 @@ on-chain image embedding unsuitable for real illustrations. Target:
 
 | what | where |
 |---|---|
-| illustration, 3D model, manifest | IPFS (project pinning) or Arweave — decision **D2** |
+| illustration, 3D model, manifest | the project's own server: `https://lucianomocchegiani.tech/artifact/<family>-<variant>.webp`, served by the `web` nginx from `off-chain/art/norm` — decision **D2 resolved** (IPFS/Arweave deferred) |
 | `image`, `mediaType`, `imageHash` | CIP-25 label 721 of the `finalize` tx (existing fields) |
 | `visualManifestHash`, `generatorVersion`, `visualSeed` | same CIP-25 entry (new fields) or, if it grows, a CIP-68 datum (decision **D3**) |
 
@@ -275,8 +275,12 @@ does not exist yet. None of the steps touch validators.
 
 - **D1 — weapon families**: eight forms exist (including staff and wand);
   a six-family catalog was requested. Add families or drop forms?
-- **D2 — store**: IPFS with project pinning, Arweave, or both? This sets the
-  `image` URI scheme and the permanence promise.
+- **D2 — store**: **resolved**: the project's own server
+  (`https://lucianomocchegiani.tech/artifact/`), served by the `web` nginx from
+  `off-chain/art/norm`. IPFS/Arweave stay deferred until a marketplace needs
+  them; the `image` URI scheme is therefore `https://` today. Permanence is
+  tied to the domain: if it goes away, the file must be re-pinned elsewhere and
+  the metadata cannot be changed (CIP-25 is immutable).
 - **D3 — where the extra visual fields live**: CIP-25 entry (limited to 64
   bytes per text field, immutable) or a CIP-68 reference NFT with a mutable
   datum. CIP-68 is the only path that lets the visual be updated without a new

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { blake2b } from "blakejs";
 
+import type { ArtifactImage } from "./artifact-image.js";
+
 const ATTRIBUTES_DOMAIN = new TextEncoder().encode("crypto-fighter/artifact-attributes/v1");
 const HEX_32 = /^[0-9a-f]{64}$/i;
 
@@ -160,19 +162,32 @@ function chunk(text: string): string | string[] {
  * finalize transaction: it cannot be changed afterwards. The attribute values
  * are display only — the game re-derives them from the seed.
  */
-export function artifactNftMetadata(attributes: ArtifactAttributes) {
-  const art = artifactArt(attributes);
-  return {
+export function artifactNftMetadata(attributes: ArtifactAttributes, visual?: ArtifactImage) {
+  const fields = {
     name: attributes.form,
     description: "Crypto Fighter artifact",
-    mediaType: "image/svg+xml",
-    image: chunk(`data:image/svg+xml;base64,${Buffer.from(art, "utf8").toString("base64")}`),
-    imageHash: createHash("sha256").update(art, "utf8").digest("hex"),
     attributes: {
       slot: attributes.slot,
       form: attributes.form,
       ...attributes.stats,
       ability: attributes.ability ? `${attributes.ability.name} ${TIER_LABELS[attributes.ability.tier]}` : "none",
     },
+  };
+  if (visual) {
+    return {
+      ...fields,
+      mediaType: visual.mediaType,
+      image: visual.image,
+      imageHash: visual.imageHash,
+      visualManifestHash: visual.visualManifestHash,
+    };
+  }
+  // No illustration that family yet: fall back to the geometric placeholder.
+  const art = artifactArt(attributes);
+  return {
+    ...fields,
+    mediaType: "image/svg+xml",
+    image: chunk(`data:image/svg+xml;base64,${Buffer.from(art, "utf8").toString("base64")}`),
+    imageHash: createHash("sha256").update(art, "utf8").digest("hex"),
   };
 }

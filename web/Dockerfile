@@ -36,4 +36,6 @@ RUN npm run build
 FROM nginx:1.27-alpine
 COPY web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist /usr/share/nginx/html
+# Artifact illustrations, served at /artifact/<family>-<variant>.webp (spec/artifact-visual-generation.md D2).
+COPY off-chain/art/norm /usr/share/nginx/html/artifact
 EXPOSE 80
