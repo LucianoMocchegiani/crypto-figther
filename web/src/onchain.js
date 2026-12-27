@@ -110,6 +110,39 @@ export async function cancelLendingOffer(wallet, utxo) {
   return transaction.submit();
 }
 
+/** Co-signer URL: same origin, proxied by nginx to the artifact oracle. */
+const cosignUrl = () => new URL("/artifact-oracle/open/co-sign", window.location.origin).toString();
+
+export function openOfferRequestBody(utxo, collateral, borrowerAddress, utxos) {
+  return {
+    offerRef: `${utxo.input.txHash}#${utxo.input.outputIndex}`,
+    collateral: String(collateral),
+    borrowerAddress,
+    utxos,
+  };
+}
+
+/**
+ * Accepts a funded offer: the artifact oracle rebuilds the `openOffer`
+ * transaction from chain data, adds the publisher's witness and returns the
+ * partially signed CBOR. The wallet signs the rest and submits.
+ */
+export async function acceptPreprodLoanOffer(wallet, utxo, collateral) {
+  if (await wallet.getNetworkId() !== 0) throw new Error("Esta operación solo admite wallets testnet en Cardano Preprod.");
+  const borrowerAddress = await wallet.getChangeAddress();
+  const utxos = await wallet.getUtxos();
+  const response = await fetch(cosignUrl(), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(openOfferRequestBody(utxo, collateral, borrowerAddress, utxos)),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `El co-firmante respondió HTTP ${response.status}.`);
+  if (typeof body.tx !== "string") throw new Error("El co-firmante no devolvió la transacción.");
+  const signed = await wallet.signTx(body.tx, true);
+  return wallet.submitTx(signed);
+}
+
 function resultClaim(match) {
   if (!match?.done || !/^[0-9a-f]{64}$/.test(match.matchId ?? "")) throw new Error("La partida no tiene un identificador final válido.");
   const winner = match.result?.winner;

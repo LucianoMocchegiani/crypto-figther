@@ -71,6 +71,17 @@ services:
       DEMETER_API_KEY: ""
       # 32-byte hex Ed25519 oracle seed (must match artifactOraclePublicKey in the request policy).
       ARTIFACT_ORACLE_SEED: ""
+      # Public lending settings + publisher wallet for the `openOffer` co-signer.
+      # Without PUBLISHER_MNEMONIC the /open/co-sign endpoint answers 503.
+      LENDING_STABLE_UNIT: ""
+      LENDING_PUBLISHER_ADDRESS: ""
+      PLATFORM_TREASURY: "addr_test1qr742ejujm4ee60mte4cjlxu3uu2w2sn6vyzvcfcl43z48dlkz7fsgrl0v0kwr5uhlezg6nr9dzg24s9k2ukq9982gjqkzsu7c"
+      SETTINGS_SEED_TX_HASH: ""
+      SETTINGS_SEED_OUTPUT_INDEX: ""
+      SETTINGS_AUTH_KEY_HASH: ""
+      SETTINGS_APPLY_DELAY_MS: ""
+      # 24-word mnemonic of the oracle publisher that co-signs every opening. Secret.
+      PUBLISHER_MNEMONIC: ""
     restart: unless-stopped
 
   # One-off CLI for the lending + artifact cycle. Not started by `up -d`
