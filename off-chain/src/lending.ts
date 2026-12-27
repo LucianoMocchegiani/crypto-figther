@@ -615,7 +615,7 @@ export class LendingContract {
 
 function priceBounds(price: LoanPrice, now: number, from = now) {
   const validFrom = Math.max(from, price.observedAt + 1);
-  const until = Math.min(now + 30_000, price.observedAt + MAX_PRICE_AGE_MS - 1);
+  const until = Math.min(now + 120_000, price.observedAt + MAX_PRICE_AGE_MS - 1);
   if (validFrom >= until || now > price.observedAt + MAX_PRICE_AGE_MS) throw new Error("El precio de referencia está vencido o su ventana de validez ya pasó.");
   return { from: validFrom, until };
 }
