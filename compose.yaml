@@ -40,6 +40,15 @@ services:
       DEMETER_API_KEY: "${DEMETER_API_KEY:?Set the Preprod Demeter key in .env.local}"
       ARTIFACT_ORACLE_SEED: "${ARTIFACT_ORACLE_SEED:?Set the 32-byte Ed25519 oracle seed in .env.local}"
       ARTIFACT_ORACLE_PORT: "8091"
+      # Publisher wallet + public lending settings for the `openOffer` co-signer.
+      LENDING_STABLE_UNIT: "${LENDING_STABLE_UNIT:?Set the stable unit in .env.local}"
+      LENDING_PUBLISHER_ADDRESS: "${LENDING_PUBLISHER_ADDRESS:?Set the publisher address in .env.local}"
+      PLATFORM_TREASURY: "${PLATFORM_TREASURY:?Set the Preprod treasury in .env.local}"
+      SETTINGS_SEED_TX_HASH: "${SETTINGS_SEED_TX_HASH:?Set the Settings seed tx in .env.local}"
+      SETTINGS_SEED_OUTPUT_INDEX: "${SETTINGS_SEED_OUTPUT_INDEX:?Set the Settings seed index in .env.local}"
+      SETTINGS_AUTH_KEY_HASH: "${SETTINGS_AUTH_KEY_HASH:?Set the Settings auth key hash in .env.local}"
+      SETTINGS_APPLY_DELAY_MS: "${SETTINGS_APPLY_DELAY_MS:?Set the Settings apply delay in .env.local}"
+      PUBLISHER_MNEMONIC: "${PUBLISHER_MNEMONIC:?Set the publisher mnemonic in .env.local}"
     restart: unless-stopped
 
   web:

@@ -23,7 +23,7 @@ test("lender offer terms use exact units and reject repayment below principal or
 });
 
 function fakeElement() {
-  return { children: [], handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; } };
+  return { children: [], handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; }, setAttribute() {} };
 }
 
 function lendingHarness() {
@@ -106,6 +106,34 @@ test("lender can submit a confirmed offer through the wallet callback and sees i
   assert.ok(submitted.dueAt > Date.now() + 29 * 86_400_000);
   assert.match(nodes.get("#loan-create-message").textContent, /Oferta enviada · tx a{64}/);
 }));
+
+test("borrower can accept someone else's offer through the oracle co-signer", async () => {
+  const originalDocument = globalThis.document;
+  globalThis.document = { createElement: fakeElement };
+  try {
+    const { nodes, root } = lendingHarness();
+    const lender = "addr_test1lender";
+    const borrower = "addr_test1borrower";
+    const utxo = { input: { txHash: "b".repeat(64), outputIndex: 0 } };
+    const wallet = { name: "Test wallet", networkId: 0, api: { getChangeAddress: async () => borrower } };
+    let accepted;
+    const ui = createLendingUI(root, {
+      getWallet: () => wallet,
+      loadOffers: async () => [{ lender, principal: 50_000_000n, repayment: 52_500_000n, dueAt: Date.now() + 86_400_000, utxo }],
+      getSetupStatus: () => ({ ready: true, message: "configured" }),
+      confirmAction: () => true,
+      acceptOffer: async (_api, offerUtxo, collateral) => { accepted = { offerUtxo, collateral }; return "d".repeat(64); },
+    });
+    await ui.refreshOffers();
+    const card = nodes.get("#loan-offers").children[0];
+    assert.equal(card.children[4].textContent, "Aceptar oferta");
+    card.children[3].value = "150";
+    await card.children[4].handlers.click();
+    assert.equal(accepted.offerUtxo, utxo);
+    assert.equal(accepted.collateral, 150_000_000n);
+    assert.match(nodes.get("#loan-create-message").textContent, /Oferta aceptada · tx d{64}/);
+  } finally { globalThis.document = originalDocument; }
+});
 
 test("lender can cancel only their own offer after confirming in the wallet flow", async () => {
   const originalDocument = globalThis.document;
