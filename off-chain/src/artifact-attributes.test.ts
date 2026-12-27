@@ -91,7 +91,8 @@ describe("deterministic artifact attributes", () => {
   it("builds a CIP-25 entry that fits the 64-byte text limit", () => {
     const attributes = deriveArtifactAttributes("98833cd7aa37b0c5a6887e78bb51cce8dbd6efccc934581c6ebcb8a353695141");
     const entry = artifactNftMetadata(attributes);
-    expect(entry.name).toBe("wings");
+    expect(entry.name).toBe("Wings of Skydance II");
+    expect(entry.description).toBe("Artifact - Wings. Ability: skydance II.");
     expect(entry.attributes).toEqual({ slot: "wings", form: "wings", ability: "skydance II" });
     const texts = JSON.stringify(entry).match(/"([^"]*)"/g) ?? [];
     for (const text of texts) expect(Buffer.from(text.slice(1, -1)).length).toBeLessThanOrEqual(64);

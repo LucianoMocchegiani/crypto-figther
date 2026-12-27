@@ -158,15 +158,32 @@ function chunk(text: string): string | string[] {
   return chunks;
 }
 
+/** "heavy-armor" → "Heavy Armor" */
+const prettyForm = (form: string): string =>
+  form.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * CIP-25 entry of the minted artifact, written to the auxiliary data of the
  * finalize transaction: it cannot be changed afterwards. The attribute values
  * are display only — the game re-derives them from the seed.
  */
 export function artifactNftMetadata(attributes: ArtifactAttributes, visual?: ArtifactImage) {
+  const form = prettyForm(attributes.form);
+  const stats = Object.entries(attributes.stats)
+    .filter(([, level]) => level > 0)
+    .map(([name, level]) => `${name} ${TIER_LABELS[level]}`)
+    .join(", ");
   const fields = {
-    name: attributes.form,
-    description: "Crypto Fighter artifact",
+    name: attributes.ability
+      ? `${form} of ${capitalize(attributes.ability.name)} ${TIER_LABELS[attributes.ability.tier]}`
+      : form,
+    description: chunk(
+      `Artifact - ${form}.` +
+        (stats ? ` ${stats}.` : "") +
+        ` Ability: ${attributes.ability ? `${attributes.ability.name} ${TIER_LABELS[attributes.ability.tier]}` : "none"}.`,
+    ),
     attributes: {
       slot: attributes.slot,
       form: attributes.form,
