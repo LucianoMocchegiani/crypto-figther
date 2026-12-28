@@ -28,6 +28,24 @@ export function parseOfferTerms(fields, now = Date.now()) {
   return { principal, repayment, dueAt };
 }
 
+// Matches the on-chain `origination_fee_bps = 100` the borrower pays on top of the principal.
+export const originationFee = (principal) => principal / 100n;
+
+/** Turns the Mesh coin-selection / ledger errors into something a borrower can act on. */
+export function describeLendingError(error, principal) {
+  const text = String(error?.message ?? error);
+  const missing = /(\d+) of [0-9a-f]{56,} are missing: the transaction takes (\d+), and (\d+) are available/.exec(text);
+  if (missing) {
+    const shortfall = BigInt(missing[2]) - BigInt(missing[3]);
+    const fee = principal === undefined ? "" : ` (1 % del principal: ${formatUnits(originationFee(principal))})`;
+    return `Faltan ${formatUnits(shortfall)} stablecoin para el fee de originación${fee}, que se paga con saldo propio además del colateral. Enviá al menos ${formatUnits(shortfall)} a esta wallet y reintentá.`;
+  }
+  if (/ledger refused|refused the transaction|CoinSelection/.test(text)) {
+    return "El ledger rechazó la transacción: probablemente la wallet reusó UTxOs ya gastados o un precio vencido. Recargá la página, hacé clic una sola vez y esperá a que la transacción entre antes de reintentar.";
+  }
+  return text;
+}
+
 const shortAddress = (address) => `${address.slice(0, 12)}…${address.slice(-8)}`;
 
 function renderOffers(list, offers, { lender, ready, busy, onCancel, onAccept }) {
@@ -57,7 +75,7 @@ function renderOffers(list, offers, { lender, ready, busy, onCancel, onAccept })
       cancel.disabled = !ready || busy;
       cancel.textContent = "Cancelar oferta y recuperar fondos";
       cancel.title = ready ? "Retira la oferta; recuperás el principal y la reserva ADA, y la wallet paga el fee de red aparte." : "Falta completar la configuración de lending para habilitar transacciones.";
-      cancel.addEventListener("click", () => onCancel(offer));
+      cancel.addEventListener("click", () => onCancel(offer, cancel));
       card.append(cancel);
     } else if (onAccept) {
       const collateral = document.createElement("input");
@@ -73,8 +91,11 @@ function renderOffers(list, offers, { lender, ready, busy, onCancel, onAccept })
       accept.disabled = !ready || busy;
       accept.textContent = "Aceptar oferta";
       accept.title = "El oráculo co-firma la apertura; tu wallet firma y envía la transacción.";
-      accept.addEventListener("click", () => onAccept(offer, collateral.value));
-      card.append(collateral, accept);
+      accept.addEventListener("click", () => onAccept(offer, collateral.value, accept));
+      const costs = document.createElement("p");
+      costs.className = "activity-chain-note";
+      costs.textContent = `Al aceptar: recibís ${formatUnits(offer.principal)} stablecoin y pagás ${formatUnits(originationFee(offer.principal))} stablecoin de fee de originación (1 %) con saldo propio, además del colateral en ADA y del fee de red.`;
+      card.append(collateral, accept, costs);
     }
     list.append(card);
   }
@@ -133,7 +154,7 @@ export function createLendingUI(root, {
         lender,
         ready: setup().ready && wallet?.networkId === 0,
         busy,
-        onAccept: async (offer, collateralText) => {
+        onAccept: async (offer, collateralText, button) => {
           if (busy || !wallet?.api || wallet.networkId !== 0) {
             offerMessage.textContent = "Conectá una wallet testnet para aceptar la oferta.";
             return;
@@ -142,34 +163,37 @@ export function createLendingUI(root, {
           try { collateral = parseUnits(collateralText, 6); }
           catch { offerMessage.textContent = "Revisá el colateral: número positivo en ADA (hasta 6 decimales)."; return; }
           if (collateral <= 0n) { offerMessage.textContent = "El colateral debe ser positivo."; return; }
-          if (!confirmAction(`Aceptar la oferta: recibís ${formatUnits(offer.principal)} stablecoin y bloqueás ${formatUnits(collateral)} ADA de colateral. La devolución total es ${formatUnits(offer.repayment)} stablecoin. El oráculo co-firma la apertura; tu wallet firma el resto.`)) return;
+          if (!confirmAction(`Aceptar la oferta: recibís ${formatUnits(offer.principal)} stablecoin y bloqueás ${formatUnits(collateral)} ADA de colateral. La devolución total es ${formatUnits(offer.repayment)} stablecoin. Pagás ${formatUnits(originationFee(offer.principal))} stablecoin de fee de originación (1 %) con saldo propio, además del fee de red. El oráculo co-firma la apertura; tu wallet firma el resto.`)) return;
           busy = true;
-          offerMessage.textContent = "Esperando la co-firma del oráculo y la firma de la wallet…";
+          button.disabled = true;
+          button.setAttribute("aria-busy", "true");
+          offerMessage.textContent = "Pidiendo la co-firma del oráculo… después tu wallet firma y la red la envía. No hace falta otro clic.";
           try {
             const txHash = await acceptOffer(wallet.api, offer.utxo, collateral);
             offerMessage.textContent = `Oferta aceptada · tx ${txHash}. El préstamo se mostrará cuando Preprod lo confirme.`;
           } catch (error) {
-            offerMessage.textContent = `No se pudo aceptar la oferta: ${error.message}`;
+            offerMessage.textContent = `No se pudo aceptar la oferta: ${describeLendingError(error, offer.principal)}`;
           } finally {
             busy = false;
             syncWalletControls();
             void refreshOffers();
           }
         },
-        onCancel: async (offer) => {
+        onCancel: async (offer, button) => {
           if (busy || !wallet?.api || wallet.networkId !== 0) {
             offerMessage.textContent = "Conectá una wallet testnet para cancelar tu oferta.";
             return;
           }
           if (!confirmAction(`Cancelar ${formatUnits(offer.principal)} del activo ${setup().stableUnit}. Recuperás el principal y la reserva de 2 ADA; la wallet paga el fee de red aparte.`)) return;
           busy = true;
-          renderOffers(offerList, offers, { lender, ready: setup().ready, busy, onCancel: async () => {} });
-          offerMessage.textContent = "Esperando firma de la wallet para cancelar la oferta…";
+          button.disabled = true;
+          button.setAttribute("aria-busy", "true");
+          offerMessage.textContent = "Esperando la firma de la wallet… después la red la envía. No hace falta otro clic.";
           try {
             const txHash = await cancelOffer(wallet.api, offer.utxo);
             offerMessage.textContent = `Cancelación enviada · tx ${txHash}. La devolución queda sujeta a confirmación en Preprod.`;
           } catch (error) {
-            offerMessage.textContent = `No se pudo cancelar: ${error.message}`;
+            offerMessage.textContent = `No se pudo cancelar: ${describeLendingError(error)}`;
           } finally {
             busy = false;
             syncWalletControls();
@@ -234,14 +258,17 @@ export function createLendingUI(root, {
     if (!confirmAction(`Publicar oferta: ${formatUnits(terms.principal)} del activo ${setup().stableUnit}; devolución total ${formatUnits(terms.repayment)} de ese mismo activo. Se bloquean principal + reserva de 2 ADA; el fee de red se paga aparte.`)) return;
     busy = true;
     syncWalletControls();
-    offerMessage.textContent = "Esperando firma de la wallet para publicar la oferta…";
+    const submitButton = offerForm.querySelector("button[type=submit]");
+    submitButton.setAttribute("aria-busy", "true");
+    offerMessage.textContent = "Esperando la firma de la wallet… después la red la envía. No hace falta otro clic.";
     try {
       const txHash = await createOffer(wallet.api, terms);
       offerMessage.textContent = `Oferta enviada · tx ${txHash}. Se mostrará cuando Preprod confirme e indexe la transacción.`;
     } catch (error) {
-      offerMessage.textContent = `No se pudo publicar la oferta: ${error.message}`;
+      offerMessage.textContent = `No se pudo publicar la oferta: ${describeLendingError(error)}`;
     } finally {
       busy = false;
+      submitButton.setAttribute("aria-busy", "false");
       syncWalletControls();
       void refreshOffers();
     }

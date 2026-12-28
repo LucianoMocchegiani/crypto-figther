@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createLendingUI, formatUnits, parseOfferTerms, parseUnits } from "./lending.js";
+import { createLendingUI, describeLendingError, formatUnits, originationFee, parseOfferTerms, parseUnits } from "./lending.js";
 
 test("lending amount fields convert decimal text without floating-point loss", () => {
   assert.equal(parseUnits("12.340001"), 12_340_001n);
@@ -22,14 +22,24 @@ test("lender offer terms use exact units and reject repayment below principal or
   assert.throws(() => parseOfferTerms({ get: (key) => ({ principal: "50", repayment: "52", duration: "0" })[key] }), /1 a 365 días/);
 });
 
+test("origination fee is 1% and the coin-selection shortfall message names the missing stablecoin", () => {
+  assert.equal(originationFee(500_000_000n), 5_000_000n);
+  const raw = new Error("4999400 of 11c93226aabf1e9157620857d9ac013ba111680bd837f62a7ca902140014df10745553444d are missing: the transaction takes 505000000, and 500000600 are available");
+  const message = describeLendingError(raw, 500_000_000n);
+  assert.match(message, /Faltan 4\.9994 stablecoin/);
+  assert.match(message, /fee de originación \(1 % del principal: 5\)/);
+  assert.match(describeLendingError(new Error("the ledger refused the transaction")), /Recargá la página/);
+  assert.equal(describeLendingError(new Error("otra cosa")), "otra cosa");
+});
+
 function fakeElement() {
-  return { children: [], handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; }, setAttribute() {} };
+  return { children: [], handlers: {}, disabled: false, setAttribute(name, value) { this[name] = value; }, addEventListener(type, handler) { this.handlers[type] = handler; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; } };
 }
 
 function lendingHarness() {
   const nodes = new Map();
   const node = (id, value = "") => {
-    const valueNode = { value, textContent: "", disabled: false, handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; } };
+    const valueNode = { value, textContent: "", disabled: false, handlers: {}, addEventListener(type, handler) { this.handlers[type] = handler; }, setAttribute(name, value) { this[name] = value; } };
     nodes.set(id, valueNode);
     return valueNode;
   };
