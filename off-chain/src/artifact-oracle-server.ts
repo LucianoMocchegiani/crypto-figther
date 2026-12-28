@@ -41,6 +41,9 @@ if (publisherWords().length > 0) {
   };
 }
 
+// Concurrent co-signs race over the publisher's UTxOs when publishing the price; one at a time.
+let coSignChain: Promise<unknown> = Promise.resolve();
+
 async function readJson(request: AsyncIterable<Uint8Array>): Promise<unknown> {
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -70,7 +73,10 @@ const server = createServer(async (request, response) => {
         response.writeHead(400).end(JSON.stringify({ error: "invalid request" }));
         return;
       }
-      const signed = await cosignOpen(cosignConfig, body);
+      // shortcut: serialized per process in memory; use a durable queue if the oracle ever runs more than one replica
+      const run = coSignChain.then(() => cosignOpen(cosignConfig!, body));
+      coSignChain = run.catch(() => undefined);
+      const signed = await run;
       response.writeHead(200).end(JSON.stringify(signed));
     } catch (error) {
       response.writeHead(400).end(JSON.stringify({ error: error instanceof Error ? error.message : "co-sign failed" }));

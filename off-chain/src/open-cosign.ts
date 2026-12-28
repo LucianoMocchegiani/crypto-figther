@@ -6,7 +6,7 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
-import { LendingContract, encodeLoanPrice, settingsRefFor } from "./lending.js";
+import { LendingContract, MAX_PRICE_AGE_MS, decodeLoanPrice, encodeLoanPrice, settingsRefFor } from "./lending.js";
 import { fetchKrakenAdaUsd } from "./loan-price.js";
 import { waitForTx, type ChainProvider } from "./node.js";
 
@@ -51,10 +51,28 @@ async function utxoAt(provider: ChainProvider, ref: string): Promise<UTxO> {
   return utxo;
 }
 
+/** True when the price UTxO still has the 120 s validity window `priceBounds` requires. */
+export function isReusablePrice(utxo: UTxO, now = Date.now()): boolean {
+  if (!utxo.output.plutusData) return false;
+  try {
+    return now - decodeLoanPrice(utxo.output.plutusData).observedAt < MAX_PRICE_AGE_MS - 120_000;
+  } catch {
+    return false;
+  }
+}
+
+/** Reuses an unspent price UTxO that still has a full validity window, so we do not leave 2 ADA behind per attempt. */
+async function freshPrice(config: OpenCosignConfig, address: string): Promise<UTxO | undefined> {
+  const utxos = await config.provider.fetchAddressUTxOs(address);
+  return utxos.find((u) => isReusablePrice(u));
+}
+
 /** Publishes a fresh ADA/USD price with the publisher wallet and returns that UTxO. */
 async function publishPrice(config: OpenCosignConfig): Promise<UTxO> {
-  const price = await fetchKrakenAdaUsd();
   const address = await config.publisher.getChangeAddress();
+  const existing = await freshPrice(config, address);
+  if (existing) return existing;
+  const price = await fetchKrakenAdaUsd();
   const built = await new TxBuilder({ network: config.network, provider: config.provider }).build(
     [
       output({
