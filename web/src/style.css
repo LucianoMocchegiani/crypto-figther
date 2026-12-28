@@ -327,9 +327,12 @@ footer { display: flex; justify-content: center; align-items: center; gap: 9px; 
 .queue-panel { border-color: #f28bc788; box-shadow: inset 3px 0 var(--rose); }
 .round[data-state="live"] { text-shadow: 0 0 18px #f28bc744; }
 
+.loan-offer .text-button[aria-busy="true"], .loan-create-form .primary-button[aria-busy="true"] { display: inline-flex; align-items: center; gap: 8px; }
+.loan-offer .text-button[aria-busy="true"]::before, .loan-create-form .primary-button[aria-busy="true"]::before { width: 14px; height: 14px; border: 2px solid #785778; border-top-color: var(--rose); border-radius: 50%; animation: spin .9s linear infinite; content: ""; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-  .queue-spinner, #fund-match[aria-busy="true"]::before { animation: none; }
+  .queue-spinner, #fund-match[aria-busy="true"]::before,
+  .loan-offer .text-button[aria-busy="true"]::before, .loan-create-form .primary-button[aria-busy="true"]::before { animation: none; }
 }
 
 .hub-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 6px; border: 1px solid #4f3057; border-radius: 10px; background: #1c1126d9; }
