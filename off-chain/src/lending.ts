@@ -42,7 +42,7 @@ export { settingsRefFor } from "./settings.js";
 const RESERVE = 2_000_000n;
 // El output del artifactRequest lleva datum inline + token: el ledger pide ~2.198.100 lovelace.
 const ARTIFACT_RESERVE = 3_000_000n;
-const MAX_PRICE_AGE_MS = 300_000;
+export const MAX_PRICE_AGE_MS = 300_000;
 const GRACE_MS = 86_400_000;
 const BPS = 10_000n;
 const LOVELACE_PER_ADA = 1_000_000n;
